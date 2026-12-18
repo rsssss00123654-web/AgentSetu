@@ -1,0 +1,47 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+  <uses-permission android:name="android.permission.READ_CALENDAR" tools:node="remove" />
+  <uses-permission android:name="android.permission.WRITE_CALENDAR" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" tools:node="remove" />
+  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
+  <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" tools:node="remove" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" tools:node="remove" />
+  <uses-permission android:name="android.permission.SET_WALLPAPER" tools:node="remove" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
+  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:node="remove" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+  <application android:label="AgentSetu" android:icon="@drawable/agentsetu_icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <activity android:name="com.phoneuse.coding.AgentSetuActivity" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+    <activity android:name="com.google.android.gms.common.api.GoogleApiActivity" tools:node="remove" />
+    <activity android:name="androidx.glance.appwidget.action.ActionTrampolineActivity" tools:node="remove" />
+    <activity android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity" tools:node="remove" />
+    <receiver android:name="androidx.glance.appwidget.action.ActionCallbackBroadcastReceiver" tools:node="remove" />
+    <receiver android:name="androidx.glance.appwidget.UnmanagedSessionReceiver" tools:node="remove" />
+    <receiver android:name="androidx.glance.appwidget.MyPackageReplacedReceiver" tools:node="remove" />
+    <service android:name="androidx.glance.appwidget.GlanceRemoteViewsService" tools:node="remove" />
+    <service android:name="androidx.core.widget.RemoteViewsCompatService" tools:node="remove" />
+    <provider android:name="androidx.startup.InitializationProvider" tools:node="remove" />
+    <service android:name="androidx.work.impl.background.systemjob.SystemJobService" tools:node="remove" />
+    <service android:name="androidx.work.impl.foreground.SystemForegroundService" tools:node="remove" />
+    <receiver android:name="androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver" tools:node="remove" />
+    <receiver android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver" tools:node="remove" />
+    <receiver android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver" tools:node="remove" />
+    <service android:name="androidx.room.MultiInstanceInvalidationService" tools:node="remove" />
+    <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />
+  </application>
+</manifest>
