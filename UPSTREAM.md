@@ -1,15 +1,21 @@
-# Upstream reuse and attribution
+# Upstream pin and attribution
 
-AgentSetu proposes to reuse appropriate Android infrastructure from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse), rather than recreating existing model, UI, accessibility and safety layers.
+AgentSetu proposes to reuse appropriate Android infrastructure from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse).
 
-## Current status
+- Exact pinned commit: [de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad](https://github.com/joungminsung/OpenPhoneUse/commit/de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad)
+- Commit author timestamp: 2026-12-16 14:36:42 +09:00
+- Tree: `668c8fa5916920a9b33db121fd27285771a4badc`
+- Upstream version: 0.0.10 (versionCode 10), from app/build.gradle.kts.
+- License: MIT, Copyright (c) 2026 joungminsung; [pinned LICENSE](https://github.com/joungminsung/OpenPhoneUse/blob/de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad/LICENSE), blob `b4fc963df9ead64facdeb719ee1823105290267d`.
+- Full 680-file snapshot inventoried; source not imported into AgentSetu.
+- Upstream CI [successful on pinned SHA](https://github.com/joungminsung/OpenPhoneUse/actions/runs/49727858819). Local build blocked before compile by Gradle distribution connectivity; local Android SDK absent.
+- Read [REUSE_AUDIT.md](REUSE_AUDIT.md) and its evidence before implementation.
 
-- Upstream license observed: MIT, Copyright (c) 2026 joungminsung ([license](https://github.com/joungminsung/OpenPhoneUse/blob/main/LICENSE)).
-- License blob observed: `b4fc963df9ead64facdeb719ee1823105290267d`.
-- Pinned upstream revision: not selected.
-- Upstream source import: not performed.
-- Pristine build, tests and dependency audit: not performed.
+## Import protocol
 
-## Phase 0 requirements
-
-Record the exact upstream commit SHA and date, toolchain, dependency licenses, source inventory and reuse classifications in an audit. Preserve applicable notices, original source history where feasible, and an independently branded application identity. Never import credentials or private device state. Reassess provider support using current official documentation and safely test only authorized environments.
+1. Fetch exact commit in separate clean checkout; verify SHA and original license. Pin/upstream remote read-only (no upstream writes).
+2. Preserve history where feasible or document snapshot import; use a dedicated baseline branch and commit before modifying.
+3. Preserve original MIT permission/copyright notice, third-party notices and dependency/asset attribution. Keep AgentSetu's own license; review resolved dependency licenses and provenance before distribution.
+4. Run pristine build/test/lint; complete unresolved gate. Never import upstream credentials, personal state or signing keys.
+5. Retain namespace initially if beneficial but use unique app ID, independent brand, icons, OAuth registration and signing. Recheck hardcoded package identifiers.
+6. Limit functionality to coding mode, verify tool allowlist and merged manifest before removing unrelated files; maintain upstream security fixes.

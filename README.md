@@ -7,7 +7,7 @@ AgentSetu is an open-source, Android-first project for coordinating AI-assisted 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Status: planning](https://img.shields.io/badge/status-planning-orange)
 
-> **Project status:** Design and repository setup. There is no working application, APK, provider integration or verified build yet. The features below describe the intended MVP, not available functionality.
+> **Project status:** Phase 0 static reuse audit and repository setup; local Android build and live integration gates remain open. There is no working application, APK, provider integration or verified build yet. The features below describe the intended MVP, not available functionality.
 
 ## Planned workflow
 
@@ -44,7 +44,7 @@ AgentSetu will not bypass provider quotas, ingest credentials from other applica
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | Pin and audit upstream, verify license, build and integration feasibility | Not started |
+| 0 | Pin and audit upstream, verify license, build and integration feasibility | Static audit complete; verification gates open |
 | 1 | Minimal Android core, independent branding, local workflow and mock bridges | Planned |
 | 2 | Implement and validate one real coding integration | Planned |
 | 3 | Safety, recovery, approvals and limits | Planned |
@@ -65,6 +65,7 @@ There are currently no build or install instructions because the Android source 
 ## Design and contributions
 
 - [Blueprint](BLUEPRINT.txt) — original design specification; historical observations are subject to re-verification.
+- [Phase 0 reuse audit](REUSE_AUDIT.md) — pinned source inventory, risks, build and integration evidence.
 - [Upstream and attribution](UPSTREAM.md) — proposed reuse strategy and verification status.
 - [Contributing](CONTRIBUTING.md) — development workflow and review expectations.
 - [Agent instructions](AGENTS.md) — repository-specific guidance for coding assistants.

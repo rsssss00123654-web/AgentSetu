@@ -1,0 +1,681 @@
+path	git_blob_sha	bytes	physical_source_lines	nonblank_source_lines	candidate_disposition	internal_import_packages	reason
+.gitattributes	3d4124187ca4f16e3d840f07697d69559fda2ac4	676			review		metadata; preserve history, no automatic import
+.github/CODEOWNERS	387b319d826a08fae1504795a3f6d52b0104f60f	135			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/ISSUE_TEMPLATE/bug_report.md	d78264932e60d37a727f504afc2efa95e3ebdafb	318			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/ISSUE_TEMPLATE/config.yml	9e6b8971dc5e1bb8a4194b042820a85788d194cc	304			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/ISSUE_TEMPLATE/failed_task.md	444629aedfce33fd37d5061505fd92a799f180de	488			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/ISSUE_TEMPLATE/feature_request.md	af5815ec433e988e914d02e58f0349178011182e	187			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/dependabot.yml	6abf11b9f491817cd71155633e4842e6badca9a4	748			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/labeler.yml	c1514fee01d0a247993a5516756aa4df805a61ab	1389			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/pull_request_template.md	ff0a8e1d34de5cd175118f45a203f6c70cacc45c	213			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/scripts/downloads_badge.py	961eae9ede6dfe309d51962d48470058d5c83208	1583	41	32	exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/workflows/ci.yml	bfc130583cc8848a9efb71d76214d3631ae84248	1534			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/workflows/labeler.yml	f275aa0e63e57d551f328742038e7dea34b5596b	1277			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/workflows/pages.yml	8f876b1ff6063d722d179160a20051263b7ae00e	2101			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/workflows/release-check.yml	37aaa66666f787480a7599b2580304c8edffb91c	1949			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.github/workflows/release.yml	722be3dda4ff3df03e1a9a221c80cf851884eedf	4746			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+.gitignore	b49dc52080206d8c3501a09b5a5787d165c34bad	258			review		metadata; preserve history, no automatic import
+CHANGELOG.md	1cbac31133c3447d80b71af397d04a2639f8f7e9	16736			review		metadata; preserve history, no automatic import
+CITATION.cff	d57f8a3fddeb273d2866ec32a23d1b8c18fe7ee4	1305			retain-notice		preserve attribution
+CODE_OF_CONDUCT.md	c558940fb303a22bc1b134d80cece3de6f501625	2041			review		metadata; preserve history, no automatic import
+CONTRIBUTING.md	c3dd340e9d756663de5d4f9df76fc028414a2b9f	27533			review		metadata; preserve history, no automatic import
+LICENSE	b4fc963df9ead64facdeb719ee1823105290267d	1069			retain-notice		preserve attribution
+README.ja.md	ddb918b3e706772271546d0c7f10c8eecd1d65cb	37408			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+README.ko.md	d3572fbbd27e93fc054c709947619a93e25b11d6	32878			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+README.md	ca466aad1f314e968339334af4e4f86cb8a1e9ba	27333			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+README.zh-CN.md	9bdba96261aea709211013cf6d0e3f5f64f00e42	31852			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+SECURITY.md	f1ced3eb1f91deb14ce8a5fc78feff807485eb5d	515			review		metadata; preserve history, no automatic import
+app/build.gradle.kts	8c2dd4f2c23878c236caaff1c5c297c204d5cef9	4102	106	98	adapt		preserve baseline then review toolchain or permissions
+app/proguard-rules.pro	bfc442a32af946889ae04e984d99a3a40cc4b481	946			adapt		preserve baseline then review toolchain or permissions
+app/src/main/AndroidManifest.xml	635fe0ec1d334966743bb87fca9df59c4c943960	14500			adapt		preserve baseline then review toolchain or permissions
+app/src/main/java/com/phoneuse/PhoneUseApp.kt	7de2f2091cc6ef79d69c75619c2ca05558f978e5	1595	38	34	adapt	app,i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/ActionFact.kt	5858f472fbf2ea51625df289317bce21c0040f61	6938	130	107	retain-candidate	i18n,phone	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/AgentLoop.kt	a079b3a601233ae879c91db6b0e5edbd38e2cfe4	49332	920	857	adapt	BuildConfig,cards,chat,i18n,model,screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/AgentPrompt.kt	7de8e21e15b557460d5b08fb48bd7467af9593e7	27019	227	201	adapt	i18n,memory	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/ConfirmPolicyGate.kt	c9d1815d1f78e2915d4cc8626d938d8934a63209	2226	43	36	adapt	risk	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/ConnectorTools.kt	dca05fda67249df6e882141a067d0d31198636cb	1992	43	35	exclude-from-MVP	model	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/ControlsModule.kt	f5b03d41974854531aabc0cfeb9c3aeb389f2ccd	6465	127	116	exclude-from-MVP	model,phone	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/DeviceController.kt	9931ee80d16c7e13511d32bcab26cd36b8d9736d	4810	91	74	retain-candidate	screen	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/DeviceInfoModule.kt	d9ab3e8d76c17479a698b8dab6b77a32df5d717c	2455	62	55	exclude-from-MVP	model	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/FileModule.kt	e73a84280a3813f64322ead351de6749832deab1	9860	190	176	exclude-from-MVP	files,i18n,model,risk	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/FixedSend.kt	167ade6813186520d6060879a04cf02b0cf20c85	2752	51	45	exclude-from-MVP	screen	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/Helper.kt	3d7f661debb9f1b66a648e56076f9db64c320e9c	11891	223	207	adapt	model,screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/MarkLayout.kt	480f8d3bff7bdef75249772ebaed7d4b07335af3	2390	47	43	retain-candidate		existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/MemoryModule.kt	c0932e256ac2af688cf0f189b4d6f6f2b0cd88ac	11385	215	201	exclude-from-MVP	chat,i18n,memory,model,risk	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/MessagingModule.kt	b8bc4de3484121e4f55c1b10f97f08b7cf52695e	7240	132	123	exclude-from-MVP	cards,model,phone,risk	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/ModelRetry.kt	49be0b5daf7cd391981e1f36ad7bf975bde47019	5292	90	81	retain-candidate	i18n,model	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/PeopleModule.kt	c774c9e239b4e04420c3f49e88fd06916c983bf8	5726	118	107	exclude-from-MVP	cards,model,phone,risk	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/PermissionNote.kt	9d027a2c607687c64ef7845e50680c1911d63252	403	9	7	adapt	i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/PhoneModule.kt	b52a3c9e671b8ac28efdf65d59f335740391cd4d	15882	297	276	exclude-from-MVP	cards,i18n,model,phone,risk,routine	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/PhoneToolSpecs.kt	789d766f5221748d528b5f9627b6b87660c8dc4b	9042	171	169	exclude-from-MVP	model	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/PlanModule.kt	26f8c9264d5569817caf0612f340fd7d1a88212c	3107	63	57	adapt	chat,model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/PointRisk.kt	9ab5c5c7c46b3e1a6325c5380cbc906d8cc6d308	5613	97	84	retain-candidate	i18n,risk,screen	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/ReplyModule.kt	cf2b871f2786986809c59bd7cbf4ff98502767d9	9577	189	179	adapt	cards,model,phone	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/RiskJudge.kt	1c444c38749ce278ce421bb150c40ae4ad0a2145	6994	122	109	retain-candidate	risk	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/RouteRecorder.kt	775465d56e083df42a68e21c37debe08a33465e2	9343	182	167	exclude-from-MVP	model,screen	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/RouteReplay.kt	cdd5b3c57f9499bafea0bbf3f7803652254ebf1a	4845	96	91	exclude-from-MVP	memory,model,screen	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/RoutineModule.kt	eac3455820e45d930ff162c582e5ae432bef059f	7555	130	120	exclude-from-MVP	cards,i18n,memory,model,phone,routine	noncoding tool or route feature
+app/src/main/java/com/phoneuse/agent/ScreenJournal.kt	8d1f7b615eec24243f4433849821e0baa4e63b80	5647	95	84	retain-candidate	screen	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/ScreenToolSpecs.kt	267e55c21567a3f39cbb7126f75908e2e2bfda83	10674	215	208	adapt	model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/ScreenWatch.kt	8061d37254efbce196d74843c196a85d193f7513	1457	30	25	retain-candidate		existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/StepNoteModule.kt	09003593bffa33c24008153e29bca1137a2619ff	1595	36	31	adapt	model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/StepObservations.kt	58023a69e00cafda48541d922b54042fa99e43c8	5096	104	92	retain-candidate	model,screen	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/StepProgress.kt	6d42697f2cecef62b3a3bbd2e40502fa175bfea3	2442	51	43	adapt	i18n,model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/StepTimings.kt	afdf75526db88a2419cfde5f25ee7b536e4b44c4	3054	82	76	retain-candidate		existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/ToolArgs.kt	506b1eebf2ecf1c238406e489336eddb690f3587	2207	48	36	retain-candidate		existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/ToolExecutor.kt	0580e09002bff04c94742cd2a096d7ba098bc37f	84624	1518	1384	adapt	cards,chat,files,i18n,model,phone,risk,screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/ToolModule.kt	efde9b4f2d1fc1ba0127b55c1241f9b7a8861916	4492	86	76	retain-candidate	files,model,screen	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/ToolRegistry.kt	c9662565eaa78c83e0007af5e9f370c06afa8c2e	1579	32	31	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/agent/ToolSchema.kt	2a358ea7857ecc3be3c98fc3944ad3e0eab4f273	2090	53	44	retain-candidate		existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/TwoFingerGesture.kt	04149f6a749de0cbd873ba1db7950944388cc2a0	1091	22	18	retain-candidate		existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/UserGate.kt	9518afaea9621b2b101b334e3211475be2bfbb6e	335	11	8	retain-candidate	risk	existing UI agent mechanics
+app/src/main/java/com/phoneuse/agent/UserModule.kt	c5b7b862f5b5a07bcd28eb00528765dff1c0c7d4	3289	68	62	adapt	model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/AgentEventReducer.kt	6cf3c71e529b4279123758037e54f7dae0275150	2326	40	35	adapt	agent,i18n,model,overlay	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/AgentRunner.kt	ba1f996c4808a1b240db32798207aadc26779035	48159	971	908	adapt	BuildConfig,agent,cards,chat,connectors,files,i18n,memory,model,notify,phone,routine,service,ui,usage	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/AppGraph.kt	8ad46cbcd5786466ebe9a19b7f1b8a7e9ff351a0	10606	233	215	adapt	chat,connectors,files,memory,service,ui,usage	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/ChatUserGate.kt	7a63bde35487d727fb8235c33dc48169fac3f41e	3477	92	76	adapt	agent,risk	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/CompatibleEndpoints.kt	cbebe0ac80ac2f7d02c9a04ca30c5661ea56bf04	4864	86	79	retain-candidate		existing model/run infrastructure
+app/src/main/java/com/phoneuse/app/ConversationStart.kt	6d6ee195830621210216524107eba2e0dff8a58a	2547	48	44	adapt	chat	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/DailySummary.kt	73537147d740898bf71a7ea3e1d36ca6c8947436	5864	128	118	adapt	i18n,notify,phone,understand	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/FullWipe.kt	865a59e5b7d0c7fbe5e92968317478ecc46b00d5	4442	89	84	adapt	chat,i18n,phone,proactive,routine	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/ModelBackend.kt	17315bd7eba188c09a6fc621089d605482fc9702	3170	64	54	retain-candidate	auth,model	existing model/run infrastructure
+app/src/main/java/com/phoneuse/app/ModelProviders.kt	f58f07d773a724e1cb39653534a6665c77c3b494	9299	170	142	retain-candidate	i18n,model	existing model/run infrastructure
+app/src/main/java/com/phoneuse/app/ModelUpgrade.kt	40dcef3e3e1bc22b85c89d72c1e25b3b8c3026ee	2119	44	40	retain-candidate		existing model/run infrastructure
+app/src/main/java/com/phoneuse/app/OverlaySession.kt	1f243899751270506bd47b4062fe6f380687eb71	10630	222	200	adapt	agent,assist,overlay,risk,screen,service	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/PlanPause.kt	e6ad1186328854e3103c86f03950f8a7f167ff47	1066	22	19	retain-candidate		existing model/run infrastructure
+app/src/main/java/com/phoneuse/app/ReadAloud.kt	72f9de3d156afbd56301ca5aff51155e542be5ab	4263	116	101	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/ReturnPolicy.kt	4a3136658a9bf8777e1288bab547f9980655a35f	2362	44	38	adapt	i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/RoutingUserGate.kt	8c9ea67e3fa0f5469774fc8642bd1cd0ce9636c6	738	19	14	adapt	agent,risk	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/RunMemoryPolicy.kt	fb4b298cb52425312f7cab96c9f604ca2ac489d1	1989	53	50	adapt	agent,chat,memory	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/RunSlot.kt	caddee2975981a4a0ea8800eb17e9c2cc0d1c576	1449	41	37	retain-candidate		existing model/run infrastructure
+app/src/main/java/com/phoneuse/app/RunSteps.kt	61bdc8469f81f42a795318471db099e3732e09cd	2392	60	52	adapt	chat,i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/RunWebSearch.kt	d29fe3c4fe1f63282c89c5a08ab84f1ef7e7f3b0	2996	74	66	adapt	cards,chat,model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/ScreenAwake.kt	d457b9615c709e8fd040b2de50058361f0e6eef2	1728	43	36	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/SettingsStore.kt	9bdb2691d5be5f91b1886160cfd59a6d8342f81a	25071	532	436	adapt	agent,security,today	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/app/TimedUserGate.kt	df5fe29ff73d5d1771a08f2f6bf4036c1d393e45	1588	40	34	adapt	agent,risk	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/assist/AssistSend.kt	42bf15b998eb2c1e312a946e985b267ab2ed0baa	4145	86	76	exclude-from-MVP	app,chat,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/assist/AssistSuggestions.kt	8b08008b26fc298ad6a4ca42ee21a48c41270aae	5990	114	103	exclude-from-MVP	i18n,model	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/assist/AssistVoiceActivity.kt	125559624327f7b673887a52bc8b2973eedca923	6213	156	145	exclude-from-MVP	app,ui	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/assist/PhoneUseSession.kt	f47b6e7497fcedbf0538b3086ef46c370e288c7c	33472	744	712	exclude-from-MVP	app,chat,i18n,model,overlay,screen,service,ui,voice	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/assist/PhoneUseSessionService.kt	56e5c5200bb1f539a54b8ac808980d66eae900a9	393	10	8	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/assist/PhoneUseVoiceService.kt	648e9a41505537b8fb7981d506e8de3f9c77f587	263	6	4	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/assist/StubRecognitionService.kt	86d0e777395d219083fcb850130af47f15202bfe	782	24	20	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/assist/VoiceBridge.kt	ed18a5222890d156c256566e7c338358b2fc4631	4807	131	117	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/auth/ApiKeyAuth.kt	663d8165cb49c1b706d2f63e743ff1e968bef9fb	431	11	9	adapt	i18n,model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/auth/AuthException.kt	af01389460dd377ed6fe080b23f7bc48a8d05651	448	8	7	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/auth/JwtClaims.kt	4fd84d7c5faf4f29993198e409ceecfe0d3f9891	2731	62	56	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/auth/LoopbackLogin.kt	9e385d26db52a76aa31b051969c71a8016b5e632	5536	111	102	adapt	i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/auth/LoopbackServer.kt	3bd0da282c730df5ce548ea6350590988dbd4c53	7627	152	139	adapt	i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/auth/Pkce.kt	714da476420f50e1b97b7332e17f393bf38fdccd	1018	27	21	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/auth/PlanAuth.kt	53b44392b35b53e4d2c4b37979cda6d13f61220e	32399	595	542	adapt	app,i18n,model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/cards/CardActions.kt	5683ee76363f8ab778ef1dcbe25a2ae789505266	9734	176	139	adapt	i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/cards/CardJson.kt	39e44c4825382f09cb1f6e9e2b613580e84c7db7	8469	153	135	adapt	i18n,understand	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/cards/CardSpec.kt	750daf1150238c302d87ec290ce830fd51f7edd9	14438	350	306	adapt	understand	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/cards/CardStaleness.kt	60e156a3ea134f3f174e3879fe5b073e02d98a38	1269	28	24	adapt	chat	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/cards/RoutineCard.kt	0bbf843d0d3da62566210aaba0838f4dc9cf437c	1533	32	28	adapt	routine	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/Attachment.kt	f3b746ead73c6a2945dfbe15406952cecf1f7076	4330	106	92	adapt	i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/CardsColumn.kt	208225b7e097f0712e8bab2e292fe756bf2cd073	3683	89	84	adapt	cards	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/ChatDb.kt	f2426658457cc4dd67621e869ee5fa9cf2d805a0	1141	31	24	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/ChatDbSchema.kt	3a6aad98c1f78006405f8e3350124a2f45657545	8678	147	133	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/ChatExport.kt	43c3babe10172bebf9c9b1975bc5751220c29ff5	4196	88	82	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/ChatModels.kt	7b3b1204e9c467e0cbf4447e42d66e4831493491	3621	89	78	adapt	cards,i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/ChatRepository.kt	a504bb276a77a61fa39a9060718b8f420e2f63b8	3604	83	74	adapt	cards	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/ConversationSearch.kt	3242a787c95d32f2b29e0cec45389bcf51edb28f	3454	71	61	adapt	memory	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/HistoryBuilder.kt	c29516de52ed089426752bd414109e1d37e01210	5028	108	100	adapt	cards,model	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/PlanRevision.kt	c621686b5d239b067e1bc8a61a3383c36ae657ba	957	24	18	adapt	i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/Retention.kt	1fbc2199d2e6efc3045d95b1d4a9486f8c7d328d	1304	27	22	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/RunDiagnostics.kt	cb81969d3eb5c64dda75329214482b81f5acd837	2747	51	47	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/chat/SqliteChatRepository.kt	1bde0df6fd0d22055a76a257cf2f88dea9bf9d43	7187	159	145	adapt	cards	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/connectors/ConnectorStore.kt	e5cb878ddc2540c5891152294627fe67c8887c3d	3296	87	74	exclude-from-MVP	auth,mcp	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/connectors/Connectors.kt	5ab466282878665dbf721957346014128ff1ea09	10542	211	192	exclude-from-MVP	agent,auth,i18n,mcp,model	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/connectors/GoogleApi.kt	f991adafc5d14bfc8590b20d3fa308a0d1e49c7a	12223	230	202	exclude-from-MVP	agent,cards,i18n,mcp,model,risk	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/connectors/GoogleAuth.kt	3a700a479578c4f4b75eef03abca85b5bebce292	8383	161	151	exclude-from-MVP	auth,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/connectors/GoogleTools.kt	54b401d538867b5637da54722da73852beb64f75	8595	176	162	exclude-from-MVP	agent,cards,i18n,mcp,model,risk	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/files/AttachmentStore.kt	4381d685f36f0dccd804543cf6ef8442b84cfe43	13456	291	269	exclude-from-MVP	chat,i18n,model,service	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/files/ExifReader.kt	035cf54e76a02d1ad3a7b4ffd61b19fba3473267	639	21	17	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/files/FileTools.kt	9de01e4ea9bed9f45421dab92cedf40b7efba53c	20280	461	418	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/files/ImageDownscaler.kt	eef46421f0edfb2200e1cf3bb27a49ecb9cb4454	1373	33	29	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/files/TextDecoding.kt	511af637027f07d9b83e7bd124f986925bd3c4f9	2053	49	42	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/i18n/ArabicChat.kt	a404ba83d98284bf84b23c559831b51ba74b38c5	2037	29	28	retain-candidate		existing i18n infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/i18n/ArabicErrors.kt	2d476c4d101e43cc3a89f120661d413adfa6575d	1432	17	16	retain-candidate		existing i18n infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/i18n/ArabicHome.kt	8a1df54f7550d947688e9b23656894fb12118746	1597	27	26	retain-candidate		existing i18n infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/i18n/ArabicPermissions.kt	81b4ea608fe7bb97b6876d09d233d9077b88c142	3027	30	29	retain-candidate		existing i18n infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/i18n/ArabicSettings.kt	7a5862e8ed8b5e36974a51639b06b2af69c38b90	1286	31	30	retain-candidate		existing i18n infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/i18n/ArabicStrings.kt	f1880bb6a856740e1ebcfbe4c43f6de340e591b7	1810	46	40	retain-candidate		existing i18n infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/i18n/Lang.kt	a8144288b0d8caeb7e214ead591e52d27b3870b3	1820	44	35	retain-candidate		existing i18n infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/i18n/Region.kt	bcb6d53472f12572067f85497415ae941f90d586	785	24	21	retain-candidate		existing i18n infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/mcp/HttpCalls.kt	4d0afab968913501f9a29c03062e9bf8543a704d	3584	96	90	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/mcp/McpClient.kt	ba71772fcc28736d613bbb5986001466904fabab	15869	320	294	exclude-from-MVP	i18n,model	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/mcp/McpOAuth.kt	c2ac2b9272461936294b46e345f2b541d2c78464	11966	237	221	exclude-from-MVP	auth,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/mcp/McpRegistry.kt	5fad12585111f47b4137ae52b3c014af36245886	14558	261	231	exclude-from-MVP	i18n,model,risk	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/mcp/McpServer.kt	7b116a02460ae0fb92c66d4d64724858f18a920e	1364	32	28	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/memory/AppRoutes.kt	c04f8b82f5aab2250ca4412c4e3e11f35e884ec1	2821	67	59	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/memory/AppTips.kt	9d394134078b3ab60637e23a42fc60f8705e3f90	3126	63	54	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/memory/Memory.kt	74801da99f8eb3cd7f4dd11a13fd9de992b743f4	4567	116	96	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/memory/MemoryRanker.kt	236a6e28897d9c7e998e1379758747c0eb8f54c6	4523	99	87	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/memory/MemorySecrets.kt	3edcb9f1b450c87fea6dcec62e25ab5ef40bfd2c	3638	68	59	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/memory/SqliteMemoryStore.kt	c56b7711e27624b6b0c99342124492b931e141ac	12905	270	237	exclude-from-MVP	chat	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/model/ChatCompletionsClient.kt	b863e72e64b12fe8e50642918daa9a420c930a3f	19479	407	373	retain-candidate	i18n	existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/model/ClaudeClient.kt	57a19378e745014857487ad0e29dff675334ae5b	24997	514	472	retain-candidate	i18n	existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/model/Conversation.kt	fcea1a539d2983dcc80f416854fe1c631726c2e7	3275	71	64	retain-candidate		existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/model/ModelClient.kt	b238418691cbd8fd7b7e30b3c3052322c1ea43b5	766	23	21	retain-candidate		existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/model/ModelTypes.kt	2a692391787ae215f01fde5a73036b63844e5688	5544	113	101	retain-candidate		existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/model/OpenAiResponsesClient.kt	c432964cfdbd66eb55d0f998ea1dc8222f6db42b	31465	590	547	retain-candidate	i18n	existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/model/OpenCodeGateway.kt	5a603a229a3db7134bb571aa6c5f4e5c1ce8c32f	1126	24	21	retain-candidate		existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/model/SseParser.kt	695d01520c6493d629ba48c435fdeb12321ccb23	1510	47	42	retain-candidate		existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/model/WebSearch.kt	4f4f35da0dccfcb40282de0935b18b794c355187	7603	148	132	retain-candidate		existing model infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/notify/Notifier.kt	dd1c26ac91bf5391897fa35c12b2e75e85f404e4	18481	340	312	adapt	R,app,auth,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/notify/NotifyActionReceiver.kt	17e84e0c7567171833ed1817fe64cabc8d4388da	6322	127	122	adapt	app,chat,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/notify/NotifyRoutes.kt	58915beb74e0ae7dc67a719bc8d84ebc37cd7f1b	5256	113	95	adapt	app,risk	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/notify/NotifyText.kt	bc50e1b1ed87e29a6630de4a319caa3ba2346351	4912	106	94	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/AgentUiState.kt	16500a18d3fe604a3cbcd8cafa396357c64506b7	1944	49	40	adapt	i18n,risk	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/HandoffBar.kt	55c28157d8d3600582c8860e476484803d3bfd8e	6797	145	141	adapt	i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/HandoffPlacement.kt	75dacfb60ab31ca162507566e0e452bb737fb110	4638	99	90	adapt	screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/HandoffWindows.kt	e23821f77e212e8483b013e18ff8a0314556e30d	1828	39	34	adapt	screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/OverlayLifecycleOwner.kt	51ee36d5e786b358fb07eefd9730fd45a38e61ee	1449	38	31	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/OverlayManager.kt	abf24d4957bdf7f098a36f53d22ba3b5cb95ca4a	23961	580	532	adapt	app,assist,screen,service,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/OverlayUi.kt	2fd2f91747887675034dcdda26d0c0793791bc88	21282	525	503	adapt	i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/OverlayUserGate.kt	6bd9cf5315904d0a6185954d113435fcf28491a1	3462	87	73	adapt	agent,risk	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/overlay/TouchMarks.kt	fb1f60507a3af5c67d37206b5cc409f22b76a94d	2844	64	59	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/phone/AlarmTool.kt	bd3ff41dd5e52354d4eca69d1064e7c472bde59f	9573	174	155	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/AndroidControls.kt	c8bc0f10f6c7cca0a3f59df98e410efb8ad8df89	5963	126	109	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/AndroidLocationSource.kt	a242e78047dbeeb365bee58291b7a0e95ffeaeb2	2525	61	49	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/AndroidMessaging.kt	3f7a9491eb9a3a5662c3795f18789376fbf7a143	10165	224	207	exclude-from-MVP	agent	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/AndroidPeople.kt	ceef4d375b099c7858c4aaa64b3f632838728343	4778	94	86	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/AndroidPersonalData.kt	6a69e3719c6b4c10e98ccea87bdb7ddfea7f3673	10631	204	187	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/AndroidPhone.kt	d07e4a7661655e8bcc866a7498da351b40659397	2558	50	46	exclude-from-MVP	BuildConfig,agent,cards,model,routine	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/AndroidPhotoSource.kt	6a5fa1ea1f515a3caee1fb01305c384e426e284b	7460	164	151	exclude-from-MVP	cards,files	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/CalendarTool.kt	f1e50051f56175f2d90f85f3228695a46d4b923f	11179	220	198	exclude-from-MVP	cards,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/CallLogTool.kt	ab4bacb82abfe0c835dc4ad276601b5065e84d88	5103	109	98	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/CallTool.kt	e26609c557f2bb0905e179da42ca20650b8d344b	4034	87	77	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/ConfirmGate.kt	a9b41ea3b6093ada534a85b9128c8054665676f0	3214	59	51	exclude-from-MVP	cards,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/ContactAdder.kt	1d63825fefa63f8ca17058070c897eb507d3904f	4539	84	74	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/ContactsTool.kt	56a77da74200656dd6480a112d98010fd3cc3fcd	2123	54	48	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/ControlsTool.kt	8f33800371e7c8220ed9e7f78b0a015d6d7bd4f3	12982	269	229	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/Declared.kt	060c6aedce1404b2bd791c0989b175bf37c53cb4	1285	30	26	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/Geocoder.kt	121a5b74494eb10c1f876dcf63d9923c4615f9f5	9672	210	193	exclude-from-MVP	cards,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/LocationPicker.kt	32f26ace3e0d4274ddf980bf613b534e105046ec	2694	72	61	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/LocationTool.kt	a5b19573a1ac02ef2823b3535c36af75a8ca3cfb	3698	90	77	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/MapsIntents.kt	6e350590ac5b8e3f97dd97c8bf8b56d631055986	3138	69	60	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/NotificationStore.kt	04c68851c30fd1d4daa2f23556085d0d3cc58e54	8615	196	168	exclude-from-MVP	chat,understand	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/NotificationTool.kt	b7409a812b06ef0f0e02f9e0a787d2a5be25a4c7	7729	159	143	exclude-from-MVP	cards,i18n,understand	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/PhoneReply.kt	24ab4fb51142f7576adc3d4fc5d5a4b905f993e9	5826	94	82	exclude-from-MVP	cards,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/PhoneUseNotificationListener.kt	405bd4caff5788efa8b77c745ade6785ee3212d0	5775	140	125	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/PhotosTool.kt	f0188dabca802972de93345523ae5de468b4eb94	17661	329	293	exclude-from-MVP	cards,i18n,model	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/PlacesDistance.kt	65a11fdfd2391f9b3a9b0018ab8fbd4f18580d90	1360	34	28	exclude-from-MVP	cards	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/Recipient.kt	8214231d2847f8771888508a6ade2929d3043a76	3869	68	62	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/SmsParsers.kt	9cb3e5b78532ce31ec10c6415881fb39cc26305f	1091	19	15	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/phone/SmsTool.kt	5c8410c38cac315b193b6c3d2e71650ce9ac03c8	7343	149	132	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/proactive/AskLog.kt	110f2e65d5d31d77406f5154333a8ef21c6df57e	4039	93	79	exclude-from-MVP	today	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/proactive/Nudge.kt	76d4a04b273e1c3c6e42a1f760160c71ceef567f	5762	126	113	exclude-from-MVP	cards,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/proactive/NudgeLog.kt	5c9c17d041281bc16f9a116173e7ff109863ecc2	4659	121	105	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/proactive/NudgePrefs.kt	eabb0ed44da70f83124d0b5227075fbbba28fc9b	2494	59	46	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/proactive/NudgeSources.kt	6d14579efe5ece9783afa42223ef534a96057ad0	5644	123	107	exclude-from-MVP	memory,phone,routine,understand	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/proactive/ProactiveEngine.kt	a967f282ef268e5880113edc1cef5af2e8028110	26134	460	415	exclude-from-MVP	i18n,memory,phone,routine,understand	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/proactive/ProactiveSystem.kt	c542bb45389da57a2ed28dcabc61649f39f44411	22470	485	437	exclude-from-MVP	R,app,cards,i18n,memory,model,notify,phone,routine,ui,usage	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/risk/RiskGuard.kt	acb71d1eba5f39f33323e3e32aaaa2e584c52dab	17534	299	270	retain-candidate		existing risk infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/routine/AlarmReminderScheduler.kt	d5018608b5129b7105277239f3f5322c680c9a8f	2002	44	36	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/DeferredRun.kt	c581905d6c2bebc43dd678d6efb1bb9fea0edbd9	2946	65	62	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/NextRun.kt	395408f9db850b3db3326e4ac690a0fe15aa5dc5	1210	29	26	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/PlaceResolver.kt	bce68b64d85faac476d232db5b13de2ccb983c8c	3676	78	70	exclude-from-MVP	i18n,memory,phone	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/ReminderScheduler.kt	e444e1d4537df3b6c70749f69f5843883f3e8372	2849	72	64	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/Routine.kt	c9c60d9853653c4ce93e38d14b795a4c32cf1bc7	5579	136	116	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineDeviceWatcher.kt	17fa91536d6e17ae5d17a810b4167e8942f66d50	7385	168	157	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineDraft.kt	d08ae0eae86b8240a26c492da2e5eeac0c90be32	13915	219	206	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineEngine.kt	77cbd6821be3b10363c172b3f21fa576fec74834	7371	141	116	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineJson.kt	80c12e7ed497f14e017ab457b924eb3f5cbb08e0	18709	336	309	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutinePermissions.kt	4d6238310c7e25b528a881f3d3762f49fb1f6651	4784	75	65	exclude-from-MVP	cards,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutinePlan.kt	eab938194af7f7e9fd0ec23d8b3ad07dd0479900	5755	121	103	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineRun.kt	cb4d62f1573bd5857e27ca27c6896f5ebcddb413	4879	85	80	exclude-from-MVP	agent,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineScheduler.kt	4f7a40894279814ba738d976d23bf3ab78d6561f	12488	295	273	exclude-from-MVP	proactive	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineStore.kt	38b54484c59698c1f6b027914cddb6993943b8aa	13233	316	280	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineSystem.kt	f5e31da94b74cbfaac55e53f38b9cd8515e6c901	26454	538	490	exclude-from-MVP	R,app,cards,i18n,notify,phone,service	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/routine/RoutineText.kt	af3b041be22f1587c8443a9b96cc409992a95e96	5928	99	87	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/screen/Occlusion.kt	5aba42c3a1e530399c3cc9e3016fe1bf6b8e62a9	2049	40	39	retain-candidate		existing screen infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/screen/ScreenBusy.kt	5646f47549b7753cacf46f89255f06ca7d186560	2817	53	45	retain-candidate		existing screen infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/screen/TreeCompressor.kt	db2fd51877829451d2b9fb8d09c3f001c877d71d	9005	214	192	retain-candidate		existing screen infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/screen/UiNode.kt	90e6a5401a974f556d15fcd349162dc4a68c7cc0	3993	88	79	retain-candidate		existing screen infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/security/SecretBox.kt	b8121f0a1e0a7a1f6eb882175968df0b02584469	2857	81	70	retain-candidate		existing security infrastructure; verify dependencies
+app/src/main/java/com/phoneuse/service/AccessibilityDeviceController.kt	f4a5e7e4a885c361d462323dbdd7acf5325954e4	35979	753	675	adapt	agent,overlay,screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/AccessibilityTreeReader.kt	ad815f5e12caf061e51dd1292e0f67e569497a2e	10294	236	223	adapt	screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/DebugProbes.kt	4c7577f1983ffa5b36b20d2b7d9e09e93ee641e1	10219	235	220	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/EdgeGuard.kt	2fd71e90676ea9597dcb5044db83102360f8ff36	4257	78	70	adapt	agent	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/IdleWaiter.kt	d36f5e5f2154fb7964532ef35affd8be6c831c81	11375	247	223	adapt	screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/MarkPainter.kt	df0c8719660de29ea87691d908596a5a48abd1df	2070	47	44	adapt	agent	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/NodeMatch.kt	9fd466438a17cebd70ad6cb55026d0e8564ad453	1787	38	34	adapt	screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/OpenUriPolicy.kt	180296d602c1bccb361d00ba5c6b6b8d9192dcb6	2022	39	36	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/OverlayHooks.kt	3544cb70fb52e8233230f60a08df9618d79d1ef2	661	13	10	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/PhoneUseAccessibilityService.kt	f6661fb30759aa4ada198c4a6963b314b2c5596b	16275	383	356	adapt	BuildConfig,overlay,risk,routine,screen	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/service/ReadBudget.kt	3a6e7071bb6c557c0ca456fc54aff87cef9652a1	1122	40	33	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/today/TodayLayout.kt	18004cc4d9c06c0979475adf4c5413b20534df02	8783	184	157	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/today/TodayLoader.kt	8abf5be9420d107564876958663cf5c602927bf5	2619	56	53	exclude-from-MVP	phone,routine,understand	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/today/TodayReorder.kt	003ef21f17eeffded75356cd2ff4d4de3ae815e3	5619	117	103	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/today/TodaySummary.kt	8a6d90e22fca6fb2d4ce302a289dd570449f58d2	8588	180	162	exclude-from-MVP	i18n,phone,proactive,routine,understand	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/ui/LaunchTargets.kt	32a502ac1155da4702d04213981e0489ec0e0965	4738	103	86	adapt	security	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/MainActivity.kt	b468b0818f0cc86221b718b2e2810087c667b084	45188	892	854	adapt	agent,app,i18n,memory,notify,proactive,today,ui,understand,widget	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/CardUiState.kt	1d561fcaca656012d1cdd855e78fb68b2d241745	2087	53	45	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/EventCardView.kt	227a1795f1873c877ef324697b896668d35c144f	9424	187	179	adapt	cards,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/ParcelCardView.kt	d7acac7055fe9d4f821d971554373d6daa0c7389	4935	95	92	adapt	cards,i18n,ui,understand	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/PermissionCardView.kt	01732142efd7f044d2ba663c540487dbf3b34867	1979	42	40	adapt	cards,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/PhotosCardView.kt	af525fa3f14af6fe48c913c2a4fdd9a9a49d1dc2	9849	214	205	adapt	cards,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/PlacesCardView.kt	d34ead4c6795703cc14267d592a2fc0cc0fecfd4	17932	413	399	adapt	cards,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/ResultCard.kt	9bdd7900cbeec52966787036c40935a6247e7d34	14368	312	294	adapt	cards,i18n,phone,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/RouteCardView.kt	14e7f77ea616d7167d82fc3ef7ff52d0f8b90d25	6250	121	116	adapt	cards,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/RoutineCardView.kt	133e0a3c407d0601d2b2fc16875effa6d12e289e	7126	124	121	adapt	cards,i18n,routine,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/cards/TextCardViews.kt	3480e47d3f50ad3f669246f90f6e84064ef0c9ee	14585	307	299	adapt	cards,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/AttachSheet.kt	c42fd050fbb2ce7891951dd03efeb57effea8b74	15777	362	345	adapt	chat,files,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/CardViews.kt	46e4c146f7074c07b7849f3992954df1346dc64a	9409	221	210	adapt	app,i18n,risk,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/ChatFormat.kt	f13f9eddd7dc8414acd3a8aaf7495ad135911120	4746	105	93	adapt	chat,i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/ChatPaneState.kt	23de37802701763849bd044009c385a54ce56837	1805	53	45	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/ChatScreen.kt	2818ebb89a6c2c19a99fdd60a66128a77b2896a1	21322	442	426	adapt	app,chat,files,i18n,phone,proactive,today,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/ChatViewModel.kt	9cb1865bb7fe287882b2f92577322f594e03c78f	16976	396	350	adapt	app,chat	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/Composer.kt	b9d9b89b0c7f08fbd4ee95a7b48a7b56a06663c6	7572	173	170	adapt	i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/ConfirmCopy.kt	83c14802976019890597417bb129cfde830fa603	6403	109	106	adapt	agent,i18n,phone,risk	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/ConversationDrafts.kt	1e72b252b5015aac7e6238081fee8da71406495b	4281	111	95	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/DrawerContent.kt	a96babd91e3aed0f8f0ce891b2b6d47dd163b54d	10717	241	232	adapt	chat,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/HomeContent.kt	ff0f525146ce1c94b13ce81c00a9441aabd87277	12155	251	240	adapt	chat,i18n,proactive,today,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/Markdown.kt	67977564dbc30c41f6429fe482abec9b57a64b87	12722	294	272	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/MarkdownText.kt	289c1ea0faa78a432a4b2fa2bd3b81873f795b55	9284	201	196	adapt	ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/MessageList.kt	8f6ae1addc5541ac9c3087e6ab3706583a50ff6a	25779	565	543	adapt	app,cards,chat,i18n,notify,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/ModelSheet.kt	102841f3fd1c1ba0991dbad1bc27ab1226e22165	13987	295	285	adapt	app,auth,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/RunExportButton.kt	54c0301f4d56135183851c4ff0ded6c3701313b2	2874	58	56	adapt	chat,i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/SourcesSheet.kt	3f89e13957207e45c0113ee25f6bf367a76ea986	10987	229	215	adapt	cards,chat,i18n,model,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/TableColumns.kt	d5f13c9267e91a21552f09db2071701afdd0fe71	3789	75	68	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/TodayEditorControls.kt	6d7a3bdc98ccb220a3bc3057ce1012fc60c67a2b	4050	80	76	adapt	i18n,today,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/TodayTiles.kt	22c66228c11a5f9c1d4bab544e2369e4eaf44b17	9857	213	199	adapt	i18n,today,ui,understand	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/TodayWidgetBoard.kt	0fa2d6593c4fac80d1c2485ce8ae83a8777fa0c4	23011	440	427	adapt	i18n,today,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/chat/TodayWidgetPicker.kt	323a211702901e6c638d65ce339aa6fa662e21ed	10168	204	197	adapt	R,i18n,today,ui,understand	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/connectors/ConnectorsScreen.kt	6473a326fcf763fbf7a104c8a9db028bd49eda89	29888	630	605	adapt	connectors,i18n,mcp,phone,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/digest/DigestScreen.kt	95145770648f9cf8b44ccdf4afac8d763f93eeab	20072	389	371	adapt	app,i18n,phone,ui,understand	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/fold/FoldLayout.kt	b65b58c8ece1e45a918eb55c0a20ced56521caea	8405	173	148	adapt	cards,chat,i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/fold/FoldScreens.kt	d116810358399de848ee81833db48b53d76188c5	11459	254	245	adapt	cards,chat,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/home/NudgeCards.kt	b92481f9efb6d77a703779be242b6b559396da28	5604	124	118	adapt	cards,i18n,proactive,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/memory/MemoryScreen.kt	45bf2bc83a5b7b4bde5947d17646b48973610b82	23174	499	479	adapt	i18n,memory,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/routines/RoutineBuilderScreen.kt	996ed3e501ddf649035a4a5186ca7187426b492d	26860	443	427	adapt	app,i18n,phone,routine,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/routines/RoutineParts.kt	d3ef7e2f5994f46780de8783e56b2b7e83a2bec1	9763	220	209	adapt	i18n,routine,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/routines/RoutinesScreen.kt	ba14af38c3cd9f932eac01ee2472c8859bef7d6e	18270	388	375	adapt	i18n,routine,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/settings/Licenses.kt	477decb883840e71688ea21de5c253edf1a68800	2642	64	54	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/settings/LicensesScreen.kt	afac1a8cf25e6938a09f69865cf9fe5f08417e84	7389	157	150	adapt	R,i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/settings/NudgeSettingsScreen.kt	8f94c03174e2cd7235dd000920f184f27401bec4	14045	312	299	adapt	app,i18n,proactive,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/settings/Permissions.kt	ddbedf61bf724b4415f9015a97d4d56e53921f64	6756	114	106	adapt	i18n,phone,service	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/settings/SettingsChoices.kt	991653cad08e11296454fea8cf128c325ebfb11b	2691	44	35	adapt	app,i18n	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/settings/SettingsScreen.kt	669d46cd432e56a3c8b808ec9cd8d7731f422127	70562	1254	1215	adapt	BuildConfig,agent,app,i18n,ui,understand	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/theme/Controls.kt	f8342a298fd54e1d3572436cf3640af5ccca6321	8630	234	223	adapt	i18n	theme with original branding
+app/src/main/java/com/phoneuse/ui/theme/Icons.kt	86f6a8d2adf7ad180349d7cea7f99c7e06aaeb9d	5792	104	96	adapt		theme with original branding
+app/src/main/java/com/phoneuse/ui/theme/Theme.kt	bb9915bd9e81f604fe643a0cecb50111dd5db93d	9488	258	244	adapt	R,app	theme with original branding
+app/src/main/java/com/phoneuse/ui/usage/UsageScreen.kt	242e85274f64f0fc7bf73520d71a27fc64458e8d	13206	297	284	adapt	app,auth,i18n,ui,usage	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/voice/VoiceInput.kt	733a1bf0f178b4381240be15103b769f92dbff05	10682	251	238	adapt	app,i18n,voice	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/voice/VoiceSheet.kt	7ca305db89c9a4034e43591b20a919005556aa3d	4565	99	97	adapt	i18n,ui	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/ui/voice/VoiceViews.kt	eb5324fe852b7d242512b403507cb78434addf91	11909	263	255	adapt	i18n,ui,voice	scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/understand/DigestGroups.kt	2038dd3aecddee3808d75097066a7299cdb6cce5	3724	73	65	exclude-from-MVP	i18n,phone	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/EventMerger.kt	ab72965b7e3dda4731b0ef5a45627b5a9513018a	9016	168	154	exclude-from-MVP	phone	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/Judgment.kt	eec0fb458979300a89a78461775d73ef5012c3ed	3900	115	100	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/JudgmentCheck.kt	c688e6d44daebcdee9a701adf844dec9920b4c55	2071	42	38	exclude-from-MVP	phone	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/SqlPort.kt	e7dc4ab1d9e884b01c97b042503cad94b7737f62	2140	60	49	exclude-from-MVP	chat	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/UnderstandPrompt.kt	81d728f3f701b895abfeb8442eb4208b4ad1dfa0	10783	195	178	exclude-from-MVP	model,phone	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/UnderstandRun.kt	ef97b5be7a20a3c05811a18a89eac3df59169ec8	5856	123	113	exclude-from-MVP	model,phone	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/UnderstandText.kt	a14d6759453680ad8ac5e0c5715dc1fc3a6b727c	1338	26	20	exclude-from-MVP	app,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/UnderstandWorker.kt	d642d333c8444516146e5df82bf245e9b52b7a72	5993	132	118	exclude-from-MVP	app,i18n,model,phone,proactive,usage	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/UnderstandingStore.kt	7df192c7bc680fa5160bd3f1589c98f9d24071aa	12031	225	206	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/understand/UnderstoodData.kt	3f28c81fe1315d09c11cd15bf699a9b681070e82	4991	96	82	exclude-from-MVP	chat	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/usage/UsageStore.kt	7b423dcb0ce4b03b5de9ac6722fb4c5f7b8fb102	6918	157	140	adapt		scope, dependency, identity or lifecycle review
+app/src/main/java/com/phoneuse/voice/AlarmTicket.kt	e04a3c8dbbac64c38c73ef7f776ee199ac32167e	1365	30	27	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/voice/AlarmVoice.kt	11c444f424977a47664d7b7298aa632ab4fdfbba	8396	151	146	exclude-from-MVP	i18n,ui	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/voice/DictationFlow.kt	6d66c08c2b3d272c8fcf36ced95f0c51f634f3ef	11363	302	263	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/voice/DictationIntent.kt	a4841092153d7327519088558ce7c15eb7e23bfc	1243	21	19	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/voice/DictationSession.kt	20f8a347022688b1a40b56f0e515c602a20b9ae3	4279	110	94	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/voice/DictationWindow.kt	242dc93ce20d0de7583da45be3e3607cb2a056ff	6242	151	131	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/voice/VoiceRecognizer.kt	379a39b52cbe0f8d1789c1379f852c18e6994ecd	11094	271	240	exclude-from-MVP	app	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/voice/VoiceState.kt	d1de01497f1f127bea436b8e76354460788c0f88	9969	216	188	exclude-from-MVP	app,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/AskBarWidget.kt	8c1bf9c4a382ab8cb4dd76d04564c142cba89741	6132	154	146	exclude-from-MVP	R,app,i18n,proactive,routine	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/AskChips.kt	01f989d9df7b417a72d638d80e09d2542b1507b0	6096	111	101	exclude-from-MVP	i18n,proactive,routine	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/BriefPrompt.kt	0ba83683dc9ea202e5f0d2de7d8008cdd916997c	6971	122	110	exclude-from-MVP	i18n,model,routine,today	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/BriefWork.kt	5d4122e302fb8b566631e6c2bb28a192778e7b5e	7406	168	152	exclude-from-MVP	app,model,routine,today,usage	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/LiveTask.kt	345128cc301377f20cf4a9fcd6641b28abc382e2	3056	70	58	exclude-from-MVP		unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/LiveTaskWidget.kt	19337054ad29fc0ab2e7a25f851874ad030fd7c2	8672	169	161	exclude-from-MVP	R,app,assist,chat,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/MemoryWidget.kt	9f595b61dfa336bec1870b57f3423e85893445be	4458	97	90	exclude-from-MVP	R,app,i18n,memory	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/QuickActionsConfigActivity.kt	0931ba6dbc3247b70690a94e815c31b89cb405a9	9018	195	187	exclude-from-MVP	app,i18n,ui	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/QuickActionsWidget.kt	6c630520553e8f364a988c9b3e4bfaf9916dc445	5545	128	119	exclude-from-MVP	R,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/QuickAskActivity.kt	102b3afdc41ecb8e538fb77f7307925b99e8426c	12093	267	256	exclude-from-MVP	app,i18n,memory,ui	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/QuickTiles.kt	af1c93077a10c7f9ce489365e0f802011e7a0475	4950	109	90	exclude-from-MVP	i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/RoutineRows.kt	ed0c1849b90316f1a8d05edec6bdf6a389356d6a	1564	33	29	exclude-from-MVP	i18n,routine	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/RoutinesWidget.kt	87734f6d2fb42337c939eda63814ad4b7f593021	5057	120	113	exclude-from-MVP	R,i18n,routine	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/TodayBriefWidget.kt	195ec3af79a885ac1bf731b877b14549ec7964b9	5784	144	135	exclude-from-MVP	R,i18n,proactive	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/WidgetActions.kt	85fc101477ec6455dfa2f9388eeddfa0dfff55de	3529	76	64	exclude-from-MVP	app,i18n,routine,ui	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/WidgetLinks.kt	8c377276de901a8a406871fcff5df5b6836ecd6c	4485	87	76	exclude-from-MVP	ui	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/WidgetSync.kt	7a4d70371e9c339fdd6a83f0d77b37244c72c897	4818	115	106	exclude-from-MVP	app,routine	unrelated or broader data/action surface; keep baseline history
+app/src/main/java/com/phoneuse/widget/WidgetUi.kt	1b83931956c4ec881010b5e1f746c03451cf73d5	10751	232	211	exclude-from-MVP	R,i18n	unrelated or broader data/action surface; keep baseline history
+app/src/main/res/drawable-night-nodpi/ic_launcher_background.png	10dfc9db2cdd76d6fbc11e14b0645015d5ca1d0b	48434			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable-night-nodpi/ic_launcher_foreground.png	d01d43ebeec945331a898cc2be4bfc082c5934c2	56060			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable-nodpi/ic_launcher_background.png	f009f1332df32ad45634f85380d576a20d747bc2	37110			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable-nodpi/ic_launcher_foreground.png	b415020c6e8fa0ac46dfe306b0e54b1c1ff715c8	48486			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_launcher_flat.xml	b9bd81321bf2367bf71ac492d04e90e7e3da1b2f	1151			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_launcher_monochrome.xml	b74f2343b6e068521ad8514c80b5c07c1cdc06f3	884			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_stat_phoneuse.xml	18edddde5d4d86e7ed5a230d0cd776f4af52a91a	1175			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_stat_reminder.xml	a5516d1662b0dbbf0f2723d480e27dc09fc6be52	588			adapt		review resource usage, permissions and branding
+app/src/main/res/drawable/ic_widget_add.xml	23a1229a36b87350eb55664ef31a72c6e0edf370	345			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_bell.xml	3f9bb326b6dbc0ceedbe87ef328c7d740d0a71f2	494			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_bolt.xml	54633e17583154a4f86fcb8dc89ac2b1c89e9ec1	494			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_clock.xml	bcc823e5080314f3f2d9d1223ce248eb1078a8bb	506			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_dot.xml	374b4da1a17a164c71e8147e04c9c37c311f08e8	288			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_edit.xml	d82152f82842b240890a2ec06855a71ab46af670	476			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_home.xml	84d3d9f6e08293de394ebc8e28463df446ab3cde	345			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_mic.xml	bb43027318546ef9834ce17e67cf8f5c8da20c16	516			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_moon.xml	f7a893df56519232d082ddaaec67006c7361f3ed	506			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_open.xml	bb3fa73acd2a960d70ee5950937ef20e11d91812	448			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_play.xml	30ae04d37805f0d7377f2800bda08c4e49f3d4d5	324			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_refresh.xml	caeffda5ca05dadae4e07422a4d0666b44c7525d	528			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_reply.xml	7221fd40def807d61742367a73c68e5d48e99511	372			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_search.xml	3519a5ca3a4588e7fbdc05c37a6e11a9c5cf3e4e	558			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/ic_widget_spark.xml	f0ee1beda1fe3d36159f7bcaf4d9d817e4a083bd	520			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_bar_bg.xml	95074af5cbbe20a5b4f38c6f5922aaaf4ea177be	284			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_bg.xml	dcf4a5ba89083ae5e3765610d5739bd7a9af053e	305			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_dot.xml	c24bab36277f1b263afbd921efe1a0a71815e3cb	242			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_pill.xml	f78c825a87feb89c6f8342501e5e1e0465f5a493	282			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_pill_dark.xml	feab35c76e6bce0562566fb2e1a59b473df8ada6	280			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_progress.xml	b77fdd9c0d1adae759bc40d1bc2a5cedf5b0cd01	263			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_round.xml	5481e9ced04a62f59df7a4c6d69a2e631d8aad75	235			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_round_ink.xml	a8d0fa8677733b2ebc586afe465536b5679e160e	233			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_tile.xml	e652c4d556b04887119cf8856b5b91abfacd0d7b	283			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/drawable/widget_preview_track.xml	4f0028a11f5fe32c6020fff15c87bd972cdeaae3	265			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/layout/widget_preview_actions.xml	c87c8d53fa9a3bed3037f1c0f8b2fe334984b349	9323			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/layout/widget_preview_ask.xml	a64616fe721af335e62f0335ca2103b08a5fd465	1237			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/layout/widget_preview_brief.xml	66a800ecf1a04b00a9fc8cee101e7ae6cd82d6df	3274			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/layout/widget_preview_live.xml	89b5dad4c92ceb5d5c84c277259c37b5ce85ff3f	2810			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/layout/widget_preview_memory.xml	219f7bbec5c8e8ecf4fc29ad5ffb3349a03d1193	2374			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/layout/widget_preview_routines.xml	11b0b67cf0b8ee451430ee839d9ce64df6d53720	4902			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml	82f9a293dd5f978b47129c00cd65a5768bca816e	338			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml	82f9a293dd5f978b47129c00cd65a5768bca816e	338			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/values-ar/strings.xml	9215a8bbf2f427303485da58ae82955fc54b356c	3730			adapt		review resource usage, permissions and branding
+app/src/main/res/values-ko/strings.xml	432754ba264f969b8720f31778428e0c6e0856a3	3268			adapt		review resource usage, permissions and branding
+app/src/main/res/values-night/colors.xml	f8ec1f222e6c51f5dddbf6a95648e0d0e7d6cb48	615			adapt		review resource usage, permissions and branding
+app/src/main/res/values-night/launcher_touch.xml	bc3774f9d6fce60e12031c163511ad5815e81fca	68			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/values/colors.xml	fc81c072432df3bcb1212e46608a9d98c31469b2	615			adapt		review resource usage, permissions and branding
+app/src/main/res/values/font_certs.xml	a09ad32f9bc295c90a2e9a3027d8d18395e87005	4184			adapt		review resource usage, permissions and branding
+app/src/main/res/values/launcher_touch.xml	7167c0d8a47ed5019a2602a01754e4d06b43e6b0	68			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/values/strings.xml	9ac000f5a7e0c5b7b7fc099f51c839a5075efdf8	3196			adapt		review resource usage, permissions and branding
+app/src/main/res/values/themes.xml	a02b75dcf6d41c4188a600f52ce82652b05f41a4	391			adapt		review resource usage, permissions and branding
+app/src/main/res/xml/accessibility_config.xml	e456037e873f82c4dc2e48caabdf8c20b0445ab3	604			adapt		review resource usage, permissions and branding
+app/src/main/res/xml/attachment_paths.xml	a9c05563280f4eb84db36ac767674d5eed5c1237	221			adapt		review resource usage, permissions and branding
+app/src/main/res/xml/network_security_config.xml	92eda4a3608d14e1c35f9b44fe2fd752f2822b35	701			adapt		review resource usage, permissions and branding
+app/src/main/res/xml/voice_interaction_service.xml	a988ea38082c28b8bdbf9980a93bbbc837cc683f	368			adapt		review resource usage, permissions and branding
+app/src/main/res/xml/widget_actions_info.xml	877ae8b1491c74006e29583aadc67ff8ec97ea74	767			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/xml/widget_ask_info.xml	6ea5f9ecd30760b007cd5c93debf50b09c40a33b	619			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/xml/widget_brief_info.xml	b2aef10dd7f4ad3faa1f4bfde77580a58e08d3fc	625			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/xml/widget_live_info.xml	76de9ef6323ad3331a1cbef3d59ffa68eadfa259	622			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/xml/widget_memory_info.xml	ab5b621480241893a8b7d29dfe801530863963a2	627			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/main/res/xml/widget_routines_info.xml	83bc9e2e9e933ba6825a1fc98fc8ef797a786296	631			exclude-from-MVP		upstream branding/widget assets; replace independently
+app/src/test/java/com/phoneuse/SmokeTest.kt	90a41cbbf2bc62b6f6c52432410d566440dc74bd	177	11	9	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/AgentLoopTest.kt	71aa248ce1534361ac81d396a4ad8296ab2456f2	73009	1279	1171	retain-test	app,chat,i18n,model,phone,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/AgentPromptTest.kt	c8021fc01caf444d1e7c9a6f9678506f1e0f0dcb	7497	135	120	retain-test	memory	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/AskAndFinishToolTest.kt	f82bffa064fbda07048f14d5dd9126c530c8a9a0	1938	41	36	retain-test	model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ButtonNamesEnglishTest.kt	be23aedce01b590095a8c95b2ece2ac40dc545dc	2458	54	47	retain-test	cards,connectors,i18n,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ConnectorDispatchTest.kt	d9f73efafd06c11c4619f352a01b7b97defb5dc7	5169	97	87	retain-test	memory,model,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ControlsModuleTest.kt	0fc2528acab37aa4a96f9ee3a8340d667a9e1cc8	8420	151	137	retain-test	phone,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/CoordinateRiskTest.kt	e895ac37d540d6c29b2c412991d92f6f36fd3b7b	8062	165	149	retain-test	model,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/FakeDeviceController.kt	fb346af16e83c8756ea935a8d923d39ab8bd1c6b	5137	154	120	retain-test	screen,service	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/FakeUserGate.kt	a73f006abe795b7c332f19b4b19dc9789cf90014	715	25	20	retain-test	risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/HelperStepObservationsTest.kt	e0486c8477727c41fe7c62a30502ea6b41810856	9394	166	153	retain-test	model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/MarkLayoutTest.kt	5b98cfeeef33012bf33652bad5b95df3d0b2cbd9	1422	35	30	retain-test	screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/MessagingToolsTest.kt	a905b0c6d3b5e7804003cb5870b493411eab3470	28764	516	470	retain-test	cards,i18n,memory,model,phone,risk,screen,understand	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ModelRetryMessageTest.kt	733eb77a000c1615eb7d40e6f4fb036706bec82a	2647	52	43	retain-test	i18n,model	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/PeopleModuleTest.kt	2821be1115790fbebac97f0166fe3aa4befe19d7	8593	169	154	retain-test	cards,phone,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/PermissionNoteTest.kt	0f9a6fa68dd427243e788804ee3092e5981d36e3	974	31	26	retain-test	i18n	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/PersonalToolsTest.kt	d2abaf890bca4d574dd3ab285ac8794847b281e8	19048	388	362	retain-test	cards,model,phone,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/PhoneToolsTest.kt	a1878facf4054763406300e07a99adaf1b2919ae	9376	189	172	retain-test	cards,model,phone,routine,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/PlanModuleTest.kt	a6eeca9920e16f89b1d9291e0340da8a9e8151f0	3223	62	55	retain-test	i18n,model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/PointRiskReviewTest.kt	b0c24c2c6b89873c699070c01d5f3db4e5a48b1b	3847	80	69	retain-test	model,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/RiskJudgeTest.kt	a381be25ed6ce5adc4acaf26e0379f241c18eeae	20273	363	315	retain-test	model,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/RouteRecorderTest.kt	762962488f6b4f61c88f521c7351ab4159a2b7de	11265	248	219	retain-test	model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/RoutineSendTest.kt	a8ae0df40519621bacd36707370b67a8654f8c79	9115	190	167	retain-test	app,model,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/RoutineToolTest.kt	d458d048db6a1916a384aeb1c6963c2249efdad9	6539	130	116	retain-test	cards,memory,model,phone,routine,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ScreenCaptureReuseTest.kt	7f20d7af2bab0285c8c397d620e4a5391cf5deab	8449	177	157	retain-test	model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ScreenJournalTest.kt	8fd61305585235478def46a6d9a3476c4b45e852	5372	116	105	retain-test	screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ScreenSafetyTest.kt	0cfd27ccceca6456133f9a754b8550a7e742786b	9590	189	168	retain-test	model,risk,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/StepDescriptionLoopTest.kt	279326d737accab49b9f9879992dc0b5aac944e6	38194	668	631	retain-test	app,chat,i18n,model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/StepNoteModuleTest.kt	e0277b014936f56407bd43b4d263bd0b0d84cd75	1875	41	36	retain-test	model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/StepObservationsTest.kt	231840234c2c881dd5a8e95f6c6ab6aa424f5ec6	8026	158	144	retain-test	model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/StepTimingsTest.kt	0dd5a24549a5873ff2bf0112f7e77ac44edf2d19	1623	43	38	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ToolExecutorTest.kt	17a9113d24fb7ddf6075fabe8558cdfa619c441a	106256	1980	1789	retain-test	files,i18n,model,risk,screen,service	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ToolModuleTest.kt	1bc3c2c3c57784d2ec43769b73305196f866f2cd	2687	57	48	retain-test	memory,model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/ToolSpecsPinTest.kt	3a6e02c8d27a205a24f3a331af744621e76f4724	6215	123	113	retain-test	chat,memory,model,phone,routine,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/agent/UserAskedTest.kt	7d04d9f9480ae372555a06598d438bdf3c76b4a0	7142	145	132	retain-test	screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/AgentEventReducerTest.kt	4e97ea771a2f5c96ca1d0cbde9629b55eef76483	3382	83	71	retain-test	agent,i18n,model,overlay	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/ChatUserGateTest.kt	92878523cb1cd174d6d6ccf1aa5826c0072c2b19	4916	122	113	retain-test	risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/CompatibleEndpointsTest.kt	e3ab59d4488932854e3c3ebbfdb41e875c93a9b7	5173	98	86	retain-test	app	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/ConversationStartTest.kt	a6d1426fbf68bc7cc8b5a5c471d19a8a04721cba	2874	59	53	retain-test	chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/DailySummaryTest.kt	4a5b369c4721e4173a2d39c8a68dd87931577a06	1594	40	35	retain-test	understand	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/DictationWaitSettingsTest.kt	e2290de2985d6cda16ae54136df6322ed0ee26a6	2214	55	48	retain-test	security	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/EnglishTextTest.kt	853e05155c3975772ad8d3d7da73fbfe2c728e29	605	28	23	retain-test	i18n	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/FullWipeTest.kt	d8ba2f3dbe97f2626064275bcbc9fc1808872a49	928	23	21	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/ModelProvidersTest.kt	b813b6bea02b08b40cbe6ca875c60850f8b538ea	3485	63	55	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/ModelUpgradeTest.kt	38c18d51b127652eaf873e5a518c7e81462b84d5	2194	44	36	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/PlanPauseTest.kt	d2f81dc1ed3aac0894891fe7d1ba5b32815019e6	1089	33	27	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/ReadAloudTest.kt	39bfc15fd6e21def51485de37b8be6d262fc84b4	475	16	13	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/ReturnPolicyTest.kt	566c5e7412060494063b519a5fab30f80d02d6b6	3762	78	68	retain-test	routine	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/RoutingUserGateTest.kt	8b22b93b210246ef8475c4b811d7b8aeecfd07a5	1366	35	31	retain-test	agent,risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/RunMemoryPolicyTest.kt	5418b87cdcfde7b36d6ddd7562b64652b3942010	2721	63	57	retain-test	chat,memory	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/RunSlotTest.kt	883942ff64386df9b990f32f80dd5212ba95d056	1965	53	48	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/RunStepsTest.kt	b82d7012d4ba683ca14b99c963b1f08588bdcadd	2214	54	50	retain-test	chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/RunWebSearchTest.kt	0daf88a2a5454a58c588a9c2fdb9af0a16dbb629	7968	148	136	retain-test	cards,chat,model	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/SettingsDefaultsTest.kt	0db7642b9f2804db1616e6dbc2b6cfb5c0ff0d26	807	20	17	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/SuggestedRunTest.kt	1913a6e6df03ace4c417dcfabea79844d0c6f78d	2045	34	31	retain-test	chat,phone,routine	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/TimedUserGateTest.kt	6a8ea3a0f11fca4c11ef38da29bd4ff7c3c2d7b0	1736	45	39	retain-test	agent,risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/TodayLayoutSettingsTest.kt	726bddcf9b552f1119bd692738cc6a0ee4e0050b	4319	87	79	retain-test	security,today	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/app/VoiceDefaultTest.kt	a22aff3ba4124bdd6c9ef02403e8215212093d8e	2234	55	48	retain-test	security	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/assist/AssistSendTest.kt	b64f8f80cb80e3edb3a4cc309af4e1351f956880	6140	161	145	retain-test	app,chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/assist/AssistSuggestionsTest.kt	fbf01bd14a930435b567a22c270694f5b22e90c2	6033	133	119	retain-test	i18n,model	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/assist/VoiceBridgeTest.kt	cc69ff8c844b3119c2aae464222332dd1338c556	9808	249	229	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/auth/JwtClaimsTest.kt	5dde83b390e2921363f552e5d21b6ca981a8402c	920	30	24	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/auth/JwtTestUtil.kt	3e204686d5afc06445b58ec84206d540926d5d35	1803	38	32	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/auth/LoopbackServerTest.kt	4e033fa46b02f55f36d24241a3e9b4a1b41028a7	6057	147	133	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/auth/PkceTest.kt	c8101a4c729b2cb3322b6d8292278cfaa31666b8	741	23	20	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/auth/PlanAuthTest.kt	d2401a02dee9aafe28027b00ca600bb2312b667b	52027	1067	962	retain-test	model	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/auth/RetiredSignInTest.kt	dbffd95e6b96ec72be5d6f980187289a0ce7d9cc	12193	280	242	retain-test	app,i18n,security,ui	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/cards/CardActionsEnglishTest.kt	5082dc7db0a6e05d18c640724d9f8b0f05a99465	1102	37	31	retain-test	i18n,memory,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/cards/CardActionsTest.kt	966797531da5f9fd46bbb355257c5fb3afe65441	3942	79	70	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/cards/CardJsonTest.kt	818e5d8110260e9b01598f0b82675f6e1d979a1a	13297	235	212	retain-test	agent,model,screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/cards/CardStalenessTest.kt	c5476355ef5de16521d09f6d91ea7dcc01ebbb14	1493	31	27	retain-test	chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/cards/ParcelCardTest.kt	cde3a9e8122fdd33c35595eafa321d4e32ac4986	3295	59	53	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/cards/PermissionFlowTest.kt	7c46335a941ff4f685361fa3ff74cbee46fd3a0f	2658	52	46	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/AttachmentsColumnTest.kt	f55b03568519b481f11100657a119ee3913cec28	5144	111	99	retain-test	app,model	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/CardsColumnTest.kt	8ec99e87e7d47990b2eb21769957d2bb8449b4b7	4078	84	74	retain-test	cards	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/ChatDbSchemaTest.kt	56b499632a2b3b473ef6ed6c629df6cde883b4a4	13089	238	218	retain-test	memory	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/ChatExportTest.kt	8ea1091850a2f0a8d3e21216b0da9f533c260612	1533	32	29	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/ConversationSearchTest.kt	09411245adb2427e072b3df99b42bbc0b7d49660	2745	53	50	retain-test	memory	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/HistoryBuilderTest.kt	ad7622d78eed3488dcd17f95dfd0d1566246edfa	6036	129	114	retain-test	model	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/InMemoryChatRepository.kt	58167e2b56dcc5856e841e8003135cf91fdb8b79	3545	86	73	retain-test	cards	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/InMemoryChatRepositoryTest.kt	938b4a4a254b3fda1f2c09509da1a73c8c2a08f1	5749	133	121	retain-test	cards	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/RetentionTest.kt	d66a240242a7cbdad05bf35a629a64c998cf9077	2125	53	45	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/RunDiagnosticsTest.kt	15b5404314a522f3cad315e89783ebf7f975fbc1	1241	23	21	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/StepLogTest.kt	fa5e4e8da379c4310f42c90b2090ab29ace9b1c2	1207	37	31	retain-test	i18n	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/chat/StepsCodecTest.kt	902b3fb640ae8b5666491347500b6359cebd3da5	1567	34	29	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/connectors/ConnectorsTest.kt	623fca3fc088dca71350139ce068138a24c0216f	9625	199	180	retain-test	agent,auth,mcp,risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/connectors/GoogleAuthTest.kt	a90f5d387478bdb12e952e3964b4e3bf67fb6685	4006	98	85	retain-test	auth	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/connectors/GoogleToolsTest.kt	823ce7329fd31fd4b92b3b27c766d97bf8d6bbc7	10774	203	180	retain-test	agent,cards,risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/files/FileToolsTest.kt	9da32dea473a2f149597d8f56ff5dd00707f3bfa	13984	342	302	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/files/ImageDownscalerTest.kt	1d0b2778215f2ae436bd2ca6daf6c150a3b162cd	1360	32	27	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/files/TextDecodingTest.kt	048f5167f643928c170d75a706bd6a22a8de71d2	2085	48	40	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/i18n/ArabicTest.kt	9344d64c7ecbbd30b573264addd9f9913e9542ef	632	16	14	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/i18n/LangTest.kt	8e40c75d353369ac9ad8aa641270cd50cd00d0e3	952	37	31	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/mcp/McpClientTest.kt	73a11cc608e55cd24465eecc85d7b7f98a394b50	11507	249	221	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/mcp/McpOAuthTest.kt	19efbedd17c76281f8539ea82c8a4c2cac9b5bfa	5516	106	96	retain-test	auth	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/mcp/McpRegistryTest.kt	ee6edb0cba305a900590e53abe8c3d98434c3116	9533	154	137	retain-test	risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/memory/AppRoutesTest.kt	714c57c004024d01107e81597f0729c79b760187	2063	44	39	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/memory/InMemoryMemoryStore.kt	4255887c9280bb8d6fc6d06a49ced42288407e4e	6634	155	133	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/memory/MemoryRankerTest.kt	b94ea0368b158dc881d6c21e625d5af251fb4ffc	3791	70	59	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/memory/MemorySecretsTest.kt	ba7c81fe94b5cbc7ca04bf5f4514fc9fc900b784	2204	62	58	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/memory/MemorySqlTest.kt	fac9c5ac3c79ce8028dc5f4bfa7c276dd493b508	1994	38	35	retain-test	chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/memory/MemoryStoreContractTest.kt	d8b235d5320d5c1a2d1a8d862aec6309c3b304e0	7268	150	136	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/model/ChatCompletionsClientTest.kt	24a04a06181e1c91161e8cf8800d4a97e90894e7	17749	305	274	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/model/ClaudeClientTest.kt	e3fbdc5bf7ffe3889c39af55851759766f4cfa32	14566	220	205	retain-test	app,cards,chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/model/OpenAiResponsesClientTest.kt	9b827904ad6b67d0f9f3224575af611ffcdd0e69	46101	833	762	retain-test	app,chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/model/OpenCodeGatewayTest.kt	39e79a1c6ec2295ebbfd8b553554973baa8c36c9	1276	34	29	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/model/PlanRouteTest.kt	ae3d5a879eecb60538d6b93511aa1c6ddddd884f	7028	145	127	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/model/SseParserTest.kt	daba98c719db7e856fcd424b7b50a982edfaf908	1388	42	35	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/model/WebSearchTest.kt	f34c4ebda75b0f3fe205634183dd963e0c1fe165	9410	143	132	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/notify/NotifyRoutesTest.kt	49acfaf6855e89c877b6d8715a294f4376e2d121	4453	94	86	retain-test	app,risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/notify/NotifyTextTest.kt	8338695ce61394a555106bfd5f6b155bd54cd423	3383	89	77	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/overlay/AgentUiStateTest.kt	f7de2f0776cdce1bfbba5fd778c33a7d6ffd965b	3064	63	57	retain-test	risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/overlay/HandoffPlacementTest.kt	c254f798f64e8b755ee9a5101eb77d060c4718d9	8153	173	150	retain-test	screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/overlay/HandoffWindowsTest.kt	6dc01bd9c79dcaa6ce408862a4c4d42c92aec873	3742	71	64	retain-test	screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/overlay/OverlayUserGateTest.kt	ee5f8900d2fa8aabaa0b2118bc36cccaceb3609a	3840	108	96	retain-test	agent,risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/AlarmToolTest.kt	19b6ff19f76372b3c5b15bb3de0543361750b054	7819	169	152	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/CalendarToolTest.kt	f7c65ca3428aa3e327e617d332670965c508626a	7428	143	132	retain-test	cards	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/CallLogToolTest.kt	020c5f9795f41d3f5b0be5ca6a8b753826affa1c	6192	128	115	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/CallToolTest.kt	b1080f785fb10a57841760f8a9844451ea3e4b37	4038	104	94	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/ConfirmGateTest.kt	d1a21e49d36bc0442f0959f2192e5ed780d0aea4	2559	39	34	retain-test	cards	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/ContactAdderTest.kt	de783afa1561cfe1401be961870a655ef845fd68	6080	137	124	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/ContactsToolTest.kt	d07199c4dc7737d57f0af75dd0c71691c1928c26	1433	37	32	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/ControlsToolTest.kt	b4405cd132d3cec6dac53d7211864c088f1b14ca	17404	393	348	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/GeocoderTest.kt	5b530e7c97ea220aab39c0c03ed0059b04df180a	9791	221	201	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/LocationPickerTest.kt	93e07054dc3a013141cb2eeccf0ec8ce45a451bf	4251	106	92	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/LocationToolTest.kt	eb8c1b654a1b468d4096d1c4bef5a84c7843782f	2074	53	48	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/MapsIntentsTest.kt	041eac9f3b0c12c89afaae835749b629f433039b	2338	48	44	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/MmsMergeTest.kt	08079ab9c935fc7a9a1c9a204d7f0e044d842fa5	1602	27	23	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/NotificationStoreTest.kt	088bb14051e79d38a8dbc36872ceb607e91260f3	3661	78	68	retain-test	chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/OverlapsTest.kt	95dd73c56d194d217a5aaf96484c3142dfd5480e	2094	50	43	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/PhotoQueryTest.kt	5fec1373a813c767b9773c00ff097845a5c9a479	6117	129	115	retain-test	cards	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/PhotosToolTest.kt	6e4457ceaac0deedba04048be84354756114f288	12682	257	237	retain-test	cards,i18n,model	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/PlacesDistanceTest.kt	7be92ee408b1383d5f453e8c72c6491e3803e54a	1829	40	36	retain-test	cards	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/RecipientTest.kt	5c9a58d2851ef4c6dc508573c12d010745c95171	4570	100	89	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/phone/SmsParsersTest.kt	061e7e02e34d102f49b7b07c173e146ab83cae09	1032	18	16	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/proactive/NudgeSupportTest.kt	904ddc5f6f4a6e8ebba2681eadf6119954189fed	6306	118	107	retain-test	memory,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/proactive/ProactiveEngineTest.kt	11459f306ee95122a1a0daec3df8ea1e8abc6620	17270	274	250	retain-test	memory,phone,routine,understand	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/risk/RiskGuardReviewTest.kt	6f61e8d83427e6fcd91ce1c045d6b9e6da2f3bd7	6172	126	114	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/risk/RiskGuardTest.kt	b2dc06ccc3cb900860f4091638886b953614c1ee	12288	255	215	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/NextRunTest.kt	91c4f31aa366fa26ee0645f9ad995fdf9649a584	2850	62	53	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/ReminderTimeTest.kt	b98f6440bbce039ffcb3960df76828fb571c377d	1868	40	34	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/RoutineBuilderTest.kt	e92fc8fd8afe3914ddb0d6c708ce518c4ee1265c	14156	211	199	retain-test	agent,cards	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/RoutineEngineTest.kt	3633dc1a0d628428101cdac49c7d2c636202f465	11879	173	158	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/RoutineEnglishTest.kt	d770d2b45fffbed8316a81d27e36fd86ddc044b6	2689	70	60	retain-test	i18n,proactive	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/RoutineJsonEnglishTest.kt	82b87626da28f0e21cbaa83e8692b75467ff791f	8171	127	117	retain-test	i18n	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/RoutineJsonTest.kt	506211084952abcd336338faf0a88792c90fb29e	9210	177	163	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/RoutinePlanTest.kt	b96672a7ef222f378ed6623945d0629eac025b0e	5652	99	90	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/routine/RoutineStoreTest.kt	fecd6b09109901334e2e220f516d3928280357d1	5695	128	117	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/screen/ScreenBusyTest.kt	c91181f2c9717215f5171403777e791bc5141441	1775	36	28	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/screen/SettleScreenTest.kt	6d3c896bc06ce7a68c7b0f89e1106a4049677011	7443	134	115	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/screen/TreeCompressorTest.kt	01e965f310071942b023a7ac0d0e453327d0b3ba	6207	133	117	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/security/CipherCodecTest.kt	21db5c08cf3ebcae849d776fb83ec6191b6365fc	736	25	22	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/service/EdgeGuardTest.kt	92f98d45e14ef6526fbb6c60a6e2f8b17e50417b	5674	121	103	retain-test	service	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/service/IdleWaiterTest.kt	60349bfaa272badc7a8f2ee67924102e2b0e7d7a	14481	365	326	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/service/NodeMatchTest.kt	6694dda1ecbddd4c3691abff3748fc07e463dfdd	1694	33	28	retain-test	screen	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/service/OpenUriPolicyTest.kt	1374fdd9e6a2beaf59a6fe6a29ec8ecabbde5dda	2094	38	33	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/today/TodayLayoutTest.kt	551bcc29d858a28f589e12b0ab043120fd6d7308	9853	180	161	retain-test	today	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/today/TodayReorderTest.kt	9c380cc9bed4d0a3327882d3061446e5db5e46e7	7465	144	128	retain-test	today	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/today/TodaySummaryTest.kt	796a17b8ed8ec8cff2d413753749ed5a236d1b7a	7503	145	130	retain-test	phone,routine,understand	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/LaunchTargetsTest.kt	3c55ef22500cccb8c1fbeab5ec58063b9382d488	3530	65	59	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/cards/CardStateStoreTest.kt	14efa92b706c272e7aafb5f2f0d7ef8fb0321cb4	1471	47	41	retain-test	ui	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/ChatFormatTest.kt	35e0f77705d7355b5df1a5a900631ce43434f42b	3731	83	71	retain-test	chat,i18n	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/ChatViewModelTest.kt	7da352b35bdf49c9c067a76db941517d61a77f21	23545	608	539	retain-test	app,chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/ConfirmCopyTest.kt	c6ff3b790ec321d64478d6535cb8bba685f64260	6773	146	131	retain-test	i18n,phone,risk	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/ConversationDraftsTest.kt	7772ae538b64baaaa5cb61d994d3e6409dd02c1d	4105	95	86	retain-test	assist	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/HomeAndModelCopyTest.kt	4de34e270271591c188e7f30f22d387cc515e9ad	1368	44	38	retain-test	i18n	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/MarkdownTest.kt	c769e5148d36033b24b0217bd26ef17b813bd715	10941	288	258	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/MessageRowsTest.kt	f0b0b30c519e9cd5f406b02c8322b2b1547249cb	1684	35	30	retain-test	chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/OptionLayoutTest.kt	adc01d936394a314aafdabd9e7cc33cd3f4332b8	623	18	15	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/ScrollFollowTest.kt	2401099eb8c548d58936f16e351d0a4a8ce820b5	1107	31	26	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/SearchSummaryTest.kt	8ceb2427732d398be7a699947fa88a671f240da9	16132	298	277	retain-test	cards,chat,i18n,ui	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/TableColumnsTest.kt	b639dd7c4c40cf923d9715c7f134830a8a7431c6	6568	143	124	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/TodayDragGestureTest.kt	7a18ff0f71567c7f5a00aba0b9d73068afcf16bf	1538	36	31	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/chat/TodayEventsTileTest.kt	184fea6e43095303b5d4776839b20ae32d670723	1023	28	24	retain-test	today	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/digest/DigestTextTest.kt	759b4824b523ec13e74743c730f842710318e9fb	1858	40	35	retain-test	i18n,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/fold/FoldLayoutPolicyTest.kt	e0843e54aee9fe8fa71280e009246df34e92d954	12676	249	209	retain-test	cards,chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/settings/LicensesTest.kt	a930df8ad8f83e0123428212e25c5aab9fa85fba	2765	57	51	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/usage/UsageTextEnglishTest.kt	06e645a777f8c36f9a8ee33efa6520ea932fe43b	703	28	23	retain-test	i18n,usage	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/ui/usage/UsageTextTest.kt	a83ec92a7fdd7d19f677493baf77e7004b5e68fa	744	21	18	retain-test	usage	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/DigestGroupsTest.kt	e1a8eeb4f720e03713860906a52e6c50c84e9be4	5395	102	88	retain-test	i18n,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/EventMergerTest.kt	ba5d20c2ba87dc078e5105afdad5ab221b5ecbec	11527	186	163	retain-test	phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/JdbcSqlPort.kt	9946f395c47e69142a80332375b75b35cfb3353b	2064	57	50	retain-test	chat	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/JudgmentCheckTest.kt	e10af8caf78389a6298286c1b93b5a4ebe1d99cb	2981	59	50	retain-test	phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/JudgmentTest.kt	56523b1c5a3c64f79666d333140c0e88d32a16ef	2033	56	48	retain-test	i18n	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/LiveEvalTest.kt	0472d96fabc21a3659d62df3c5556294bf7bcac9	2835	53	51	retain-test	auth,model,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/RegressionTest.kt	4cedf63bc938acc2f592e68f6adf996162f07b6c	4688	96	90	retain-test	model,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/UnderstandPromptTest.kt	ceb63b3785ebb72d7771e8e78788cc650f46260f	5607	106	93	retain-test	model,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/UnderstandRunTest.kt	f932602be16851b7fd98a5a9a6b13d3da7d25eb1	12234	240	214	retain-test	model,phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/UnderstandTextTest.kt	eb5bc9cfb60e67b3c245e77b04bcb1e43fef5088	1521	33	28	retain-test	app,i18n	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/UnderstandingStoreTest.kt	fe9270fb2c92e913d8506cf1d1120874dade751c	8261	143	126	retain-test	phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/understand/UnderstoodDataTest.kt	f7531d07c714b21efa7244c464b9afaeb539a6d3	4219	92	81	retain-test	phone	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/usage/UsageDaysTest.kt	441023a2aaa6bbe38a9b4a6babb5eb45d00a28bc	2086	54	49	retain-test	i18n,ui	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/voice/AlarmTicketTest.kt	abbdb2fbd42d9c86c709641502b9afccd0e08adf	1117	30	27	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/voice/DictationFlowTest.kt	885b7c422bba206f033326e57aaac6ebf00e01c5	34871	981	873	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/voice/DictationWindowTest.kt	f385e13b64037f55d53d094b916d258df1842a3e	8613	204	179	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/voice/VoiceStateTest.kt	cd9fae3869f26aadec88f26e148a99a54e407fac	10548	199	173	retain-test	app	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/widget/AskChipsTest.kt	1d88b3f92efc0c60f1f6c34e2c61aa9f5daeadbe	4052	99	85	retain-test	proactive,routine	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/widget/BriefPromptTest.kt	ccd6667bc7544a0ee8fe15b8edf81e8f4867d84d	4134	91	80	retain-test	model,routine,today	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/widget/LiveTaskTest.kt	20e0bd28c9967f4d31ed57aea4f24453b5903e34	2528	68	59	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/widget/QuickTilesTest.kt	41e17e764e0ed8eef17ee6ae2e20f18cb20e4b34	2060	56	49	retain-test		baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/java/com/phoneuse/widget/WidgetLogicTest.kt	d2221a42db305a80bd2102aba6226714e749d3b9	3772	84	74	retain-test	routine,ui	baseline suite; adapt assertions if intentionally changing behavior
+app/src/test/resources/understanding/cases.json	cdafd7a5c142cedb93c5e434fa9bbf481e36cbb3	10790			retain-test		baseline suite; adapt assertions if intentionally changing behavior
+bench/reports/2026-11-03-v2-final.md	142396aa80b90847323754cab648e973ec6d2ad4	8624			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+bench/run.py	613cabf63f2fbf5a22a9719b0fa99060abc24c5f	29163	642	573	exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+bench/score.py	9f1dba53425e94a422a9d445b9bb06c007dde2fd	7395	170	152	exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+bench/suites/v2.json	2d71c7a894963a7098336d6f4909dd9aecdfed48	40456			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+bench/tasks.json	615599b0a7660fb0cd5f3c9c951d2bdb3c0d8c9f	16625			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+bench/test_assistant_sheet.py	cfaee024cb40a0592520f4e0d2c18f8584fe8ca3	4536	117	93	exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+build.gradle.kts	f53a7cf2585837e53cc3e2ae142cf4f4b15fcdad	227	6	6	adapt		preserve baseline then review toolchain or permissions
+docs/.nojekyll	e69de29bb2d1d6434b8b29ae775ad8c2e48c5391	0			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/ARCHITECTURE.md	45edc55c0153584496c687faa2e7de372201aaa5	16764			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/chat-cart.webp	44f6952ecf012f93f8bff119f7f812769afa59bb	57502			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/chrome-2048.webp	a32f78f0eb55eab8b1ca78efa5a2a1544f77c408	18660			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/clock-open.webp	26a83b0eaa7f239819ffc8e17ededb7398950ddb	24848			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/confirm-payment.webp	43a0474502ccc83d9a49d3c13d10dd158bf1a19f	46908			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/dark-done-nopill.webp	0ba7b0cc60346ca5fa31db1a5dd9fe4aeafa5524	14504			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/dnd.webp	9934aa4f7d5f16a82d9bb3e6e539fd85169bfa96	29504			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/home-astra.webp	7e497c02dc283964e2fec5a854537f9a38096be9	18454			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/home.webp	84733dfa8d5e172bb341026d469fd87c3fc56737	18336			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/maps.webp	0acdc05adefaf094f62d94aa4d3b7b9cb59c9bee	83916			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/running.webp	fc131c4afcc55f96f8a7ab1f57fa3594290f6393	29398			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/weather-seoul.webp	014c67c1013219630f7993a1799162b9618d6060	25956			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/design/assets/youtube.webp	d31de2ee3f393e2fcb5c63d9e6445d41dacc3734	17926			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/index.html	82a42f7fa625bc1e8c5ada14d9772f8db8537708	164158			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/llms.txt	7348dd43ab192a4ec1ec32f3b23e3cde9a6e67b3	6676			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/architecture.svg	4a6f3dcbf42c3a984cc4595e36213655ac3fade9	6914			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/brand/gen_icon.py	a677a475472d6b8f971fa62dac3813f4eaf22790	5875	67	62	exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/brand/icon-1024.png	aa4230cabc3d9e5cfd11b8e5a0fc3990db16e397	579566			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/brand/icon-512.png	54315c43c4c90f2a4817a42493f100da21085b30	181951			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/brand/icon-light-1024.png	778644a980cdd6a178b4930cf2797cac34629595	523068			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/brand/icon-light-512.png	07856f4a853bacb4eadfa0e022d43aa0f87fb4e1	157633			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/brand/icon-light.svg	3cba01043ea3b29a7c19b8169ee1c5099036d076	2004			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/brand/icon.svg	47a48ca557371f004ef6572e6d6509139bde40aa	2164			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/brand/social-preview.png	7891318368ba374b3706da3de9673d01e41ea75a	441035			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/download-qr.png	866c7f13583fd10c2c58b6e9bde131ebb7d60f27	628			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/demo-ui-tour.gif	c0db25e1c608b547cf5074eb0cef7a35e7c6d5aa	2825543			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/demo-ui-tour.mp4	a62049262188ea7096d90fc51bb6ad71eb5fdcde	483140			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/hero.png	07fdba329f4605c59e2ad1d734d7d854b562407a	652091			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/screen-chat.png	bdeb30002701c153004ee15d2fa315b2b680d5c0	156196			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/screen-confirm.png	550184b97c03b7148b64d6d2b72e9ace30f3c61e	127324			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/screen-fold.png	6f3d54101cdd28cb1be40d238fb9b11f730709fa	122813			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/screen-home.png	162f6c0fc0d097d45a2b01015f9de9b23dfad651	49214			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/screen-model.png	37d2197a56a01c2ac2614a56c66566ca3d1107b0	73825			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/screen-routines.png	79adfab6e6a40f39599f5c15e41375307a0dc3a2	131807			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/screen-running.png	3ca69ab08d68f00097225ca975e1f94e534c0c0b	91295			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/en/screen-settings.png	09fc1c913067949460c36bbc73d3b6397f00be4e	109332			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/film-hero.gif	e90889480a6fa5100f55ed06b3fad3576f064e37	4090011			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/film.mp4	33a98d5082beab8f7a9abccb54a3d975fccae6c6	4691717			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/icon.png	54315c43c4c90f2a4817a42493f100da21085b30	181951			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/demo-ui-tour.gif	2ddc64a1c71308e42828b59a734eb8d79a9cfa5d	1601552			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/demo-ui-tour.mp4	f266aa3baaab31e90d53aefbceff9065c5479aa4	321744			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/hero.png	233128e6c4028e40c685ad2e34ea7c6ddd937167	630664			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/screen-chat.png	9ee28756d86c566ead022c4738825947f766cf6b	152396			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/screen-confirm.png	bca6091d1270cf7beade39bd0b21f9405cd703fd	122138			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/screen-fold.png	047ff40ec0945314b176bc967b9d05b0dc4af64c	117397			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/screen-home.png	aee4d207bb15880fbd80addd567afdb26f98d2ce	50667			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/screen-model.png	310c61184dc1a006c89a55b1c0dc0bb56abea68c	71543			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/screen-routines.png	6634d2a0d58c02e48a7efeb0a0e3a21e73009f2c	127276			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/screen-running.png	1a88aebd4d58a2f6f0d3df334a5f1c6f661cf5e5	87297			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/media/ko/screen-settings.png	2bdf16906c6e9fe2dbbb1604f54dded55c3ec06b	108961			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/promo/README.md	b5aae0cdcf0f7b697c2137c52bfea56b751d79b1	2504			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/promo/build.py	92d6c5c24b8383624ca969e3842a4fa549b46c10	412	13	9	exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/promo/promo.src.html	fbf4eeda9020add8eb4ff7beb99c2f19133182c9	68069			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/promo/render.mjs	487f11e3c79e31200c06f2e0b3c46148b4b211ee	4522			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/robots.txt	833e168f3253f5c8dc5abdf69df09b0fd33c789b	89			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+docs/sitemap.xml	3e56a078259839a4809cff9677835de6d5d274ec	221			exclude-from-MVP		upstream documentation, CI, benchmark or promo; not product source
+gradle.properties	022b62628f45b2c59f8967bd1cfc2888be2ea613	103			adapt		preserve baseline then review toolchain or permissions
+gradle/libs.versions.toml	9c70aea269d82ec211d1109f1a63bf9152e9108d	3263			adapt		preserve baseline then review toolchain or permissions
+gradle/wrapper/gradle-wrapper.jar	51cbd2a6f8121b2ce12daf979b128058fb9672ee	49154			adapt		preserve baseline then review toolchain or permissions
+gradle/wrapper/gradle-wrapper.properties	88babecb1b7e9598c5d26249a7dbbc5611a98039	281			adapt		preserve baseline then review toolchain or permissions
+gradlew	249efbb032ce46a80c687c0723eb172e85f6a136	8656			adapt		preserve baseline then review toolchain or permissions
+gradlew.bat	3185a43f78fabec15ca99b0ca6bf1e666218d5ca	4888			adapt		preserve baseline then review toolchain or permissions
+llms.txt	7348dd43ab192a4ec1ec32f3b23e3cde9a6e67b3	6676			review		metadata; preserve history, no automatic import
+settings.gradle.kts	78f2e671c9a2e32db09344bb08349d3a003a7012	326	16	16	adapt		preserve baseline then review toolchain or permissions
