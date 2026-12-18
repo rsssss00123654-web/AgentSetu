@@ -28,13 +28,19 @@ class ProtocolSession:
     MAX_ID = 128
     SYNTHETIC_PROMPT = "Respond with AGENTSETU_PROTOCOL_OK. Do not use tools or modify files."
 
-    def __init__(self, cwd: str, clock, timeout=30):
+    def __init__(self, cwd: str, clock, timeout=30, *, model=None, provider=None):
         path = PurePosixPath(cwd)
         if not path.is_absolute() or ".." in path.parts or str(path) != cwd or cwd == "/":
             raise ValueError("Require exact absolute disposable workspace path")
         if not 1 <= timeout <= 180:
             raise ValueError("Invalid timeout")
         self.cwd = cwd
+        if (model is None) != (provider is None):
+            raise ValueError("Model and provider must be explicit together")
+        if model is not None and (not isinstance(model, str) or not 1 <= len(model) <= 128 or not model.isascii() or not all(c.isalnum() or c in "-._" for c in model) or provider != "openai_chatgpt_plan"):
+            raise ValueError("Only an explicit plan provider and model are supported")
+        self.model = model
+        self.provider = provider
         self.clock = clock
         self.timeout = timeout
         self.state = State.NEW
@@ -67,10 +73,13 @@ class ProtocolSession:
 
     def start_thread(self):
         self._require(State.INITIALIZED)
-        return self._request("thread/start", {
+        params = {
             "cwd": self.cwd, "sandbox": "read-only", "approvalPolicy": "never",
             "ephemeral": True,
-        }, State.STARTING_THREAD)
+        }
+        if self.model is not None:
+            params.update(model=self.model, modelProvider=self.provider)
+        return self._request("thread/start", params, State.STARTING_THREAD)
 
     def submit(self):
         self._require(State.THREAD_READY)
@@ -160,6 +169,8 @@ class ProtocolSession:
                 sandbox = result["sandbox"]
                 if (result.get("cwd") != self.cwd or thread.get("cwd") != self.cwd
                     or result.get("approvalPolicy") != "never"
+                    or (self.model is not None and (result.get("model") != self.model
+                        or result.get("modelProvider") != self.provider or thread.get("modelProvider") != self.provider))
                     or sandbox.get("type") != "readOnly" or sandbox.get("networkAccess") is not False
                     or thread.get("ephemeral") is not True
                     or thread.get("status", {}).get("type") != "idle"
