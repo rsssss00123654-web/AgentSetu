@@ -22,9 +22,13 @@ The disposable workspace is not a user repository. No workspace-write route, unr
 python3 -m unittest discover -s scripts/phase2 -v
 ```
 
-55 Python tests passed locally, including 6 new tests for the gated adapter. Android CI builds and tests the overlay plus upstream; review exact PR-head CI before declaring the JVM suite passed.
+63 Python tests passed locally, including 6 new gated-adapter tests and 8 next-stage contract tests. Android CI builds and tests the overlay plus upstream; review exact PR-head CI before declaring the JVM suite passed.
 
 Reference: https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server
+
+## Next-stage request contracts (disabled)
+
+`next_stage_contracts.py` prepares scoped write and persistent-thread resume parameters for the reviewed protocol schema. It requires explicit evidence flags for owner-approved disposable host, real read-only completion and native sandbox validation; these flags are not proof provided by this repository. It specifies exact writable root, blocks network and extra temporary roots, limits a correction to one attempt after independent failure, and rejects ambiguous, active or ephemeral thread resume. A resume requires a newly authorized grant and matching thread, provider, model, root and policy. The read-only smoke driver uses ephemeral threads, so its thread cannot be resumed. These are pure builders/checkers, not connected to the live driver. Fixture evidence can never become a real checkpoint through them.
 
 ## Outstanding integration gates
 
