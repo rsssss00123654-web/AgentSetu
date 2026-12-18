@@ -1,0 +1,5 @@
+de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad 2026-12-16T14:36:42+09:00 Merge pull request #71 from joungminsung/codex/alarm-voice
+openjdk version "17.0.21.1" 2026-11-17
+OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
+OpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)
+621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar

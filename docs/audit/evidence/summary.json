@@ -1,0 +1,12 @@
+{
+  "junit_report_files": 196,
+  "junit_totals": {
+    "tests": 1894,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "resolved_unique_modules": 180,
+  "missing_or_inherited_license_declarations": 9,
+  "note": "POM declarations are not legal clearance; transitive licenses, assets and vulnerability review still required."
+}
