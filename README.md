@@ -7,7 +7,7 @@ AgentSetu is an open-source, Android-first project for coordinating AI-assisted 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Status: offline preview](https://img.shields.io/badge/status-offline%20preview-orange)
 
-> **Project status:** Phase 0 baseline build and Phase 1 first offline mock build verified in CI. The Android preview simulates planning, submission, tests and review locally; it does not connect to Codex or ChatGPT, edit repositories or incur provider usage. Live integration and device gates remain open. See [offline core](docs/PHASE1_OFFLINE.md).
+> **Project status:** Phase 0 baseline and Phase 1 offline mock build verified in CI; Phase 2 gated adapters merged with passing CI. Phase 3 offline safety work in progress. The Android preview simulates planning, submission, tests and review locally; it does not connect to Codex or ChatGPT, edit repositories or incur provider usage. Live integration and device gates remain open. See [offline core](docs/PHASE1_OFFLINE.md).
 
 ## Planned workflow
 
@@ -45,9 +45,9 @@ AgentSetu will not bypass provider quotas, ingest credentials from other applica
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Pin and audit upstream, verify license, build and integration feasibility | Static audit and baseline CI pass; live verification deferred |
-| 1 | Minimal Android core, independent branding, local workflow and mock bridges | Offline core implemented; follow-up CI gate |
-| 2 | Implement and validate one real coding integration | Planned |
-| 3 | Safety, recovery, approvals and limits | Planned |
+| 1 | Minimal Android core, independent branding, local workflow and mock bridges | Offline core merged and CI verified |
+| 2 | Implement and validate one real coding integration | Gated adapter code merged; live acceptance deferred |
+| 3 | Safety, recovery, approvals and limits | Offline approval and STOP safety in progress |
 | 4 | Android tests, CI, documentation and signed release | Planned |
 | 5 | Additional integrations and features after a working MVP | Future |
 
@@ -66,6 +66,8 @@ To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OF
 
 - [Blueprint](BLUEPRINT.txt) — original design specification; historical observations are subject to re-verification.
 - [Phase 0 baseline results](docs/audit/phase0-results.md) — verified CI and dependency evidence.
+- [Phase 2 adapters](docs/PHASE2_ADAPTERS.md) — gated integration code and live verification boundaries.
+- [Phase 3 safety](docs/PHASE3_SAFETY.md) — approval and stop guarantees in the offline preview.
 - [Phase 0 reuse audit](REUSE_AUDIT.md) — pinned source inventory, risks, build and integration evidence.
 - [Upstream and attribution](UPSTREAM.md) — proposed reuse strategy and verification status.
 - [Contributing](CONTRIBUTING.md) — development workflow and review expectations.

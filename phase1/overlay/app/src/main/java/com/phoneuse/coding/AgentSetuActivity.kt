@@ -36,6 +36,8 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController) {
     var operations by remember { mutableStateOf("120") }
     var state by remember { mutableStateOf<WorkflowSnapshot?>(null) }
     var busy by remember { mutableStateOf(true) }
+    var stopping by remember { mutableStateOf(false) }
+    var manualApproval by remember { mutableStateOf(true) }
     var issue by remember { mutableStateOf("") }
     var storageUnavailable by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -46,12 +48,26 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController) {
         catch (_: Exception) { storageUnavailable = true; issue = "Saved workflow unavailable. No changes were made." }
         finally { busy = false }
     }
+    fun publish(next: WorkflowSnapshot) {
+        val current = state
+        if (current == null || next.version >= current.version) state = next
+    }
+    fun emergencyStop(runId: String) {
+        if (stopping || storageUnavailable) return
+        stopping = true
+        scope.launch {
+            try { publish(controller.stop(runId)) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { issue = "Stop could not be confirmed. Do not continue; reload to recover."; storageUnavailable = true }
+            finally { stopping = false }
+        }
+    }
     fun runAction(action: suspend () -> WorkflowSnapshot) {
-        if (busy || storageUnavailable) return
+        if (busy || stopping || storageUnavailable) return
         busy = true
         issue = ""
         scope.launch {
-            try { state = action() }
+            try { publish(action()) }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 issue = "Action could not be completed. Reload the app to safely recover."
@@ -73,10 +89,14 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController) {
                 OutlinedTextField(attempts, { attempts = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Attempts per task (1–3)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(minutes, { minutes = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Run minutes (1–120)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(operations, { operations = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Mock operation budget (1–360)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Checkbox(checked = manualApproval, onCheckedChange = { manualApproval = it }, enabled = !busy)
+                    Text("Ask before each mock submission", modifier = Modifier.padding(top = 12.dp))
+                }
                 Text("Local simulation only. No network, shell, GitHub writes or paid requests.")
                 Button(enabled = !busy && !storageUnavailable, onClick = {
                     val config = ProjectScope(repository.trim(), branch.trim(), goal.trim(),
-                        tasks.toIntOrNull() ?: 0, attempts.toIntOrNull() ?: 0, minutes.toIntOrNull() ?: 0, operations.toIntOrNull() ?: 0)
+                        tasks.toIntOrNull() ?: 0, attempts.toIntOrNull() ?: 0, minutes.toIntOrNull() ?: 0, operations.toIntOrNull() ?: 0, requireMockApproval = manualApproval)
                     try { config.validate(); runAction { controller.start(config) } }
                     catch (_: IllegalArgumentException) { issue = "Enter a valid repository, branch, goal and limits." }
                 }) { Text("Start mock workflow") }
@@ -91,15 +111,31 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController) {
                         s.proposal?.let { Text(it.objective); Text("Check: " + it.acceptance) }
                         Text("Tasks accepted: ${s.accepted} / ${s.scope.maxTasks} · Attempt ${s.attempt}")
                         LinearProgressIndicator(progress = { s.accepted.toFloat()/s.scope.maxTasks }, modifier = Modifier.fillMaxWidth())
-                        if (s.reason.isNotBlank()) Text(s.reason)
+                        if (s.reason.isNotBlank()) Text(SafeHistory.event(s.reason))
                         if (!s.terminal) {
-                            Button(enabled = !busy && !storageUnavailable && s.phase != WorkflowPhase.PAUSED,
+                            Button(enabled = !busy && !stopping && !storageUnavailable && s.phase != WorkflowPhase.PAUSED && s.phase != WorkflowPhase.AWAITING_APPROVAL,
                                 onClick = { runAction { controller.step() } }) { Text("Advance simulation") }
+                            s.approval?.let { ticket ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("Approve simulated submission", style = MaterialTheme.typography.titleMedium)
+                                        Text("Task ${s.task}, attempt ${s.attempt} · ${s.scope.repository} · ${s.scope.branch}")
+                                        Text(s.proposal?.objective.orEmpty())
+                                        Text("One use, expires after 2 minutes. This cannot authorize a real action.")
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(enabled = !busy && !stopping && !storageUnavailable,
+                                                onClick = { runAction { controller.approve(s.runId, s.version, ticket.id) } }) { Text("Approve mock") }
+                                            OutlinedButton(enabled = !busy && !stopping && !storageUnavailable,
+                                                onClick = { runAction { controller.deny(s.runId, s.version, ticket.id) } }) { Text("Deny") }
+                                        }
+                                    }
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (s.phase == WorkflowPhase.PAUSED) OutlinedButton(enabled = !busy && !storageUnavailable && s.resumePhase != null,
                                     onClick = { runAction { controller.resume() } }) { Text("Resume") }
                                 else OutlinedButton(enabled = !busy && !storageUnavailable, onClick = { runAction { controller.pause() } }) { Text("Pause") }
-                                OutlinedButton(enabled = !busy && !storageUnavailable, onClick = { runAction { controller.stop() } }) { Text("Stop") }
+                                OutlinedButton(enabled = !stopping && !storageUnavailable, onClick = { emergencyStop(s.runId) }) { Text("STOP") }
                             }
                         }
                     }
@@ -109,9 +145,9 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController) {
                     s.checkpoints.forEach { Text("Task ${it.task} · Attempt ${it.attempt} · ${it.tests} synthetic checks") }
                 }
                 Text("Workflow history", style = MaterialTheme.typography.titleMedium)
-                s.events.takeLast(12).reversed().forEach { Text(it) }
+                SafeHistory.events(s).takeLast(12).reversed().forEach { Text(it) }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy || stopping) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (issue.isNotEmpty()) Text(issue, color = MaterialTheme.colorScheme.error)
         }
     }
