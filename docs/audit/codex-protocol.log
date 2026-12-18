@@ -1,0 +1,14 @@
+codex version: codex-cli 0.172.0-alpha.2
+Protocol smoke test: isolated temporary HOME/CODEX_HOME, no credentials, no model turn.
+initialize_response_received=false
+process_exit_before_cleanup=1
+stderr: WARNING: proceeding, even though we could not create PATH aliases: CODEX_HOME points to "<isolated-home>/codex-home", but that path does not exist
+Error: CODEX_HOME points to "<isolated-home>/codex-home", but that path does not exist
+
+
+Retry with isolated CODEX_HOME directory created:
+initialize_response={"id": 1, "result_keys": ["codexHome", "platformFamily", "platformOs", "userAgent"], "error": null}
+initialized_notification_sent=true
+initialize_response_received=true
+process_exit_before_cleanup=None
+stderr: 
