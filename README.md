@@ -1,0 +1,81 @@
+# AgentSetu
+
+**Connect. Plan. Code. Review. Repeat.**
+
+AgentSetu is an open-source, Android-first project for coordinating AI-assisted software development. Its goal is to connect a planning/review agent with a coding agent so that developers can delegate bounded tasks, inspect evidence and continue development without repeatedly copying prompts and results.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Status: planning](https://img.shields.io/badge/status-planning-orange)
+
+> **Project status:** Design and repository setup. There is no working application, APK, provider integration or verified build yet. The features below describe the intended MVP, not available functionality.
+
+## Planned workflow
+
+1. Configure a repository, branch, goal, acceptance criteria and usage limits.
+2. A planner proposes one bounded development task.
+3. A coding bridge submits the task to the developer agent and observes its actual result.
+4. A reviewer checks changed files, test evidence and scope; it accepts the task or requests corrections.
+5. AgentSetu records a checkpoint and proceeds, pauses or stops according to the configured policy.
+
+```mermaid
+flowchart TD
+    U[Developer configures goal and limits] --> O[Local workflow controller]
+    O --> P[Planner]
+    P --> D[Coding bridge]
+    D --> E[Collect results and evidence]
+    E --> R[Reviewer]
+    R -->|Correction or next task| O
+    R -->|Complete| C[Checkpoint and stop]
+    O -->|Approval, pause or stop| U
+```
+
+## Intended MVP
+
+- Android-first Kotlin and Jetpack Compose application.
+- One repository, one active workflow and bounded task cycles.
+- Persistent progress, pause/resume, cancellation and duplicate protection.
+- Explicit approvals, scoped permissions and usage, time and cost limits.
+- Prefer supported structured Codex integration on an eligible execution host; evaluate existing ChatGPT/Codex UI relay only if supported and permitted.
+- Manual and mock bridges for safe testing and fallback.
+
+AgentSetu will not bypass provider quotas, ingest credentials from other applications, automatically merge protected branches, or silently switch to paid APIs. Provider access may require an eligible account, explicit authorization, API billing or a supported host.
+
+## Development roadmap
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Pin and audit upstream, verify license, build and integration feasibility | Not started |
+| 1 | Minimal Android core, independent branding, local workflow and mock bridges | Planned |
+| 2 | Implement and validate one real coding integration | Planned |
+| 3 | Safety, recovery, approvals and limits | Planned |
+| 4 | Android tests, CI, documentation and signed release | Planned |
+| 5 | Additional integrations and features after a working MVP | Future |
+
+## Getting started
+
+Clone the repository to read the project documentation:
+
+```sh
+git clone https://github.com/rsssss00123654-web/AgentSetu.git
+cd AgentSetu
+```
+
+There are currently no build or install instructions because the Android source has not been imported. Build steps, supported toolchain and test commands will be documented after Phase 0 verifies them. A separate backend or paid AgentSetu service is not an MVP requirement.
+
+## Design and contributions
+
+- [Blueprint](BLUEPRINT.txt) — original design specification; historical observations are subject to re-verification.
+- [Upstream and attribution](UPSTREAM.md) — proposed reuse strategy and verification status.
+- [Contributing](CONTRIBUTING.md) — development workflow and review expectations.
+- [Agent instructions](AGENTS.md) — repository-specific guidance for coding assistants.
+- [Security policy](SECURITY.md) — private vulnerability reporting.
+- [Code of conduct](CODE_OF_CONDUCT.md) — community expectations.
+- [Changelog](CHANGELOG.md) — project changes.
+
+Ideas and non-sensitive bugs are welcome in [GitHub Issues](https://github.com/rsssss00123654-web/AgentSetu/issues). Please discuss major architectural changes before implementation.
+
+## License and attribution
+
+AgentSetu's original work is licensed under the [MIT License](LICENSE). The project plans to reuse relevant components from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse), licensed under MIT. No upstream source is included at this stage. Upstream copyright and third-party notices must be preserved when code or assets are imported; see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+
+AgentSetu is an independent community project and is not affiliated with or endorsed by OpenAI or OpenPhoneUse.

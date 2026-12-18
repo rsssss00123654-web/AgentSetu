@@ -1,0 +1,11 @@
+AgentSetu — third-party notices
+
+No third-party source code or dependencies are bundled in this documentation-only repository at present.
+
+Proposed upstream:
+OpenPhoneUse — https://github.com/joungminsung/OpenPhoneUse
+Copyright (c) 2026 joungminsung
+License: MIT
+License text: https://github.com/joungminsung/OpenPhoneUse/blob/main/LICENSE
+
+Before importing or distributing any upstream source, dependency or asset, preserve its original copyright and applicable full license notices and update this inventory.

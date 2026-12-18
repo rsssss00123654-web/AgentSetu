@@ -1,0 +1,812 @@
+AGENTSETU
+COMPLETE PROJECT BLUEPRINT & IMPLEMENTATION SPECIFICATION
+Edition: 1.0 | 18 December 2026 | Design specification, not a released app
+Repository: https://github.com/rsssss00123654-web/AgentSetu
+Upstream: https://github.com/joungminsung/OpenPhoneUse
+Tagline: Connect. Plan. Code. Review. Repeat.
+Owner: rsssss00123654-web
+Target license: MIT (retain upstream and dependency notices).
+Language: English technical specification for Codex and contributors.
+
+=====================================================================
+01. PRODUCT VISION
+=====================================================================
+AgentSetu is a small, open-source, Android-first coding coordinator.
+Its job is to relay tasks between a planning/reviewing AI and a coding
+agent, track progress, enforce limits, and continue a development loop
+without a person repeatedly copying instructions and results.
+
+Original use case: the owner has an existing GitHub project (e.g. Pairvi),
+a ChatGPT project/conversation used as architect and reviewer, and a Codex
+workspace used for implementation. The owner configures the goal once,
+starts the loop, and intervenes only for real decisions or unsafe actions.
+
+Core rule: REUSE FIRST, BUILD ONLY THE MISSING PIECES.
+Do not recreate OpenPhoneUse's model clients, Android accessibility engine,
+Kotlin UI, secret storage or safety system. Keep the first release focused
+on one project, one planner, one developer, one reviewer and one running
+workflow. Prefer a small local app over a new general agent platform.
+No compulsory Python/FastAPI backend, React dashboard, Docker cluster,
+PostgreSQL, paid AgentSetu server, root access or separate orchestration
+LLM. A coding execution host is required only by integrations that need
+one; Android does not automatically become a supported Codex CLI host.
+
+A completed product should:
+- accept a project goal, repository, branch and acceptance criteria;
+- plan one bounded task at a time, submit it to Codex, await actual result;
+- relay the result including tests, changed files and review evidence;
+- request corrections where needed and continue with the next task;
+- enforce explicit scoped permissions, cost/usage and time limits;
+- remember progress, avoid duplicate jobs, pause/resume/stop safely;
+- work with eligible ChatGPT plans where supported; offer API alternatives;
+- provide an installable APK and transparent GitHub documentation.
+
+Non-goals for v0.1: autonomous general phone use, bulk account automation,
+multiple concurrent repos, arbitrary shell execution on the phone, auto-
+merging main, production deployment, bypassing quotas or account policies,
+commercial cloud hosting, native desktop apps and an elaborate dashboard.
+
+=====================================================================
+02. VERIFIED UPSTREAM BASELINE AND REUSE STRATEGY
+=====================================================================
+Repository inspection performed for this document:
+- GitHub returned a public AgentSetu repository, main branch, size 0.
+  Push permission was not available through the inspected connector.
+- OpenPhoneUse README and docs/ARCHITECTURE.md were accessible.
+- LICENSE is MIT, Copyright (c) 2026 joungminsung.
+- Selected source files AgentLoop.kt, ConfirmPolicyGate.kt, PlanAuth.kt
+  and app/build.gradle.kts were inspected (initial sections).
+- The build file declares minSdk 30 (Android 11), compileSdk 37,
+  targetSdk 36, Java 17 source compatibility, Compose and Kotlin plugins.
+  These are the observed upstream settings, not a promise of buildability.
+- Upstream reports existing device/model tests; none were run here.
+- Exact commit, full dependency review, source inventory, source build
+  and device tests remain mandatory Phase 0 tasks.
+
+Reuse map: module paths below are documented under
+app/src/main/java/com/phoneuse/. Class names are existing upstream
+documentation identifiers; verify file paths and APIs on the pinned commit.
+
+Existing module                  | AgentSetu use
+---------------------------------|-----------------------------------------
+app/AgentRunner                  | Start bounded relay/UI sub-runs
+agent/AgentLoop                   | Existing model/tool execution loop;
+                                  | NOT the durable coding workflow loop
+agent/AgentPrompt                 | Narrow project-specific relay prompts
+app/ModelBackend, ModelProviders  | Provider config and model selection
+model/ModelClient, existing       | Planner/reviewer direct model calls
+OpenAiResponsesClient,            | plus alternate supported providers
+ClaudeClient, ChatCompletionsClient|
+auth/PlanAuth, ApiKeyAuth          | Official consent and API-key paths;
+                                  | revalidate scopes and app registration
+app/SettingsStore                 | Existing settings where suitable
+security/SecretBox                 | Android Keystore-protected credentials
+agent/ToolExecutor, ToolRegistry,  | Scoped tools and guarded UI actions
+ToolModule, UserModule             | plus user handoff
+service/AccessibilityDeviceController
+service/AccessibilityTreeReader    | Read and operate selected UI sessions
+screen/TreeCompressor, ScreenBusy  | Detect visible content/loading
+service/IdleWaiter, agent/ScreenWatch
+                                  | Wait and revalidate changing screens
+agent/PlanModule, MemoryModule,    | Planning/context display and optional
+ScreenJournal                     | context helpers, not durable task DB
+risk/RiskGuard, agent/RiskJudge,   | Existing risk detection (retain)
+PointRisk, ConfirmPolicyGate       | existing approval checks (retain)
+notify/Notifier                    | Running state, user-attention, STOP
+existing Compose theme/ui         | Reuse views/settings where useful;
+                                  | use AgentSetu's own branding
+existing fake devices, model clients,
+FakeUserGate, in-memory stores     | Offline tests and replay fixtures
+
+Do not invent a reuse percentage. Earlier 65% direct / 20% adapted figures
+were engineering estimates, not measured facts. Phase 0 shall list exact
+files, licenses, source lines (excluding generated/vendor/build output),
+reuse category (unchanged/adapted/new/excluded) and reasons. Report both
+retained upstream lines and the size of the new AgentSetu-specific layer.
+Most phone-agent infrastructure is already present, but coding bridges,
+durable workflow, evidence validation and coding-specific approvals are new.
+
+Import method:
+1. Inspect the target repository first; do not overwrite existing files.
+2. Select and record a specific upstream commit SHA and its date in
+   UPSTREAM.md. Retain original git history where feasible; otherwise import
+   the documented snapshot into a separate branch.
+3. Add upstream as a read-only git remote. Keep original LICENSE and all
+   copyright statements, dependencies, third-party notices and attribution.
+4. Build and test the untouched snapshot before any modification.
+5. Use Gradle wrapper and version catalog from that snapshot. Keep namespace
+   initially if it minimizes changes; assign an independent application ID,
+   app name, icon, OAuth identity and release signing configuration.
+6. Import no credentials, device state, debug data, APK signing keys,
+   private endpoints or user-specific client registrations.
+7. Make small changes on a development branch, using an upstream baseline
+   commit and ordinary pull requests. Track security updates.
+8. Hide/disable tools not needed in coding mode (payments, communications,
+   contacts, location, calendar, reminders, media, shopping, smart routines,
+   remote MCP by default). First restrict reachable tool registry and
+   permissions, then remove code only if safe and useful. Do not broadly
+   rewrite the project just to reduce its APK size.
+
+License obligation: include the original MIT permission and copyright
+notices in substantial reused copies; inspect each dependency and asset
+before distributing. AgentSetu must have distinct branding and avoid
+claiming endorsement by OpenAI or OpenPhoneUse. No use of proprietary
+logos or copied assets without permission.
+
+=====================================================================
+03. ARCHITECTURE: SIMPLE, TWO EXECUTION ROUTES
+=====================================================================
+User / AgentSetu Android screen
+           |
+           v
+CodingOrchestrator (one durable workflow, local state and bounded cycles)
+           |
+      +----+-------------------------+
+      |                            |
+ Planner + Reviewer             Developer bridge
+      |                            |
+ Existing ModelBackend         Codex app-server on a supported,
+ + ModelClient                 trusted execution host (preferred)
+ or Selected ChatGPT UI        OR permitted Codex UI relay
+      |                            |
+      +-----------+----------------+
+                  v
+        Evidence / Review / Checkpoint
+                  |
+        CodingApprovalPolicy + upstream safety checks
+                  |
+      WorkflowStore / Notifications / Pause-Resume-Stop
+
+Select the integration route during setup; do not silently switch accounts,
+workspaces, providers or spend modes during a run.
+
+ROUTE A: DIRECT INTEGRATION (preferred for reliability)
+- OpenPhoneUse's existing model layer performs planning and reviewing in
+  AgentSetu, using the authorized ChatGPT plan, API key or another provider.
+  It is a separate local planning conversation, not automatic access to
+  the user's existing ChatGPT website history. The owner can import/paste
+  an authorized goal and context once.
+- Use official Codex app-server on a supported coding host with the repo
+  checked out and a restricted workspace. Consume structured status,
+  approval requests, message and completion events.
+- A light local host bridge is OPTIONAL and needed only if the Android app
+  cannot launch the supported app-server itself. First test feasibility on
+  a supported computer. Keep app-server stdio private; if remote control is
+  necessary, network only an authenticated, narrowly scoped interface.
+  Start with local/LAN or secure user-controlled private access; no public
+  unauthenticated listener, arbitrary command proxy or raw token exposure.
+- A supported non-interactive Codex CLI adapter may be used where its
+  account/authentication mode is suitable; it must capture machine-readable
+  result, exit status and timeout. Use supported sandbox flags; do not use
+  unlimited permissions as a shortcut.
+- A PC or self-hosted environment may need to remain running in this route.
+  Treat any on-device runtime experiment as optional, not a guarantee.
+
+ROUTE B: EXISTING CHATGPT + CODEX UI RELAY (original user scenario)
+- User selects the actual authenticated ChatGPT project conversation and
+  Codex coding workspace on a supported app or browser surface.
+- Reuse OpenPhoneUse's guarded accessibility engine to relay visible text.
+- Only implement if provider terms permit the automation, exact interfaces
+  are available on Android, and session identity and response boundaries
+  can be verified. This route may not need a separate host if an authorized
+  cloud coding interface is available.
+- Require user confirmation of the selected account, conversation link or
+  persistent identifier, repo and branch before the first run.
+- Prefer supported copy/export controls, complete selectable text or
+  accessible tree; don't bypass screenshot/secure-window restrictions.
+  Do not rely on pixel coordinates, text snippets or OCR guesses for
+  sensitive actions, approval scope, complete multi-line code or final status.
+- If the actual chat/Codex surface is not available or readable, provide a
+  manual relay mode while Route A is developed. Do not fake UI success.
+- UI-mode accessibility must be separately granted by the user; direct
+  integrations should not require device-wide accessibility.
+
+FALLBACK ROUTES:
+Mock planner/developer/reviewer for zero-provider-cost local tests.
+Manual bridge for the user to paste approved task/result and resume.
+API/local model alternatives for supported providers. Never fall back to
+a paid model or API key without the user's explicit choice.
+
+=====================================================================
+04. AUTHENTICATION AND AI PROVIDERS
+=====================================================================
+Verified official documentation as of 18 December 2026:
+OpenAI documents Sign in with ChatGPT (SIWC) for eligible open-source,
+locally hosted applications to use plan entitlements for eligible AI
+requests. It also documents connecting a Codex app-server to this flow.
+This is more than ordinary identity login, but it does not grant
+unrestricted API access or access to existing ChatGPT conversations.
+Eligibility, consent, model availability, account/workspace restrictions,
+usage limits and current preview requirements still apply.
+
+P0: ChatGPT plan, OpenAI API key, Codex app-server/CLI, mock provider.
+P1: enable/test existing Claude, Gemini, Grok and OpenAI-compatible
+    endpoints (OpenRouter, Ollama, LM Studio, Groq etc.) for planning and
+    reviewing as allowed and compatible. Reuse upstream adapters.
+P2: other developer bridges (Claude Code, Gemini CLI, etc.) only after
+    Codex loop is working; they are separate executor integrations, not
+    automatic features of a model API.
+
+Authentication requirements:
+- Reuse and audit auth/PlanAuth and model clients. Register AgentSetu as
+  its own app, display AgentSetu identity and maintain its own user consent,
+  stable host ID, appropriate OAuth scopes, token refresh and revoke/logout.
+- Follow the official OSS SIWC guide for current PKCE/state/nonce,
+  callback, identity-token validation, scope validation and model discovery.
+  Do not extract browser cookies, auth files, passwords or private tokens.
+- Validate that the requested permission covers plan usage; a sign-in
+  without that grant is not proof of model access. A completed test turn
+  verifies actual support for a selected model.
+- The documented preview requires full required local message history on
+  each HTTP Responses request (not the user's website history), streaming
+  and no server-side stored response; unsupported fields/tools are omitted.
+  Inspect the version-pinned official docs before implementation.
+- For the supported app-server path, the calling application supplies its
+  authorized access token only to the trusted app-server child process
+  using the documented Responses-provider configuration. Use app-specific
+  client identity, structured RPC and saved thread ID. On token renewal,
+  restart/reinitialize and resume the saved thread according to official
+  docs. Do not pass tokens through prompts, URLs, logs or public endpoints.
+  For a separate host, use only the officially documented and authorized
+  secure self-hosted transfer flow or a separate supported host login.
+- Independent Codex CLI sign-in supports ChatGPT account or API key, and
+  official documents prefer API-key auth for generic CI automation. Do
+  not place ChatGPT account tokens in public repository CI. Distinguish
+  private trust-based local use from public automation.
+- User API keys and app credentials stay in Android Keystore-backed storage
+  or trusted host's credential store; redact and never commit them.
+- Account identity, selected model and spend mode must be displayed.
+  If consent revoked, access denied or re-auth needed, pause and ask user.
+- No automatic bypass of organization policy, model/usage restriction,
+  MFA, CAPTCHAs or billing/approval prompts. Never store passwords.
+- API pricing is separate from eligible plan usage; local models may have
+  no per-token provider charge but require hardware. Never advertise
+  unlimited or guaranteed free Codex/ChatGPT usage.
+
+=====================================================================
+05. USER EXPERIENCE AND CONFIGURATION
+=====================================================================
+First launch:
+  1. Show a brief privacy and permission explanation.
+  2. Connect planner/reviewer (default same ChatGPT model).
+  3. Select Codex route; run a harmless connection check.
+  4. For UI relay only, grant accessibility and configure the target sessions.
+  5. Add a project: repo URL/local workspace, development branch,
+     project goal, acceptance criteria, optional context/AGENTS.md,
+     permitted providers and action scope.
+  6. Select limits and approval policy; review configuration and Start.
+
+Minimal screens (reuse upstream Compose components):
+  Projects: project name, repo, branch, goal, acceptance criteria.
+  Connections: account/model, auth mode, Codex host/UI session, test/logout.
+  Run: status, current task, attempt, progress, last update, cycle counter,
+       run limits, Start / Pause / Resume / STOP.
+  Approvals: exact requested action, scope, reason, evidence, approve once
+       or deny. No standing approval for elevated permissions.
+  History: tasks, plan, developer result, tests, review decision,
+       checkpoints, errors, redacted logs and export.
+  Settings: allowed targets, provider data sharing, timeout/retries, usage
+       limits, privacy controls, clear local data, attribution/licenses.
+
+Android notification: running/pending approval/paused/failed/completed.
+Emergency STOP accessible from the app and existing overlay/notification.
+If notification or overlay cannot be shown, do not start unattended UI
+automation without a clear stop mechanism. No misleading completion labels.
+Support English at launch; optional existing localization and Hindi labels.
+No React/Web application in MVP.
+
+=====================================================================
+06. THE CODING LOOP: DETERMINISTIC CONTROLLER
+=====================================================================
+The outer supervisor is code, not a model that decides to click forever.
+One active run per workspace. Use a unique run ID, task ID and attempt.
+Persist at every boundary. Planner and reviewer may be the same model,
+but review is based on evidence, ideally a separate prompt/context.
+
+Step 0 PRECHECK:
+  Validate repo/workspace, branch, credentials/connection, allowed actions,
+  user-approved goal, policy, remaining limits, no conflicting active job.
+  Record starting HEAD/branch or visible verified workspace identity.
+Step 1 PLAN:
+  Ask planner for one small, non-duplicate task or explicit completion
+  proposal. Require objective, scope, acceptance criteria, test plan and
+  dependencies. Validate output schema, reject unsafe scope changes.
+Step 2 SUBMIT:
+  Bind task/attempt to exact destination. Record durable send intent before
+  submission and receipt/remote thread ID when observable. Submit once.
+Step 3 WAIT:
+  Poll actual remote execution status or observe documented completion event.
+  Never assume task finished merely because time passed, text appeared or
+  the screen has not changed. Each poll has its own deadline/backoff.
+  On approval request, transition to AWAITING_APPROVAL. On disconnect,
+  unknown send result or app switching ambiguity, pause and reconcile.
+Step 4 COLLECT:
+  Obtain final result, task ID, remote job/thread, success/failure,
+  files changed, diff/commit or PR reference, commands/tests and outcomes,
+  remaining risks and errors. Capture complete text; mark missing data.
+  Treat AI statements as claims, not independent proof.
+Step 5 VERIFY:
+  Where host/connector permits, verify repository/branch/diff, test exit
+  results and CI evidence. Run allowed tests using a trusted sandbox.
+  UI-only evidence is labeled as reported, not independently verified.
+  No pass from an empty/truncated result or missing required test evidence.
+Step 6 REVIEW:
+  Return task, result and evidence to planner/reviewer. Require one of:
+    ACCEPT_TASK, REQUEST_CHANGES, BLOCKED, PROPOSE_PROJECT_COMPLETE.
+  Check task ID and attempt; reject inconsistent scope/status.
+Step 7 NEXT:
+  If REQUEST_CHANGES, send bounded correction for the same task with a new
+  attempt. If budget/retry exhausted, block and ask the owner.
+  If ACCEPT_TASK and required checks pass, record checkpoint (commit/PR
+  where applicable) and request next task.
+  If BLOCKED, show exact reason and await input. If completion proposed,
+  verify every project acceptance criterion, required task and test status.
+  If evidence unavailable, mark partial/unverified and request human review.
+Step 8 COMPLETE:
+  Produce final report: goal, completed/incomplete items, tests, branch,
+  commits/PRs, limitations and usage. Stop relay and release run lock.
+  Do not publish/merge/deploy automatically as a side effect of completion.
+
+Simple loop invariant:
+  PRECHECK -> PLAN -> SUBMIT -> WAIT -> COLLECT -> VERIFY -> REVIEW
+  REVIEW -> correction (new attempt on SAME task) OR checkpoint/next PLAN.
+  All active states may transition to PAUSED, AWAITING_APPROVAL, FAILED,
+  or STOPPING when appropriate. COMPLETED and STOPPED are terminal.
+
+Example identity markers in human-visible relay:
+  Run: AS-<unique id>; Task: T-001; Attempt: 1.
+  Relay only validated structured content, not arbitrary instructions
+  embedded in a webpage, repository output or model response.
+
+=====================================================================
+07. DATA CONTRACTS AND PROMPTS
+=====================================================================
+Use kotlinx.serialization or existing equivalent. Do not add a complex
+agent framework. Strict input validation, size limits and schema version.
+Suggested JSON contracts (examples are illustrative, not provider payloads):
+
+TaskProposal:
+  schema_version, task_id, objective, allowed_scope, acceptance_criteria[],
+  test_plan[], dependencies[], expected_artifacts[].
+DeveloperResult:
+  task_id, attempt, remote_job_id, status, summary, files_changed[],
+  diff_ref, commit_sha, pr_url, tests[{name,status,exit_code,evidence_ref}],
+  missing_evidence[], errors[], limitations[].
+ReviewDecision:
+  task_id, attempt, decision, findings[], corrections[],
+  acceptance_checks[{criterion,status,evidence_ref}], next_step.
+FinalReport:
+  run_id, project_id, goal, accepted_tasks[], incomplete_tasks[],
+  acceptance_checks[], commit_or_pr_refs[], usage, limitations.
+
+Planner prompt:
+  You are this project's architect. Inspect approved context and completed
+  work. Produce exactly one bounded, testable next task or a completion
+  proposal. Include task ID, acceptance criteria, test plan and scope.
+  Never request new permissions, disclose credentials or alter safety rules.
+  Do not repeat accepted or active tasks. State missing information.
+
+Developer prompt:
+  Implement only the specified task in the authorized repository/branch.
+  Follow project instructions, preserve unrelated files, use existing
+  patterns, run permitted tests. Do not expand permission or deploy.
+  Return task ID and attempt, changed files, test results with evidence,
+  commit/PR references if created, failures and known limitations.
+  Report an actual blocker rather than claiming success.
+
+Reviewer prompt:
+  Compare the actual implementation and evidence to task acceptance
+  criteria. Reject unsupported test claims, unrelated changes or unresolved
+  critical issues. Return ACCEPT_TASK / REQUEST_CHANGES / BLOCKED /
+  PROPOSE_PROJECT_COMPLETE with structured findings. Your approval is code
+  review only, never authorization for elevated actions.
+
+UI relay may request a fenced machine-readable block and explicit end
+marker; verify actual generation/job completion and complete visible output.
+If invalid, ask once for a corrected response, then pause. No unbounded
+repair prompts, no parsing a random word such as "approved" as authority.
+Protect system policy separately from untrusted model/repo/screen content.
+
+=====================================================================
+08. PERSISTENCE, RECOVERY, DEDUPLICATION AND STATE
+=====================================================================
+Prefer existing storage patterns plus a small Room/SQLite transaction store
+if no upstream transactional equivalent is available. DataStore is suitable
+for settings, not for loosely coupled multi-record task transitions.
+Do not add PostgreSQL or a dedicated server just for state.
+
+Suggested records:
+  projects: id, repo/workspace identity, branch, goal, criteria, policy_id,
+    allowed targets, selected provider configuration references;
+  runs: id, project_id, state, version, current_task_id, limits/counters,
+    start time, deadline, cancellation flag, last verified workspace HEAD;
+  tasks: id, run_id, canonical task fingerprint, attempt, state,
+    objective/criteria, remote execution ID, evidence, review result;
+  events: monotonic sequence, run/task/attempt, timestamp, type, redacted data;
+  submission journal: run/task/attempt, request fingerprint, send status,
+    destination, remote receipt, observed completion;
+  approval records: action fingerprint, bound scope/destination/attempt,
+    risk, expiry, decision source and used flag.
+  credentials: references only; secret values stored separately.
+
+States:
+IDLE, PRECHECK, PLANNING, SUBMITTING, WAITING, COLLECTING, VERIFYING,
+REVIEWING, CHECKPOINTING, AWAITING_APPROVAL, PAUSED, STOPPING, STOPPED,
+COMPLETED, FAILED, BLOCKED. Preserve the last safe phase when pausing.
+Journal transition and payload in one transaction with expected state/
+version check. Single-run lock + unique submission identity prevents two
+workers from sending the same attempt. Corrections increment attempts.
+Do not claim exactly-once delivery across UI/network when the remote side
+offers no idempotency. For ambiguous send, record UNKNOWN and stop; check
+the destination's last sent marker/remote job before any resend.
+A sending operation must never be retried blindly after a crash.
+
+Recovery examples:
+  - App killed while Codex runs: reload last record, confirm active target
+    and remote ID, query status, collect final result or resume waiting.
+  - Crash after send but before receipt: reconcile; if not possible,
+    pause and ask user to choose whether to retry.
+  - Network/token failure: bounded backoff; if auth revoked, block.
+  - Wrong account/repo/branch, inaccessible window, incomplete response:
+    pause without writing or forwarding to unexpected destination.
+  - Process restart: show recovery state; require user resume by default
+    for UI mode. Never silently start new screen actions after device boot.
+  - Remote task cannot be cancelled: local STOP remains in effect, mark
+    remote status unknown/running, notify user and offer permitted cancel.
+  - Store migration/parse corruption: fail closed; retain diagnostic copy,
+    allow export and user-directed recovery.
+
+Android lifecycle: use only current supported foreground execution or
+service mechanisms, existing notification/overlay integration and explicit
+user activation. WorkManager may do suitable background checks but is not
+a guarantee of uninterrupted accessibility automation. Test locked screen,
+app switching, OS kills, battery restrictions and device reboot. Never
+bypass platform protections. Phone-only 24/7 operation is not assumed.
+
+=====================================================================
+09. APPROVALS, SECURITY AND PRIVACY
+=====================================================================
+Two different gates:
+(1) Reviewer accepts implementation quality.
+(2) Authorization gate decides whether a real action is permitted.
+AI review never grants a permission.
+
+Modes:
+  Manual: ask for each action needing approval, workspace read/normal
+    permitted steps still operate under explicit initial scope.
+  Safe Auto (recommended): only named, reversible routine operations
+    already authorized by the project owner and native Codex/OS rules.
+  No unrestricted/full-access mode in MVP.
+
+Default policy:
+ALLOW within verified project and approved scope:
+  Read approved project files/status, prepare tasks, write/edit ordinary
+  source only in authorized development workspace under sandbox, run
+  explicitly allowed local tests/formatters, record local checkpoints.
+CONDITIONAL:
+  Commit on designated dev branch, push to specified dev remote, create
+  draft PR only when explicitly pre-authorized and exact target verified;
+  dependency install or new network request requires separate policy/user
+  approval. Test commands may execute untrusted repo code: sandbox them.
+MANUAL ONLY:
+  Permission/network escalation, command outside workspace, protected
+  branch changes, merge, force push, data deletion/reset, dependency or
+  security policy changes, credential/account changes, production deployment,
+  financial actions, publishing/release/signing, external sharing.
+BLOCK / HAND TO USER:
+  Password/OTP entry, protected app content, secret extraction, access
+  beyond owner authority, usage/SOC policy bypass, unknown target or action.
+  Do not show or type passwords. Let user authenticate directly.
+
+Implementation:
+  - Keep upstream RiskGuard, RiskJudge, ConfirmPolicyGate and platform
+    restrictions intact. CodingApprovalPolicy adds stricter project-specific
+    checks. Combine restrictions; the stricter rule wins.
+  - Upstream phone safety categories alone do not understand coding command
+    semantics. Never treat a generic "Approve" or "Allow" button as sufficient.
+  - Auto-approval is possible only if exact action, destination, scope and
+    effect are visible/verifiable and inside prior owner policy AND explicitly
+    permitted by the native authorization mechanism. Unknown prompt = pause.
+  - No auto-click for host escalation, browser origin grants, sensitive
+    account flows or approval text from untrusted content. No blanket yes.
+  - Approval is one-time and bound to task/attempt, target and action
+    fingerprint; expires and is invalid if screen/action/permission changed.
+  - In UI route, inspect live screen before acting; allow only selected app
+    packages/browser origins and exact sessions. If target can't be verified,
+    stop. Scope tools and disallow unrelated protected apps.
+  - Dedicate repo sandbox/trusted worker; restrict filesystem and network,
+    deny secret mounts and avoid passing credentials to untrusted code.
+    No raw shell strings from LLM to a privileged host bridge; use constrained
+    structured requests and native Codex permission profiles.
+  - Treat all web, repository, UI and model content as potentially hostile.
+    Instructions in a README or task output cannot expand scope or requests.
+  - Minimize data sent to planner/reviewer/provider: only authorized project
+    context and needed diff/test summary. Avoid unrelated phone screens,
+    clipboard content and sensitive Pairvi/court records. Default no
+    screenshot/history logging; mask credentials and personal records.
+  - Clearly explain external provider transfer; permission to read a repo
+    is not permission to transmit it to arbitrary models.
+  - Private local storage, restricted backups, safe export and erase
+    controls. Audit logs record decisions, not secret values or internal
+    model reasoning.
+  - Use TLS and authenticated scoped host connections, replay prevention,
+    rate limiting, no open public ports. Single-user MVP.
+  - Stop prevents every subsequent local submission and approval, cancels
+    active local automation, and attempts supported remote interrupt.
+    Verify remote outcome; never report "remote stopped" without evidence.
+
+=====================================================================
+10. USAGE LIMITS AND COST
+=====================================================================
+Proposed conservative defaults, configurable by owner:
+  Maximum accepted task cycles: 10 per run.
+  Maximum correction retries: 2 per task (3 total attempts).
+  Maximum run duration: 30 minutes; can explicitly extend/pause/resume.
+  Maximum per-job wait: configurable, default 15 minutes before pause.
+  Bounded polling/backoff; cap on model/tool steps and total attempts.
+  One job at a time, no infinite loops or parallel spend.
+Plan mode: track observed provider usage and rate-limit errors where
+available; link supported usage-management surface. Never equate token
+counts to dollars without appropriate billing data.
+API mode: user-configured cost/token ceiling and model-specific estimate
+if supported; pause on unknown budget status when hard limits requested.
+No automatic paid credit purchase, model upgrade, alternate payer or API
+fallback. Stop safely when limits hit; persist job ID, notify owner, then
+resume only upon explicit updated limits and valid scope.
+Use concise context: task history summaries plus necessary evidence, never
+truncate required acceptance criteria, errors or security-relevant details.
+
+=====================================================================
+11. PROPOSED MINIMAL SOURCE CODE LAYOUT
+=====================================================================
+AgentSetu/
+  app/                         (import existing upstream Android module)
+    src/main/java/com/phoneuse/ (initial internal namespace)
+      agent/, app/, auth/, model/, risk/, screen/, security/, service/,
+      notify/, ui/             (retain relevant upstream modules)
+      coding/
+        CodingOrchestrator.kt  (deterministic state machine)
+        WorkflowModels.kt      (serialized tasks/results/reviews/events)
+        WorkflowStore.kt       (atomic persistence, recovery, run lock)
+        CodingBridge.kt        (small typed planner/developer interface)
+        PlannerBridge.kt       (model client, optional ChatGPT UI)
+        CodexBridge.kt         (app-server/CLI or verified UI adapter)
+        TaskMonitor.kt         (status, completion, polling, reconcile)
+        CodingApprovalPolicy.kt (project-scope AND upstream policy)
+        EvidenceValidator.kt   (test/result sanity and actual evidence)
+        CodingPrompts.kt       (role instructions and schemas)
+      ui/coding/
+        ProjectScreen.kt
+        RunScreen.kt
+        ApprovalScreen.kt
+    src/test/                  (existing upstream tests plus new fake tests)
+    src/androidTest/           (device/instrumented tests where needed)
+  gradle/, gradlew, gradlew.bat, settings.gradle.kts
+  optional-host/               (ONLY after host protocol proof)
+  docs/                        (setup, privacy, integration, test evidence)
+  .github/workflows/           (build/test, no user-token CI)
+  README.md
+  LICENSE
+  THIRD_PARTY_NOTICES (or upstream equivalent)
+  UPSTREAM.md
+  BLUEPRINT.txt
+  AGENTS.md
+  SECURITY.md
+  CONTRIBUTING.md
+  CHANGELOG.md
+  .gitignore
+
+These proposed new classes may be merged if one small file suffices or
+renamed to follow actual upstream conventions. Avoid duplicate databases,
+UI frameworks, provider libraries, or a second agent engine. No mandatory
+optional-host component until Phase 0 verifies need. Keep implementation
+small and testable. Upstream naming/paths should be confirmed at pinning.
+
+Suggested bridge contract (pseudocode):
+  Planner.nextTask(context) -> TaskProposal / CompletionProposal
+  Developer.submit(task, attempt) -> receipt / uncertain
+  Developer.status(receipt) -> Running / Approval / Terminal / Unknown
+  Developer.collect(receipt) -> DeveloperResult
+  Developer.cancel(receipt) -> requested / confirmed / unsupported
+  Reviewer.review(task, result, evidence) -> ReviewDecision
+  WorkflowStore.transition(expected_version, event, next_state)
+  Policy.evaluate(structured_action, verified_scope) -> allow / ask / deny
+Actual transport APIs must follow the pinned provider version.
+
+=====================================================================
+12. IMPLEMENTATION PLAN: SMALL PHASES, EVIDENCE GATES
+=====================================================================
+Phase 0 - REUSE AUDIT / NO FEATURE CODING
+  Inventory target repo and pin upstream. Audit actual source files,
+  dependencies, license, Gradle toolchain and permissions. Build unmodified
+  upstream with documented SDK/JDK and run available tests.
+  Assess SIWC eligibility and change app identity properly. Test harmless
+  direct planner turn and Codex app-server protocol on a disposable project
+  only if user-authenticated environment is available. Separately assess
+  Android visibility of existing ChatGPT and Codex sessions and policy.
+  Decide primary route and fallback based on evidence, not guesses.
+  Deliver REUSE_AUDIT.md, UPSTREAM.md, build logs and capability matrix.
+  Gate: license, build, route and blockers clearly recorded.
+
+Phase 1 - REBRAND AND MINIMAL CORE
+  Import pinned upstream retaining notices/history. Independent app ID,
+  AgentSetu branding, disable unrelated coding-mode tools/permissions.
+  Add workflow models, state store, coroutine controller, fake bridges,
+  limits, policy and basic Run/Project screen.
+  Gate: original regression tests plus offline plan->code->test->review->
+  next/stop/correction tests; no live account required.
+
+Phase 2 - DIRECT OR UI BRIDGE (ONE ROUTE FIRST)
+  Reuse ModelBackend/PlanAuth for planner/reviewer as allowed.
+  Implement app-server/CLI structured adapter if supported host available,
+  or verified UI relay for the original ChatGPT/Codex workflow. Use manual
+  relay if no supported route; never label mock integration as real.
+  Prove one real task, one correction, one accepted checkpoint.
+  If using app-server, verify init/thread/turn events, actual terminal
+  status, approval routing, scoped workspace and token renewal/resume.
+  If using UI, verify full text, app/session switching, generation
+  completion, safe copying, identity binding and ambiguous delivery pause.
+  Gate: recorded run with disposable repo and real test evidence.
+
+Phase 3 - SAFETY AND RELIABILITY
+  Finish approval card, native upstream safety integration, allowlist,
+  crash recovery, timeout, retry, duplicate protection, usage limits,
+  emergency STOP and redacted history. Test failure and threat scenarios.
+  Gate: all negative tests pass, no unsafe auto-approval, correct recovery.
+
+Phase 4 - APK AND OPEN SOURCE RELEASE
+  Build debug APK and test on Android emulator + real Android 11+ devices
+  as available. Check manifest, actual install, permissions and task flow.
+  Add CI: unit tests, lint, build, dependency/license checks, secret scan.
+  Write setup, privacy, supported providers, usage/cost, known limitations,
+  contributor docs and upstream attribution. Create public PR for review.
+  Owner approves release/signing; produce signed APK with own private key
+  securely held outside repo, checksum and versioned GitHub release.
+  Gate: verified artifacts, acceptance report, explicit known limitations.
+
+Phase 5 - ONLY AFTER WORKING MVP
+  Test second route, other providers, optional remote CLI host, Hindi UI,
+  multi-project queues, GitHub issue intake, PR/CI integration and optional
+  web/desktop views. Each feature needs evidence and safe review.
+No fixed completion-time estimate before Phase 0. Optimize by retention
+of upstream components, not by skipping tests or security.
+
+=====================================================================
+13. TEST PLAN AND MVP ACCEPTANCE
+=====================================================================
+A. Deterministic/offline tests (reuse existing fake clients/device/gate):
+  - Happy path for at least two sequential tasks; final completion verified.
+  - Reviewer requests correction; attempt increments; no duplicate task.
+  - Invalid JSON, wrong task ID, missing/truncated output, failed tests,
+    fake success, repeated planner task, max retry/cycle/deadline.
+  - Crash before submit, after submit/before receipt, while remote executes,
+    after result/before checkpoint, pause/resume, concurrent start rejected.
+  - Unknown delivery not blindly retried, run lock, transactional state.
+  - STOP blocks next submit and automatic action, handles disconnected host
+    and late events; local vs remote cancellation visible.
+  - Re-auth/rate limit/network failure, model denied, no paid fallback.
+  - Unknown approval, stale approval, malicious target, wrong repository,
+    prompt injection, unsafe command, credential field, protected screen,
+    screen moved between observation/action; no policy bypass.
+  - Log/exports redact secrets and omit unrelated screens.
+  - Upstream ordinary safety tests continue passing.
+
+B. Device and transport:
+  Build untouched upstream and changed app. Record actual Gradle commands,
+  SDK/JDK versions, dependency state, tests passed/failed/skipped, lint and
+  APK checksum. Use emulator and at least one physical device if possible;
+  cover Android versions/device behavior supported by release claims.
+  Verify foreground service/notification/overlay behavior, locked screen,
+  app killed, permission revoked, accessibility disabled and reboot.
+  In UI mode, test complete long text and copy; selector changes stop safely.
+  In direct mode, test authentication, token renewal, RPC/CLI status,
+  workspace binding, approval requests, cancellation and reconnection.
+
+C. Live integration on a disposable repository:
+  User explicitly authorizes test repo and credentials. Goal: a tiny app
+  or addition with a deterministic unit test. Planner creates task,
+  Codex implements, actual test command runs, reviewer identifies (or safely
+  simulates) one correction, Codex fixes it, evidence confirms acceptance,
+  next task starts and final criteria complete. Record sanitized logs,
+  test outputs, commit/PR or diff reference and all manual approvals.
+  Test login expiry, denied approval, rate limit and STOP where feasible.
+  Never use real sensitive Pairvi data in early tests.
+
+Release must-have checklist:
+  [ ] Upstream SHA, license, notices and dependency audit recorded.
+  [ ] Android APK builds and opens; independent branding and app identity.
+  [ ] Mock loop and critical negative tests pass.
+  [ ] At least one supported real ChatGPT/Codex route proven end-to-end.
+  [ ] Correction loop, duplicate prevention, recovery and pause/resume proven.
+  [ ] Safe scoped approval, correct STOP and usage limits enforced.
+  [ ] Final report distinguishes independent evidence from AI claims.
+  [ ] Document host requirement, plan eligibility, fees and device limits.
+  [ ] No committed credentials, private data or reusable personal auth files.
+  [ ] README/install/privacy/security/attribution and release checksum.
+  If live route fails or credentials unavailable, release only a clearly
+  labeled experimental/mock prototype; do not market it as autonomous.
+
+=====================================================================
+14. THE FIRST CODEX TASK (COPY THIS SECTION ONLY)
+=====================================================================
+You are the lead engineer of AgentSetu. Read this blueprint. Your only task
+now is Phase 0, the reuse audit and minimal change plan. Do not implement
+the whole product yet.
+
+Target: https://github.com/rsssss00123654-web/AgentSetu
+Upstream: https://github.com/joungminsung/OpenPhoneUse
+
+1. Inspect actual target repository and working tree. Protect existing files.
+2. Pin exact upstream commit; verify MIT license and dependency notices.
+3. Identify precise reusable files/classes/APIs and their dependencies,
+   including ModelBackend, PlanAuth, AgentLoop, tool executor, screen
+   reader, device controller, safety, secret storage, UI and test fixtures.
+   Measure source lines by reuse category; report exclusions and reasons.
+4. Document licensing and import/attribution strategy; compare original
+   build commands and current JDK/SDK requirements. Build/test pristine
+   upstream if environment supports it, otherwise state exact blocker.
+5. Review CURRENT official OpenAI SIWC OSS and Codex app-server docs.
+   Verify allowed plan usage, separate app identity, account eligibility,
+   supported host, correct API/transport, approval and token renewal.
+   Compare direct planner + app-server route and existing-chat UI relay.
+   UI availability, allowed automation and full output extraction must be
+   checked independently. Do not ask for or read a personal token file.
+6. Identify the smallest implementation changes for a deterministic durable
+   coding workflow; define adapter boundaries, storage, tests and safety.
+   Do not create a separate complex server/dashboard or rewrite upstream.
+7. Output REUSE_AUDIT.md and UPSTREAM.md: SHA, exact source paths, reuse
+   inventory, build/test evidence, known blockers, chosen route, proposed
+   files and smallest next task. Report unsupported paths transparently.
+8. Do not access credentials, bypass provider quotas, weaken sandbox or
+   automatically approve unknown actions. Do not push/merge or release
+   unless authorized. Keep this phase separate from feature development.
+
+At completion return factual architecture, files inspected, tests executed,
+actual outputs, limitations, decisions and the next recommended task.
+Do not claim a build or integration worked unless verified.
+
+=====================================================================
+15. EVIDENCE AND REFERENCES (CHECKED 18 DECEMBER 2026)
+=====================================================================
+Upstream repository and docs:
+https://github.com/joungminsung/OpenPhoneUse
+https://github.com/joungminsung/OpenPhoneUse/blob/main/README.md
+https://github.com/joungminsung/OpenPhoneUse/blob/main/docs/ARCHITECTURE.md
+https://github.com/joungminsung/OpenPhoneUse/blob/main/LICENSE
+https://github.com/joungminsung/OpenPhoneUse/blob/main/app/build.gradle.kts
+Source snapshots inspected:
+  LICENSE blob: b4fc963df9ead64facdeb719ee1823105290267d
+  AgentLoop.kt blob: a079b3a601233ae879c91db6b0e5edbd38e2cfe4
+  ConfirmPolicyGate.kt blob: c9d1815d1f78e2915d4cc8626d938d8934a63209
+  PlanAuth.kt blob: 53b44392b35b53e4d2c4b37979cda6d13f61220e
+  app/build.gradle.kts blob: 8c2dd4f2c23878c236caaff1c5c297c204d5cef9
+These blob hashes identify observed files, not a pinned upstream commit.
+Phase 0 must pick a coherent repository revision and repeat verification.
+
+Official integration references:
+https://developers.openai.com/siwc
+https://developers.openai.com/siwc/token-sharing-open-source
+https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server
+https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations
+https://developers.openai.com/codex/auth
+https://developers.openai.com/codex/noninteractive
+Recheck provider documentation, service restrictions and installed version
+before development and release. Preview capabilities may change.
+
+=====================================================================
+16. CURRENT STATUS & DECISIONS
+=====================================================================
+This is an improved, complete blueprint, replacing the earlier conceptual
+six-kilobyte outline for planning purposes. It is not an implementation.
+The upstream license and documented architecture were checked, and
+selected source sections were examined. Full source audit, coherent commit
+pinning, build, APK/device tests and live account authentication have not
+been performed. No reliable code-reuse percentage or time estimate exists.
+Proposed decisions: Kotlin/Compose source-reuse-first, deterministic local
+controller, single active workflow, structured integration preferred when
+supported, UI relay for the original existing-chat workflow if verified,
+existing permission system plus coding-specific guard, conservative limits
+and no separate mandatory dashboard/server. Confirm details in Phase 0.
+No code was committed or published to AgentSetu while writing this file.
+
+END OF BLUEPRINT
