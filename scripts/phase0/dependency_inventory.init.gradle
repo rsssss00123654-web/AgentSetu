@@ -1,0 +1,28 @@
+// External audit task; does not edit upstream build files.
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.findProject(':app')
+    if (app == null) throw new GradleException('Expected :app project')
+    app.tasks.register('phase0DependencyInventory') {
+        doLast {
+            def out = new File(System.getProperty('phase0.output'))
+            out.parentFile.mkdirs()
+            def rows = ['configuration\tgroup\tmodule\tversion']
+            ['debugRuntimeClasspath', 'releaseRuntimeClasspath', 'debugUnitTestRuntimeClasspath'].each { name ->
+                def cfg = app.configurations.getByName(name)
+                def unresolved = cfg.incoming.resolutionResult.allDependencies.findAll {
+                    it instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult
+                }
+                if (!unresolved.empty) throw new GradleException("Unresolved dependencies in " + name)
+                cfg.incoming.resolutionResult.allComponents.each { component ->
+                    def id = component.id
+                    if (id instanceof ModuleComponentIdentifier) {
+                        rows << [name, id.group, id.module, id.version].join('\t')
+                    }
+                }
+            }
+            out.text = rows[0] + '\n' + rows.drop(1).unique().sort().join('\n') + '\n'
+        }
+    }
+}
