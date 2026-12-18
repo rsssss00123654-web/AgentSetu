@@ -40,11 +40,11 @@ jobs:
       - name: Setup Android SDK 37 explicitly
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
-          packages: 'platform-tools platforms;android-37'
+          packages: 'platform-tools platforms;android-37.0'
       - name: Verify Android SDK
         run: |
           sdkmanager --list_installed
-          test -f "${ANDROID_HOME}/platforms/android-37/android.jar"
+          test -f "${ANDROID_HOME}/platforms/android-37.0/android.jar" || test -f "${ANDROID_HOME}/platforms/android-37/android.jar"
       - name: Run pristine upstream build and collect evidence
         run: bash scripts/phase0/verify_baseline.sh "$GITHUB_WORKSPACE/baseline" "$RUNNER_TEMP/phase0-evidence"
       - name: Upload verification evidence
