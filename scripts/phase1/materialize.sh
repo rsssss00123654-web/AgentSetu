@@ -20,6 +20,42 @@ p=r/'settings.gradle.kts';p.write_text(p.read_text().replace('rootProject.name =
 for path,old,new in [('auth/PlanAuth.kt','const val AGENT_NAME = "OpenPhoneUse"','const val AGENT_NAME = "AgentSetu"'),
  ('security/SecretBox.kt','"phoneuse_secrets"','"agentsetu_secrets"')]:
  p=r/'app/src/main/java/com/phoneuse'/path;s=p.read_text();assert old in s;p.write_text(s.replace(old,new))
+# The offline preview does not have notification permission or a notification UI.
+# Disable dormant upstream posting paths rather than regranting POST_NOTIFICATIONS.
+# Assert exact pinned source snippets so an upstream update cannot silently evade the patch.
+p=r/'app/src/main/java/com/phoneuse/notify/Notifier.kt';s=p.read_text()
+old='''    fun canPost(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED'''
+assert s.count(old)==1
+s=s.replace(old, '    fun canPost(context: Context): Boolean = false // AgentSetu offline preview')
+old='''        if (!canPost(context)) return false
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return false
+        return try {
+            nm.notify(tag, id, notification)
+            true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "notification refused")
+            false
+        }'''
+assert s.count(old)==1
+s=s.replace(old, '        return false // AgentSetu offline preview: do not post notifications.')
+old='''        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        try {
+            val sbn = nm.activeNotifications.firstOrNull { it.id == id && it.tag == tag } ?: return
+            val updated = Notification.Builder.recoverBuilder(context, sbn.notification)
+                .setSubText(tr("Reply queued: sends when the current task ends", "답장 대기 중: 지금 작업이 끝나면 보내요"))
+                .setOnlyAlertOnce(true)
+                .build()
+            nm.notify(tag, id, updated)
+        } catch (e: Exception) {
+            Log.w(TAG, "marking the reply queued failed: ${e.javaClass.simpleName}")
+        }'''
+assert s.count(old)==1
+s=s.replace(old, '        return // AgentSetu offline preview: no notification is queued.')
+for imp in ('import android.Manifest\n','import android.content.pm.PackageManager\n','import android.util.Log\n'):
+    s=s.replace(imp,'')
+assert 'nm.notify(' not in s
+p.write_text(s)
 # Adjust only identity assertion literals, preserving the upstream regression suite.
 p=r/'app/src/test/java/com/phoneuse/auth/PlanAuthTest.kt';s=p.read_text()
 assert s.count('assertEquals("OpenPhoneUse",') == 2
