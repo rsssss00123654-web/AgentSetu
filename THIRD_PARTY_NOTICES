@@ -1,11 +1,11 @@
 AgentSetu — third-party notices
 
-No third-party source code or dependencies are bundled in this documentation-only repository at present.
+The repository contains an offline source overlay. The materializer fetches the pinned upstream source and preserves its LICENSE in the build checkout; transitive dependencies are resolved by Gradle. See docs/audit/phase0-results.md for the audited dependency inventory and outstanding license questions.
 
-Proposed upstream:
+Pinned upstream:
 OpenPhoneUse — https://github.com/joungminsung/OpenPhoneUse
 Copyright (c) 2026 joungminsung
 License: MIT
-License text: https://github.com/joungminsung/OpenPhoneUse/blob/main/LICENSE
+License text: https://github.com/joungminsung/OpenPhoneUse/blob/de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad/LICENSE
 
 Before importing or distributing any upstream source, dependency or asset, preserve its original copyright and applicable full license notices and update this inventory.

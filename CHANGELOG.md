@@ -4,6 +4,9 @@
 
 - Establish project documentation, roadmap and MIT licensing for original AgentSetu work.
 - Add contribution guidelines, security policy, upstream attribution plan and issue/PR templates.
-- No application code, build or release is included yet.
+- Add independent Android offline preview and reproducible upstream materializer; no released APK or live provider connection.
 
 - Pin OpenPhoneUse; add file-level Phase 0 reuse audit, build blocker log, dependency inventory and isolated app-server handshake evidence.
+
+- Verify pinned upstream build, lint and regression tests in CI; record licensing and authentication blockers.
+- Add bounded mock planner/developer/reviewer, scoped policy, durable evidence checkpoints, coroutine controller and configurable operation/time limits with negative tests.

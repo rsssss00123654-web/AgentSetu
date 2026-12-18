@@ -5,9 +5,9 @@
 AgentSetu is an open-source, Android-first project for coordinating AI-assisted software development. Its goal is to connect a planning/review agent with a coding agent so that developers can delegate bounded tasks, inspect evidence and continue development without repeatedly copying prompts and results.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Status: planning](https://img.shields.io/badge/status-planning-orange)
+![Status: offline preview](https://img.shields.io/badge/status-offline%20preview-orange)
 
-> **Project status:** Phase 0 static audit and pinned upstream CI build verified; live integration and device gates remain open. There is no working application, APK, provider integration or verified build yet. The features below describe the intended MVP, not available functionality.
+> **Project status:** Phase 0 baseline build and Phase 1 first offline mock build verified in CI. The Android preview simulates planning, submission, tests and review locally; it does not connect to Codex or ChatGPT, edit repositories or incur provider usage. Live integration and device gates remain open. See [offline core](docs/PHASE1_OFFLINE.md).
 
 ## Planned workflow
 
@@ -45,7 +45,7 @@ AgentSetu will not bypass provider quotas, ingest credentials from other applica
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Pin and audit upstream, verify license, build and integration feasibility | Static audit and baseline CI pass; live verification deferred |
-| 1 | Minimal Android core, independent branding, local workflow and mock bridges | Planned |
+| 1 | Minimal Android core, independent branding, local workflow and mock bridges | Offline core implemented; follow-up CI gate |
 | 2 | Implement and validate one real coding integration | Planned |
 | 3 | Safety, recovery, approvals and limits | Planned |
 | 4 | Android tests, CI, documentation and signed release | Planned |
@@ -53,14 +53,14 @@ AgentSetu will not bypass provider quotas, ingest credentials from other applica
 
 ## Getting started
 
-Clone the repository to read the project documentation:
+Clone the repository:
 
 ```sh
 git clone https://github.com/rsssss00123654-web/AgentSetu.git
 cd AgentSetu
 ```
 
-There are currently no build or install instructions because the Android source has not been imported. Build steps, supported toolchain and test commands will be documented after Phase 0 verifies them. A separate backend or paid AgentSetu service is not an MVP requirement.
+To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OFFLINE.md): materialize the committed overlay on a fresh, pinned OpenPhoneUse checkout, then run Gradle using JDK 17 and Android SDK 37.0. No account or paid service is needed to simulate a workflow. No APK is currently published.
 
 ## Design and contributions
 
@@ -78,6 +78,6 @@ Ideas and non-sensitive bugs are welcome in [GitHub Issues](https://github.com/r
 
 ## License and attribution
 
-AgentSetu's original work is licensed under the [MIT License](LICENSE). The project plans to reuse relevant components from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse), licensed under MIT. No upstream source is included at this stage. Upstream copyright and third-party notices must be preserved when code or assets are imported; see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+AgentSetu's original work is licensed under the [MIT License](LICENSE). The project plans to reuse relevant components from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse), licensed under MIT. Upstream source is fetched at a fixed commit by the materializer and its MIT license is preserved; see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 
 AgentSetu is an independent community project and is not affiliated with or endorsed by OpenAI or OpenPhoneUse.

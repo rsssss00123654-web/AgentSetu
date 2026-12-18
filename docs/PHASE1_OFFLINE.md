@@ -1,37 +1,43 @@
-# Phase 1 — offline preview (first slice)
+# Phase 1 — offline workflow core
 
-Owner deferred Google Cloud VM and authenticated verification. This branch is intentionally limited to an offline mock workflow: no actual repository manipulation, AI request, device accessibility, credential access, or network connection. This is not the finished Android application.
+Google Cloud VM and authenticated verification are deferred by the owner. This is an offline mock application, not a working Codex integration. No actual repository manipulation, AI requests, device accessibility, credential access or network connection.
 
-## Upstream reuse strategy
+## Upstream reuse
 
-A reproducible overlay is committed rather than duplicating 590 upstream build/source files. `scripts/phase1/materialize.sh` requires a clean checkout at the reviewed pinned SHA, then overlays AgentSetu source and changes app identity, launcher, manifest, credential key naming, and upstream identity assertions. Upstream original copyright/license is intact; AgentSetu's license is copied separately. The checkout is disposable; no upstream push. This keeps the exact source available for build, review, and later reuse without a copied history. Future direct import may be considered after owner review.
+A reproducible overlay is committed rather than duplicating the full upstream tree. Materialization requires a clean checkout at the reviewed SHA, overlays AgentSetu source and changes app identity, launcher, manifest, credential key naming and upstream identity assertions. Upstream copyright/license remains intact; AgentSetu's license is copied separately. The checkout is disposable; no upstream push. Direct vendoring/history import remains a deliberate alternative, not completed here.
 
-The Android application starts an independent Compose screen, not PhoneUseApp/AppGraph. It requests no network or accessibility permissions. Explicit manifest removals and a CI merged-manifest allowlist fail closed on package or component changes. Upstream code and dependencies are still compiled, including dormant noncoding classes, so this is a preview only; dependency pruning and licensing/asset review remain required before distribution.
+The independent Compose launcher does not initialize PhoneUseApp/AppGraph. It requests no network or accessibility permissions. Explicit manifest removals and a CI merged-manifest allowlist fail closed on unexpected permissions or components. Dormant upstream code/dependencies still compile; pruning and full dependency/asset/security review are required before distribution.
 
-## Implemented
+## Gate checklist
 
-- Independent app ID io.github.rsssss00123654_web.agentsetu, version 0.1.0-dev and original launcher icon.
-- Validated project scope (owner/repository, branch, goal), fixed bounded mock task and attempt limits.
-- One explicitly advanced deterministic workflow; synthetic receipts and evidence, correction and acceptance, local pause/resume/stop.
-- File lock and atomic versioned snapshot with compare-and-swap transition, persisted intent before mock submission, fail-closed unknown submission and explicit restart recovery.
-- Minimal project/run screen with mock labeling, progress and recent event history; storage exceptions block writes.
-- Unit tests for normal completion, correction limits, pause/resume/stop, stale state, duplicate active workflow, and ambiguous submission. Mock evidence is never real coding evidence.
-- CI builds/test all upstream sources and the overlay, checks the merged component and permission allowlist; no APK distribution.
+| Phase 1 requirement | Implementation |
+|---|---|
+| Pinned reuse and identity | reproducible upstream overlay, distinct package and icon, notices |
+| Reduced permissions | restricted manifest + automated merged-manifest check |
+| Workflow model and state store | durable single active run, versioned compare-and-swap, receipts, intent and synthetic checkpoints |
+| Coroutine controller | serialized foreground calls; file/bridge operations off the UI thread |
+| Fake bridges | distinct deterministic planner, developer and reviewer; structured proposal and review |
+| Scope and policy | exact repository/branch/run/task binding, deny all non-simulation actions |
+| Limits | task, attempt, duration and operation ceilings; persisted charges before calls; no paid fallback |
+| Project/run UI | editable scope and limits, progress, checkpoint and recent history, explicit advance/pause/resume/stop |
+| Regression and offline tests | 9 original overlay cases + 9 additional policy/coroutine/evidence/limit cases, upstream suite, lint, debug build, merged manifest, JUnit totals and APK checksum in CI |
 
-## Local build
+Review CI on the exact PR head before treating the gate as passed. The first slice (PR #3) passed run 50341046305, including build and manifest checks. This follow-up's CI is independent.
 
-In a fresh disposable checkout with JDK 17 and Android 37.0:
+## Build
+
+In a fresh disposable checkout with JDK 17 / Android 37.0:
 
 ```bash
 git clone https://github.com/joungminsung/OpenPhoneUse.git baseline
 git -C baseline checkout de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
 bash scripts/phase1/materialize.sh baseline
 cd baseline
-./gradlew testDebugUnitTest assembleDebug --console=plain
+./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 ```
 
-Do not run materialization on an upstream working copy containing changes. The app retains the upstream internal package namespace during this slice only.
+Do not materialize over a changed upstream working copy. Internal upstream package namespace is retained for reuse. The app does not distribute APKs in CI.
 
-## Limitations / next work
+## Boundaries
 
-This is not a complete Phase 1 implementation. No live adapters, structured approvals, real evidence validation, cost metering, timeout policy, multi-run history, notification background services, automatic task advancement, or actual Android device acceptance. The current snapshot stores one run (new run replaces previous terminal run) and does not guarantee power-loss durability of the directory entry. The mock bridge is deliberately synchronous and local; live integration requires different receipt and reconciliation semantics. The Android UI is not device-tested. Local environment cannot build the Android app; CI results must be reviewed before claiming success. Pruning and full license/CVE review still open. Phase 2 must remain blocked until owner authorizes real account testing and direct-route proof.
+Every result and checkpoint is synthetic, not evidence of a real coding action. Operation budget counts mock invocations/reservations, not tokens or currency. Deadline is checked at phase boundaries; it is not a live transport timeout. Wall-clock rollback detected relative to start blocks advancement. Unknown submit is blocked rather than resent. Collection errors require explicit resume. Exhausted limits terminate the mock run; start another run explicitly. Runs are foreground and manually advanced, not background services. The snapshot keeps current run and up to 500 events, replacing a terminal run when another starts. Schema 2 is intentionally incompatible with earlier unreleased mock snapshots: older state fails closed and is not silently overwritten. No live approval, real authentication, provider spend, polling, remote cancel, device acceptance, complete license clearance or automatic distribution. Phase 2 live evidence is separately gated.

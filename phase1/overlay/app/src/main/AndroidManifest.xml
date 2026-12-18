@@ -27,21 +27,22 @@
     <activity android:name="com.phoneuse.coding.AgentSetuActivity" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
-    <activity android:name="com.google.android.gms.common.api.GoogleApiActivity" tools:node="remove" />
-    <activity android:name="androidx.glance.appwidget.action.ActionTrampolineActivity" tools:node="remove" />
-    <activity android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity" tools:node="remove" />
-    <receiver android:name="androidx.glance.appwidget.action.ActionCallbackBroadcastReceiver" tools:node="remove" />
-    <receiver android:name="androidx.glance.appwidget.UnmanagedSessionReceiver" tools:node="remove" />
-    <receiver android:name="androidx.glance.appwidget.MyPackageReplacedReceiver" tools:node="remove" />
-    <service android:name="androidx.glance.appwidget.GlanceRemoteViewsService" tools:node="remove" />
-    <service android:name="androidx.core.widget.RemoteViewsCompatService" tools:node="remove" />
-    <provider android:name="androidx.startup.InitializationProvider" tools:node="remove" />
-    <service android:name="androidx.work.impl.background.systemjob.SystemJobService" tools:node="remove" />
-    <service android:name="androidx.work.impl.foreground.SystemForegroundService" tools:node="remove" />
-    <receiver android:name="androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver" tools:node="remove" />
-    <receiver android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver" tools:node="remove" />
-    <receiver android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver" tools:node="remove" />
-    <service android:name="androidx.room.MultiInstanceInvalidationService" tools:node="remove" />
-    <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />
+    <!-- Removal directives are not runtime classes; only these tombstones suppress MissingClass. -->
+    <activity android:name="com.google.android.gms.common.api.GoogleApiActivity" tools:node="remove" tools:ignore="MissingClass" />
+    <activity android:name="androidx.glance.appwidget.action.ActionTrampolineActivity" tools:node="remove" tools:ignore="MissingClass" />
+    <activity android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity" tools:node="remove" tools:ignore="MissingClass" />
+    <receiver android:name="androidx.glance.appwidget.action.ActionCallbackBroadcastReceiver" tools:node="remove" tools:ignore="MissingClass" />
+    <receiver android:name="androidx.glance.appwidget.UnmanagedSessionReceiver" tools:node="remove" tools:ignore="MissingClass" />
+    <receiver android:name="androidx.glance.appwidget.MyPackageReplacedReceiver" tools:node="remove" tools:ignore="MissingClass" />
+    <service android:name="androidx.glance.appwidget.GlanceRemoteViewsService" tools:node="remove" tools:ignore="MissingClass" />
+    <service android:name="androidx.core.widget.RemoteViewsCompatService" tools:node="remove" tools:ignore="MissingClass" />
+    <provider android:name="androidx.startup.InitializationProvider" tools:node="remove" tools:ignore="MissingClass" />
+    <service android:name="androidx.work.impl.background.systemjob.SystemJobService" tools:node="remove" tools:ignore="MissingClass" />
+    <service android:name="androidx.work.impl.foreground.SystemForegroundService" tools:node="remove" tools:ignore="MissingClass" />
+    <receiver android:name="androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver" tools:node="remove" tools:ignore="MissingClass" />
+    <receiver android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver" tools:node="remove" tools:ignore="MissingClass" />
+    <receiver android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver" tools:node="remove" tools:ignore="MissingClass" />
+    <service android:name="androidx.room.MultiInstanceInvalidationService" tools:node="remove" tools:ignore="MissingClass" />
+    <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" tools:ignore="MissingClass" />
   </application>
 </manifest>

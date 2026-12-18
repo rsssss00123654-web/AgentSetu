@@ -5,30 +5,35 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Independent launcher: no upstream phone-agent application graph, services or authentication. */
 class AgentSetuActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val controller = CodingOrchestrator(WorkflowStore(File(filesDir, "agentsetu-workflow")))
+        val controller = CoroutineWorkflowController(CodingOrchestrator(WorkflowStore(File(filesDir, "agentsetu-workflow"))))
         setContent { MaterialTheme { WorkflowScreen(controller) } }
     }
 }
 
 @Composable
-private fun WorkflowScreen(controller: CodingOrchestrator) {
+private fun WorkflowScreen(controller: CoroutineWorkflowController) {
     var repository by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("main") }
     var goal by remember { mutableStateOf("") }
+    var tasks by remember { mutableStateOf("10") }
+    var attempts by remember { mutableStateOf("3") }
+    var minutes by remember { mutableStateOf("30") }
+    var operations by remember { mutableStateOf("120") }
     var state by remember { mutableStateOf<WorkflowSnapshot?>(null) }
     var busy by remember { mutableStateOf(true) }
     var issue by remember { mutableStateOf("") }
@@ -36,16 +41,18 @@ private fun WorkflowScreen(controller: CodingOrchestrator) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(controller) {
-        try { state = withContext(Dispatchers.IO) { controller.recover() } }
+        try { state = controller.recover() }
+        catch (e: CancellationException) { throw e }
         catch (_: Exception) { storageUnavailable = true; issue = "Saved workflow unavailable. No changes were made." }
         finally { busy = false }
     }
-    fun runAction(action: () -> WorkflowSnapshot) {
+    fun runAction(action: suspend () -> WorkflowSnapshot) {
         if (busy || storageUnavailable) return
         busy = true
         issue = ""
         scope.launch {
-            try { state = withContext(Dispatchers.IO) { action() } }
+            try { state = action() }
+            catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 issue = "Action could not be completed. Reload the app to safely recover."
                 storageUnavailable = true
@@ -62,10 +69,16 @@ private fun WorkflowScreen(controller: CodingOrchestrator) {
                 OutlinedTextField(repository, { repository = it }, label = { Text("GitHub repository (owner/name)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(branch, { branch = it }, label = { Text("Branch") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(goal, { goal = it }, label = { Text("Project goal") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(tasks, { tasks = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Task limit (1–20)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(attempts, { attempts = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Attempts per task (1–3)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(minutes, { minutes = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Run minutes (1–120)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(operations, { operations = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Mock operation budget (1–360)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Local simulation only. No network, shell, GitHub writes or paid requests.")
                 Button(enabled = !busy && !storageUnavailable, onClick = {
-                    val config = ProjectScope(repository.trim(), branch.trim(), goal.trim())
+                    val config = ProjectScope(repository.trim(), branch.trim(), goal.trim(),
+                        tasks.toIntOrNull() ?: 0, attempts.toIntOrNull() ?: 0, minutes.toIntOrNull() ?: 0, operations.toIntOrNull() ?: 0)
                     try { config.validate(); runAction { controller.start(config) } }
-                    catch (_: IllegalArgumentException) { issue = "Enter a valid repository, branch and goal." }
+                    catch (_: IllegalArgumentException) { issue = "Enter a valid repository, branch, goal and limits." }
                 }) { Text("Start mock workflow") }
             }
             state?.let { s ->
@@ -74,6 +87,8 @@ private fun WorkflowScreen(controller: CodingOrchestrator) {
                         Text(s.scope.repository + " · " + s.scope.branch)
                         Text(s.scope.goal)
                         Text(s.phase.name, style = MaterialTheme.typography.titleLarge)
+                        Text("Mock operations: ${s.operations} / ${s.scope.maxOperations} · Deadline: ${s.scope.maxMinutes} min")
+                        s.proposal?.let { Text(it.objective); Text("Check: " + it.acceptance) }
                         Text("Tasks accepted: ${s.accepted} / ${s.scope.maxTasks} · Attempt ${s.attempt}")
                         LinearProgressIndicator(progress = { s.accepted.toFloat()/s.scope.maxTasks }, modifier = Modifier.fillMaxWidth())
                         if (s.reason.isNotBlank()) Text(s.reason)
@@ -88,6 +103,10 @@ private fun WorkflowScreen(controller: CodingOrchestrator) {
                             }
                         }
                     }
+                }
+                if (s.checkpoints.isNotEmpty()) {
+                    Text("Accepted synthetic checkpoints", style = MaterialTheme.typography.titleMedium)
+                    s.checkpoints.forEach { Text("Task ${it.task} · Attempt ${it.attempt} · ${it.tests} synthetic checks") }
                 }
                 Text("Workflow history", style = MaterialTheme.typography.titleMedium)
                 s.events.takeLast(12).reversed().forEach { Text(it) }
