@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   baseline:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Checkout audit scripts
@@ -37,12 +37,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
           cache-read-only: true
+      - name: Setup Android SDK 37 explicitly
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools platforms;android-37'
       - name: Verify Android SDK
         run: |
           sdkmanager --list_installed
-          if [ ! -f "${ANDROID_HOME}/platforms/android-37/android.jar" ]; then
-            sdkmanager 'platforms;android-37'
-          fi
+          test -f "${ANDROID_HOME}/platforms/android-37/android.jar"
       - name: Run pristine upstream build and collect evidence
         run: bash scripts/phase0/verify_baseline.sh "$GITHUB_WORKSPACE/baseline" "$RUNNER_TEMP/phase0-evidence"
       - name: Upload verification evidence

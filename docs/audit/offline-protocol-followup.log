@@ -1,0 +1,4 @@
+version=codex-cli 0.172.0-alpha.2
+initialize=PASS
+probe=FAIL: thread/start returned RPC error -32603: error creating thread: failed to load AGENTS.md instructions for environment `local`: fs sandbox helper failed with status exit status: 1: bwrap: loopback: Failed to create NETLINK_ROUTE socket: Operation not permitted
+exit_code=1
