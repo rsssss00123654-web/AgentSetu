@@ -7,7 +7,7 @@ import org.junit.rules.TemporaryFolder
 
 class CodingOrchestratorTest {
     @get:Rule val temp = TemporaryFolder()
-    private val scope = ProjectScope("owner/repo", "feature/test", "Synthetic goal")
+    private val scope = ProjectScope("owner/repo", "feature/test", "Synthetic goal", maxAttempts = 2)
     @Test fun twoTasksCompleteWithDurableEvidence() {
         val store = WorkflowStore(temp.newFolder())
         val c = CodingOrchestrator(store)
@@ -16,7 +16,9 @@ class CodingOrchestratorTest {
         val s = store.load()!!
         assertEquals(WorkflowPhase.COMPLETED, s.phase)
         assertEquals(2, s.accepted)
-        assertEquals(9, s.events.size)
+        assertEquals(15, s.events.size)
+        assertEquals(8, s.operations)
+        assertEquals(2, s.checkpoints.size)
     }
     @Test fun pauseResumeAndStop() {
         val c = CodingOrchestrator(WorkflowStore(temp.newFolder()))

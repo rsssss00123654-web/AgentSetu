@@ -1,6 +1,6 @@
 # Contributing to AgentSetu
 
-Thank you for helping build AgentSetu. The project is in its planning stage; Phase 0 reuse audit and feasibility work come before feature coding.
+Thank you for helping build AgentSetu. The project has a pinned upstream audit and offline preview. Live integration remains deferred.
 
 1. Search existing issues and discuss significant changes in a new issue.
 2. Fork the repository and make a focused branch such as `docs/setup-guide` or `feat/workflow-store`.
@@ -18,4 +18,4 @@ Thank you for helping build AgentSetu. The project is in its planning stage; Pha
 - Do not add unverified provider methods or bypass service restrictions.
 - Follow the [Code of Conduct](CODE_OF_CONDUCT.md); report security concerns privately via [SECURITY.md](SECURITY.md).
 
-There is no verified build command yet. Phase 0 will establish the toolchain and test instructions.
+Use [Phase 1 offline build and test instructions](docs/PHASE1_OFFLINE.md). Do not add live credentials or network/automation permissions to the mock preview.

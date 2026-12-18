@@ -13,68 +13,98 @@ class FakeCodingBridge : MockCodingBridge {
     override fun collect(receipt: TaskReceipt) = TaskEvidence(receipt.task, receipt.attempt, receipt.id, true, 1)
 }
 
-/** One explicit step at a time; persistent submit intent precedes invocation. */
-class CodingOrchestrator(private val store: WorkflowStore, private val bridge: MockCodingBridge = FakeCodingBridge()) {
+/** One explicit step at a time; budget and submit intent are durable before mock invocation. */
+class CodingOrchestrator(
+    private val store: WorkflowStore,
+    private val bridge: MockCodingBridge = FakeCodingBridge(),
+    private val planner: MockPlannerBridge = FakePlannerBridge(),
+    private val reviewer: MockReviewerBridge = FakeReviewerBridge(),
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     fun snapshot() = store.load()
-    fun start(scope: ProjectScope) = store.create(scope, UUID.randomUUID().toString())
+    @Synchronized fun start(scope: ProjectScope) = store.create(scope, UUID.randomUUID().toString(), now())
 
-    fun step(): WorkflowSnapshot {
+    @Synchronized fun step(): WorkflowSnapshot {
         val s = checkNotNull(store.load())
-        return when (s.phase) {
+        if (s.terminal || s.phase == WorkflowPhase.PAUSED) return s
+        if (s.phase == WorkflowPhase.SUBMITTING) return ambiguous(s)
+        if (expired(s)) return fail(s, "Run deadline reached or clock changed")
+        val charge = when (s.phase) {
+            WorkflowPhase.READY -> if (s.proposal == null) 2 else 1
+            WorkflowPhase.RUNNING, WorkflowPhase.REVIEWING -> 1
+            else -> 0
+        }
+        if (s.operations + charge > s.scope.maxOperations) return fail(s, "Mock operation budget exhausted")
+        // Charge before calling any bridge, including errors. No paid/provider usage is inferred.
+        val charged = move(s, "Mock operation budget reserved", s.copy(operations = s.operations + charge))
+        return when (charged.phase) {
             WorkflowPhase.READY -> {
-                val intent = move(s, "Mock submit intent recorded", s.copy(phase = WorkflowPhase.SUBMITTING))
-                val receipt = try { bridge.submit(s.runId, s.task, s.attempt) }
+                val p = try { charged.proposal ?: planner.plan(charged) }
+                catch (_: Exception) { return fail(charged, "Mock plan unavailable") }
+                if (!CodingApprovalPolicy.validProposal(charged, p)) return fail(charged, "Mock plan rejected by scope policy")
+                if (expired(charged)) return fail(charged, "Run deadline reached")
+                val intent = move(charged, "Mock submit intent recorded", charged.copy(phase = WorkflowPhase.SUBMITTING, proposal = p))
+                val receipt = try { bridge.submit(intent.runId, intent.task, intent.attempt) }
                 catch (_: Exception) { return ambiguous(intent) }
-                // Receipts must belong to this task and attempt. Never resend on uncertainty.
-                if (receipt.task != s.task || receipt.attempt != s.attempt || receipt.id != "${s.runId}:${s.task}:${s.attempt}") return ambiguous(intent)
+                if (receipt.task != intent.task || receipt.attempt != intent.attempt ||
+                    receipt.id != "${intent.runId}:${intent.task}:${intent.attempt}") return ambiguous(intent)
                 move(intent, "Mock receipt stored", intent.copy(phase = WorkflowPhase.RUNNING, receipt = receipt))
             }
-            WorkflowPhase.SUBMITTING -> ambiguous(s)
             WorkflowPhase.RUNNING -> {
-                val receipt = checkNotNull(s.receipt)
+                val receipt = checkNotNull(charged.receipt)
                 val evidence = try { bridge.collect(receipt) }
-                catch (_: Exception) { return pauseWith(s, "Collection failed; explicit resume required") }
-                if (evidence.task != s.task || evidence.attempt != s.attempt || evidence.receiptId != receipt.id || evidence.tests < 0)
-                    return pauseWith(s, "Mock evidence did not match receipt")
-                move(s, "Mock evidence collected", s.copy(phase = WorkflowPhase.REVIEWING, evidence = evidence))
+                catch (_: Exception) { return pauseWith(charged, "Collection failed; explicit resume required") }
+                if (!EvidenceValidator.matches(charged, evidence)) return pauseWith(charged, "Mock evidence did not match receipt")
+                move(charged, "Mock evidence collected", charged.copy(phase = WorkflowPhase.REVIEWING, evidence = evidence))
             }
             WorkflowPhase.REVIEWING -> {
-                val evidence = checkNotNull(s.evidence)
-                if (evidence.passed && evidence.tests > 0) {
-                    val count = s.accepted + 1
-                    if (count == s.scope.maxTasks) move(s, "Mock run completed", s.copy(phase = WorkflowPhase.COMPLETED, accepted = count))
-                    else move(s, "Mock task accepted", s.copy(phase = WorkflowPhase.READY, task = s.task+1,
-                        attempt = 1, accepted = count, receipt = null, evidence = null))
-                } else {
-                    if (s.attempt >= s.scope.maxAttempts) move(s, "Attempt limit reached", s.copy(phase = WorkflowPhase.FAILED))
-                    else move(s, "Mock correction requested", s.copy(phase = WorkflowPhase.READY, attempt = s.attempt+1,
-                        receipt = null, evidence = null))
+                val evidence = checkNotNull(charged.evidence)
+                val decision = try { reviewer.review(charged, evidence) }
+                catch (_: Exception) { return fail(charged, "Mock review unavailable") }
+                if (decision.runId != charged.runId || decision.task != charged.task || decision.attempt != charged.attempt)
+                    return fail(charged, "Mock review identity mismatch")
+                if (expired(charged)) return fail(charged, "Run deadline reached")
+                when (decision.verdict) {
+                    ReviewVerdict.BLOCKED -> fail(charged, "Mock reviewer blocked task")
+                    ReviewVerdict.ACCEPT_TASK -> {
+                        if (!EvidenceValidator.accepted(charged, evidence)) return fail(charged, "Mock acceptance missing passing test evidence")
+                        val count = charged.accepted + 1
+                        val next = charged.copy(accepted = count, checkpoints = charged.checkpoints + evidence)
+                        if (count == charged.scope.maxTasks) move(charged, "Mock run completed", next.copy(phase = WorkflowPhase.COMPLETED))
+                        else move(charged, "Mock task accepted", next.copy(phase = WorkflowPhase.READY, task = charged.task + 1,
+                            attempt = 1, receipt = null, evidence = null, proposal = null))
+                    }
+                    ReviewVerdict.REQUEST_CHANGES -> {
+                        if (charged.attempt >= charged.scope.maxAttempts) fail(charged, "Attempt limit reached")
+                        else move(charged, "Mock correction requested", charged.copy(phase = WorkflowPhase.READY,
+                            attempt = charged.attempt + 1, receipt = null, evidence = null))
+                    }
                 }
             }
-            else -> s
+            else -> charged
         }
     }
 
-    fun pause(): WorkflowSnapshot {
+    @Synchronized fun pause(): WorkflowSnapshot {
         val s = checkNotNull(store.load())
         if (s.terminal || s.phase == WorkflowPhase.PAUSED) return s
         return if (s.phase == WorkflowPhase.SUBMITTING) ambiguous(s) else pauseWith(s, "Paused by user")
     }
 
-    fun resume(): WorkflowSnapshot {
+    @Synchronized fun resume(): WorkflowSnapshot {
         val s = checkNotNull(store.load())
         check(s.phase == WorkflowPhase.PAUSED && s.resumePhase != null) { "Unknown submission requires reconciliation; cannot auto-resume" }
+        if (expired(s)) return fail(s, "Run deadline reached or clock changed")
         return move(s, "Resumed by user", s.copy(phase = s.resumePhase, resumePhase = null, reason = ""))
     }
 
-    fun stop(): WorkflowSnapshot {
+    @Synchronized fun stop(): WorkflowSnapshot {
         val s = checkNotNull(store.load())
         if (s.terminal) return s
         return move(s, "Stopped locally (mock only)", s.copy(phase = WorkflowPhase.STOPPED, resumePhase = null, reason = "Stopped"))
     }
 
-    /** UI calls after restart, prior to user actions. */
-    fun recover(): WorkflowSnapshot? {
+    @Synchronized fun recover(): WorkflowSnapshot? {
         val s = store.load() ?: return null
         return when (s.phase) {
             WorkflowPhase.SUBMITTING -> ambiguous(s)
@@ -82,6 +112,14 @@ class CodingOrchestrator(private val store: WorkflowStore, private val bridge: M
             else -> s
         }
     }
+
+    private fun expired(s: WorkflowSnapshot): Boolean {
+        val current = now()
+        return current < s.startedAtMillis || current - s.startedAtMillis >= s.scope.maxMinutes * 60_000L
+    }
+
+    private fun fail(s: WorkflowSnapshot, reason: String) =
+        move(s, reason, s.copy(phase = WorkflowPhase.FAILED, resumePhase = null, reason = reason))
 
     private fun ambiguous(s: WorkflowSnapshot) =
         move(s, "Submission outcome unknown; blocked", s.copy(phase = WorkflowPhase.PAUSED, resumePhase = null, reason = "Unknown submission; no automatic retry"))

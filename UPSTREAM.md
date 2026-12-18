@@ -1,14 +1,14 @@
 # Upstream pin and attribution
 
-AgentSetu proposes to reuse appropriate Android infrastructure from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse).
+AgentSetu reuses pinned Android infrastructure in a reproducible offline overlay from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse).
 
 - Exact pinned commit: [de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad](https://github.com/joungminsung/OpenPhoneUse/commit/de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad)
 - Commit author timestamp: 2026-12-16 14:36:42 +09:00
 - Tree: `668c8fa5916920a9b33db121fd27285771a4badc`
 - Upstream version: 0.0.10 (versionCode 10), from app/build.gradle.kts.
 - License: MIT, Copyright (c) 2026 joungminsung; [pinned LICENSE](https://github.com/joungminsung/OpenPhoneUse/blob/de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad/LICENSE), blob `b4fc963df9ead64facdeb719ee1823105290267d`.
-- Full 680-file snapshot inventoried; source not imported into AgentSetu.
-- Upstream CI [successful on pinned SHA](https://github.com/joungminsung/OpenPhoneUse/actions/runs/49727858819). Local build blocked before compile by Gradle distribution connectivity; local Android SDK absent.
+- Full 680-file snapshot inventoried; baseline source is materialized from the pin, not vendored in AgentSetu. See [offline build](docs/PHASE1_OFFLINE.md).
+- Upstream CI [successful on pinned SHA](https://github.com/joungminsung/OpenPhoneUse/actions/runs/49727858819). Local build blocked before compile by Gradle distribution connectivity; local Android SDK absent. AgentSetu CI verified untouched baseline in run 50340414122 and initial offline overlay in run 50341046305.
 - Read [REUSE_AUDIT.md](REUSE_AUDIT.md) and its evidence before implementation.
 
 ## Import protocol

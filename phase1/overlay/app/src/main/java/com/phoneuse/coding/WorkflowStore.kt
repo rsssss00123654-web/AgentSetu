@@ -28,10 +28,10 @@ class WorkflowStore(private val directory: File) {
 
     fun load(): WorkflowSnapshot? = locked { read() }
 
-    fun create(scope: ProjectScope, runId: String): WorkflowSnapshot = locked {
+    fun create(scope: ProjectScope, runId: String, startedAtMillis: Long = System.currentTimeMillis()): WorkflowSnapshot = locked {
         val old = read()
         check(old == null || old.terminal) { "A workflow is already active" }
-        val next = WorkflowSnapshot(runId = runId, version = (old?.version ?: -1) + 1, scope = scope)
+        val next = WorkflowSnapshot(runId = runId, version = (old?.version ?: -1) + 1, scope = scope, startedAtMillis = startedAtMillis)
         write(next)
         next
     }
@@ -40,7 +40,7 @@ class WorkflowStore(private val directory: File) {
         val old = checkNotNull(read())
         check(old.runId == expected.runId && old.version == expected.version) { "Stale workflow transition" }
         check(next.runId == old.runId && next.scope == old.scope)
-        val updated = next.copy(version = old.version + 1, events = old.events + event)
+        val updated = next.copy(version = old.version + 1, events = (old.events + event).takeLast(500))
         write(updated)
         updated
     }
