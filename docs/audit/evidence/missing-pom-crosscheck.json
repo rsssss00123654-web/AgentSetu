@@ -1,0 +1,63 @@
+[
+  {
+    "coordinate": "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.19.4",
+    "generated_release_license_ids": [
+      "Apache-2.0"
+    ],
+    "present_in_release_notices": true
+  },
+  {
+    "coordinate": "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.19.4",
+    "generated_release_license_ids": [
+      "Apache-2.0"
+    ],
+    "present_in_release_notices": true
+  },
+  {
+    "coordinate": "com.github.victools:jsonschema-generator:4.38.0",
+    "generated_release_license_ids": [
+      "Apache-2.0"
+    ],
+    "present_in_release_notices": true
+  },
+  {
+    "coordinate": "com.github.victools:jsonschema-module-jackson:4.38.0",
+    "generated_release_license_ids": [
+      "Apache-2.0"
+    ],
+    "present_in_release_notices": true
+  },
+  {
+    "coordinate": "com.github.victools:jsonschema-module-swagger-2:4.38.0",
+    "generated_release_license_ids": [
+      "Apache-2.0"
+    ],
+    "present_in_release_notices": true
+  },
+  {
+    "coordinate": "com.google.guava:listenablefuture:1.0",
+    "generated_release_license_ids": [
+      "Apache-2.0"
+    ],
+    "present_in_release_notices": true
+  },
+  {
+    "coordinate": "io.swagger.core.v3:swagger-annotations:2.2.50",
+    "generated_release_license_ids": [
+      "Apache-2.0"
+    ],
+    "present_in_release_notices": true
+  },
+  {
+    "coordinate": "org.hamcrest:hamcrest-core:1.3",
+    "generated_release_license_ids": [],
+    "present_in_release_notices": false
+  },
+  {
+    "coordinate": "org.slf4j:slf4j-api:2.0.16",
+    "generated_release_license_ids": [
+      "MIT"
+    ],
+    "present_in_release_notices": true
+  }
+]
