@@ -18,5 +18,8 @@ class CoroutineWorkflowController(
     suspend fun step() = call { core.step() }
     suspend fun pause() = call { core.pause() }
     suspend fun resume() = call { core.resume() }
-    suspend fun stop() = call { core.stop() }
+    suspend fun approve(runId: String, version: Long, ticketId: String) = call { core.approve(runId, version, ticketId) }
+    suspend fun deny(runId: String, version: Long, ticketId: String) = call { core.deny(runId, version, ticketId) }
+    // STOP does not wait for an ongoing step's mutex. It changes the durable state, not a remote process.
+    suspend fun stop(runId: String) = withContext(dispatcher) { core.stop(runId) }
 }

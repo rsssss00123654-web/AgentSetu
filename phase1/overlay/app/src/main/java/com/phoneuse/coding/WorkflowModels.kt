@@ -3,7 +3,7 @@ package com.phoneuse.coding
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class WorkflowPhase { READY, SUBMITTING, RUNNING, REVIEWING, PAUSED, COMPLETED, STOPPED, FAILED }
+enum class WorkflowPhase { READY, AWAITING_APPROVAL, SUBMITTING, RUNNING, REVIEWING, PAUSED, COMPLETED, STOPPED, FAILED }
 
 @Serializable
 data class ProjectScope(
@@ -14,6 +14,7 @@ data class ProjectScope(
     val maxAttempts: Int = 3,
     val maxMinutes: Int = 30,
     val maxOperations: Int = 120,
+    val requireMockApproval: Boolean = false,
 ) {
     fun validate() {
         require(repository.matches(Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")))
@@ -51,6 +52,7 @@ data class WorkflowSnapshot(
     val operations: Int = 0,
     val proposal: TaskProposal? = null,
     val checkpoints: List<TaskEvidence> = emptyList(),
+    val approval: MockApprovalTicket? = null,
 ) {
     val terminal: Boolean get() = phase in setOf(WorkflowPhase.COMPLETED, WorkflowPhase.STOPPED, WorkflowPhase.FAILED)
     fun validate() {
@@ -71,6 +73,9 @@ data class WorkflowSnapshot(
         if (phase !in setOf(WorkflowPhase.COMPLETED, WorkflowPhase.FAILED, WorkflowPhase.STOPPED))
             require(task == accepted + 1)
         if (phase == WorkflowPhase.REVIEWING || resumePhase == WorkflowPhase.REVIEWING) require(evidence != null)
+        if (phase == WorkflowPhase.AWAITING_APPROVAL) {
+            require(scope.requireMockApproval && approval != null && approval.validBinding(this))
+        } else require(approval == null)
         if (phase == WorkflowPhase.COMPLETED) require(accepted == scope.maxTasks)
         if (phase != WorkflowPhase.PAUSED) require(resumePhase == null)
         if (resumePhase != null) require(resumePhase in setOf(WorkflowPhase.READY, WorkflowPhase.RUNNING, WorkflowPhase.REVIEWING))

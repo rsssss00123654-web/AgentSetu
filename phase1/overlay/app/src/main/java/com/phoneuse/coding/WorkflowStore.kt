@@ -39,10 +39,23 @@ class WorkflowStore(private val directory: File) {
     fun transition(expected: WorkflowSnapshot, event: String, next: WorkflowSnapshot): WorkflowSnapshot = locked {
         val old = checkNotNull(read())
         check(old.runId == expected.runId && old.version == expected.version) { "Stale workflow transition" }
+        check(!old.terminal) { "Terminal workflow is immutable" }
         check(next.runId == old.runId && next.scope == old.scope)
         val updated = next.copy(version = old.version + 1, events = (old.events + event).takeLast(500))
         write(updated)
         updated
+    }
+
+    /** Emergency stop is independent of the worker lock and bound to the displayed run ID. */
+    fun stopCurrent(runId: String): WorkflowSnapshot = locked {
+        val old = checkNotNull(read())
+        check(old.runId == runId) { "Stale stop request" }
+        if (old.terminal) return@locked old
+        val stopped = old.copy(version = old.version + 1, phase = WorkflowPhase.STOPPED,
+            resumePhase = null, approval = null, reason = "Stopped locally; in-flight result discarded",
+            events = (old.events + "Emergency STOP (mock only)").takeLast(500))
+        write(stopped)
+        stopped
     }
 
     private fun write(next: WorkflowSnapshot) {
