@@ -1,0 +1,62 @@
+package com.phoneuse.coding
+
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+
+/** Single-workflow, versioned atomic snapshot. Corrupt state is never overwritten automatically. */
+class WorkflowStore(private val directory: File) {
+    private val data = File(directory, "workflow.json")
+    private val lock = File(directory, "workflow.lock")
+    private val json = Json { encodeDefaults = true }
+    private fun <T> locked(block: () -> T): T = synchronized(processLock) {
+        check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
+        FileChannel.open(lock.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
+            channel.lock().use { block() }
+        }
+    }
+
+    private fun read(): WorkflowSnapshot? {
+        if (!data.exists()) return null
+        check(data.length() <= 512_000) { "Workflow state too large" }
+        return json.decodeFromString<WorkflowSnapshot>(data.readText()).also { it.validate() }
+    }
+
+    fun load(): WorkflowSnapshot? = locked { read() }
+
+    fun create(scope: ProjectScope, runId: String): WorkflowSnapshot = locked {
+        val old = read()
+        check(old == null || old.terminal) { "A workflow is already active" }
+        val next = WorkflowSnapshot(runId = runId, version = (old?.version ?: -1) + 1, scope = scope)
+        write(next)
+        next
+    }
+
+    fun transition(expected: WorkflowSnapshot, event: String, next: WorkflowSnapshot): WorkflowSnapshot = locked {
+        val old = checkNotNull(read())
+        check(old.runId == expected.runId && old.version == expected.version) { "Stale workflow transition" }
+        check(next.runId == old.runId && next.scope == old.scope)
+        val updated = next.copy(version = old.version + 1, events = old.events + event)
+        write(updated)
+        updated
+    }
+
+    private fun write(next: WorkflowSnapshot) {
+        next.validate()
+        val tmp = File.createTempFile("workflow-", ".tmp", directory)
+        try {
+            FileOutputStream(tmp).use {
+                it.write(json.encodeToString(WorkflowSnapshot.serializer(), next).toByteArray(Charsets.UTF_8))
+                it.fd.sync()
+            }
+            Files.move(tmp.toPath(), data.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tmp.delete()
+        }
+    }
+    private companion object { val processLock = Any() }
+}
