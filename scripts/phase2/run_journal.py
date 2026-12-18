@@ -64,6 +64,11 @@ class RunJournal:
                 reason TEXT NOT NULL, thread_id TEXT, turn_id TEXT, closed INTEGER NOT NULL
             )""")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_open_run ON runs(closed) WHERE closed=0")
+            db.execute("""CREATE TABLE IF NOT EXISTS probe_budget (
+                run_id TEXT PRIMARY KEY, max_tokens INTEGER NOT NULL, reserved_turns INTEGER NOT NULL,
+                observed_tokens INTEGER
+            )""")
+            db.execute("CREATE TABLE IF NOT EXISTS probe_stop (run_id TEXT PRIMARY KEY)")
             db.execute("CREATE TABLE IF NOT EXISTS journal_kind (kind TEXT NOT NULL)")
             existing = db.execute("SELECT kind FROM journal_kind").fetchone()
             if existing is None:
@@ -129,6 +134,46 @@ class RunJournal:
                 WHERE run_id=? AND state=? AND closed=0""", (run_id, State.BLOCKED.value))
             if c.rowcount != 1:
                 raise RuntimeError("Not an unresolved blocked fixture")
+
+    def reserve_probe_turn(self, run_id, max_tokens):
+        if self.kind != "live_readonly" or type(max_tokens) is not int or not 1 <= max_tokens <= 1_000_000:
+            raise ValueError("Invalid probe budget")
+        with self.db:
+            row = self.load(run_id)
+            if row["closed"] or row["state"] != State.THREAD_READY.value:
+                raise RuntimeError("Probe turn not ready")
+            if self.db.execute("SELECT 1 FROM probe_budget WHERE run_id=?", (run_id,)).fetchone():
+                raise RuntimeError("Probe turn already reserved; no retry")
+            self.db.execute("INSERT INTO probe_budget VALUES (?,?,1,NULL)", (run_id, max_tokens))
+
+    def observe_probe_tokens(self, run_id, total):
+        if type(total) is not int or not 0 <= total <= 2**53-1:
+            raise ValueError("Invalid observed usage")
+        with self.db:
+            row = self.db.execute("SELECT observed_tokens FROM probe_budget WHERE run_id=?", (run_id,)).fetchone()
+            if row is None or self.load(run_id)["closed"] or (row[0] is not None and total < row[0]):
+                raise RuntimeError("Unknown or decreasing usage; no retry")
+            self.db.execute("UPDATE probe_budget SET observed_tokens=? WHERE run_id=?", (total, run_id))
+
+    def mark_probe_stop(self, run_id):
+        if self.kind != "live_readonly" or self.load(run_id)["closed"]:
+            raise RuntimeError("No open probe")
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO probe_stop VALUES (?)", (run_id,))
+
+    def probe_stop_requested(self, run_id):
+        return bool(self.db.execute("SELECT 1 FROM probe_stop WHERE run_id=?", (run_id,)).fetchone())
+
+    def probe_usage(self, run_id):
+        r = self.db.execute("SELECT * FROM probe_budget WHERE run_id=?", (run_id,)).fetchone()
+        if r is None:
+            return {"reserved_turns": 0, "observed_tokens": None, "max_observed_tokens": None}
+        return {"reserved_turns": r["reserved_turns"], "observed_tokens": r["observed_tokens"],
+                "max_observed_tokens": r["max_tokens"]}
+
+    def token_limit_reached(self, run_id):
+        usage = self.probe_usage(run_id)
+        return usage["observed_tokens"] is not None and usage["observed_tokens"] >= usage["max_observed_tokens"]
 
     def summary(self, run_id):
         r = self.load(run_id)
