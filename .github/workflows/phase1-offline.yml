@@ -58,5 +58,6 @@ jobs:
           name: phase1-offline-test-evidence
           path: |
             baseline/app/build/test-results/testDebugUnitTest/
+            baseline/app/build/reports/lint-results-debug.*
             baseline/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
           if-no-files-found: warn
