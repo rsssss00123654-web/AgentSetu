@@ -17,8 +17,10 @@ class JournalBusy(RuntimeError):
 
 
 @contextmanager
-def open_journal(directory):
+def open_journal(directory, *, kind="fixture"):
     """Hold a nonblocking process lock across the entire fixture session/recovery."""
+    if kind not in ("fixture", "live_readonly"):
+        raise ValueError("Unknown journal kind")
     directory = Path(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     if directory.is_symlink() or not directory.is_dir() or directory.stat().st_mode & 0o077:
@@ -43,7 +45,7 @@ def open_journal(directory):
         try:
             db.execute("PRAGMA synchronous=FULL")
             db.execute("PRAGMA journal_mode=DELETE")
-            journal = RunJournal(db)
+            journal = RunJournal(db, kind)
             yield journal
         finally:
             db.close()
@@ -52,8 +54,9 @@ def open_journal(directory):
 
 
 class RunJournal:
-    def __init__(self, db):
+    def __init__(self, db, kind="fixture"):
         self.db = db
+        self.kind = kind
         self.db.row_factory = sqlite3.Row
         with db:
             db.execute("""CREATE TABLE IF NOT EXISTS runs (
@@ -61,6 +64,15 @@ class RunJournal:
                 reason TEXT NOT NULL, thread_id TEXT, turn_id TEXT, closed INTEGER NOT NULL
             )""")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_open_run ON runs(closed) WHERE closed=0")
+            db.execute("CREATE TABLE IF NOT EXISTS journal_kind (kind TEXT NOT NULL)")
+            existing = db.execute("SELECT kind FROM journal_kind").fetchone()
+            if existing is None:
+                # Legacy fixture journals contain runs without a kind. Never repurpose them.
+                if kind != "fixture" and db.execute("SELECT 1 FROM runs LIMIT 1").fetchone():
+                    raise ValueError("Cannot reuse fixture history for live probe")
+                db.execute("INSERT INTO journal_kind VALUES (?)", (kind,))
+            elif existing["kind"] != kind:
+                raise ValueError("Journal kind mismatch")
 
     def active(self):
         row = self.db.execute("SELECT * FROM runs WHERE closed=0").fetchone()
@@ -104,11 +116,13 @@ class RunJournal:
             with self.db:
                 self.db.execute("""UPDATE runs SET version=version+1,state=?,reason=?
                     WHERE run_id=? AND version=?""", (State.BLOCKED.value,
-                    "Previous fixture exited; outcome unknown; no resend", active["run_id"], active["version"]))
+                    "Previous session exited; outcome unknown; no resend", active["run_id"], active["version"]))
         return self.load(active["run_id"])
 
     def acknowledge_blocked_fixture(self, run_id):
         """Close ONLY a synthetic run, never assert remote cancellation or completion."""
+        if self.kind != "fixture":
+            raise RuntimeError("Real probe cannot be acknowledged as a fixture")
         with self.db:
             c = self.db.execute("""UPDATE runs SET version=version+1,closed=1,
                 reason='User acknowledged unknown synthetic outcome'
@@ -120,4 +134,4 @@ class RunJournal:
         r = self.load(run_id)
         return {"state": r["state"], "reason": r["reason"],
                 "thread_bound": r["thread_id"] is not None, "turn_bound": r["turn_id"] is not None,
-                "closed": bool(r["closed"]), "evidence": "protocol_fixture_only", "accepted_checkpoint": False}
+                "closed": bool(r["closed"]), "evidence": "protocol_fixture_only" if self.kind == "fixture" else "live_protocol_reported", "accepted_checkpoint": False}
