@@ -1,0 +1,81 @@
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from release_checks import apk_evidence, dependency_report, scan_file, scan_tracked, read_inventory
+
+
+class ReleaseChecksTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def write(self, name, value):
+        p = self.root / name
+        p.write_text(value)
+        return p
+
+    def inventory(self, name, version="1.0"):
+        return self.write(name, "configuration\tgroup\tmodule\tversion\n" +
+                          "".join(f"{c}\torg.example\tlib\t{version}\n" for c in
+                          ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")))
+
+    def test_matching_inventory_not_clearance(self):
+        baseline = self.inventory("baseline")
+        actual = self.inventory("actual")
+        pom = self.write("pom", json.dumps([{"group": "org.example", "module": "lib", "version": "1.0",
+                                            "pom_license_declarations": [["MIT", "example"]]}]))
+        report = dependency_report(baseline, actual, pom, self.write("cross", "[]"))
+        self.assertFalse(report["added"] or report["removed"] or report["coordinates_without_recorded_license"])
+        self.assertFalse(report["license_clearance"])
+
+    def test_drift_and_unknown_license(self):
+        report = dependency_report(self.inventory("base"), self.inventory("new", "2.0"),
+                                   self.write("pom", "[]"), self.write("cross", "[]"))
+        self.assertEqual(len(report["added"]), 3)
+        self.assertEqual(len(report["removed"]), 3)
+        self.assertEqual(report["coordinates_without_recorded_license"], [("org.example", "lib", "2.0")])
+
+    def test_missing_configuration_fails(self):
+        with self.assertRaises(ValueError):
+            read_inventory(self.write("bad", "configuration\tgroup\tmodule\tversion\n"))
+
+    def test_secret_rules_do_not_return_material(self):
+        token = b"gh" + b"p_" + b"z" * 36
+        self.assertEqual(scan_file("notes.txt", token), ["github-token"])
+        self.assertEqual(scan_file("release.jks", b"x"), ["credential-file"])
+        self.assertEqual(scan_file("notes.txt", b"ACCESS_TOKEN"), [])
+
+    def test_scan_uses_committed_tree(self):
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.root), *args], check=True, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+        git("init")
+        self.write("keystore.properties", "fixture")
+        git("add", ".")
+        git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture")
+        (self.root / "keystore.properties").unlink()
+        self.assertEqual(scan_tracked(self.root), [{"path": "keystore.properties", "rules": ["credential-file"]}])
+
+    def test_apk_evidence_bound_to_commit(self):
+        p = self.write("preview.apk", "fixture")
+        result = apk_evidence(p, "a" * 40)
+        self.assertEqual(result["sha256"], hashlib.sha256(b"fixture").hexdigest())
+        self.assertFalse(result["release_approved"])
+        self.assertFalse(result["device_verified"])
+        with self.assertRaises(ValueError):
+            apk_evidence(p, "main")
+
+    def test_apk_symlink_rejected(self):
+        p = self.write("preview.apk", "fixture")
+        link = self.root / "other.apk"
+        link.symlink_to(p)
+        with self.assertRaises(ValueError):
+            apk_evidence(link, "a" * 40)
+
+
+if __name__ == "__main__":
+    unittest.main()

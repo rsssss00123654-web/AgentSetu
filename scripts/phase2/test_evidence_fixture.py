@@ -44,6 +44,22 @@ class EvidenceTests(unittest.TestCase):
         _git(self.root, "checkout", "-qb", "wrong")
         self.assertFalse(self.verify()["checks"]["branch_unchanged"])
 
+    def test_git_config_change_rejected_without_running_git(self):
+        self.write_expected()
+        with (self.root / ".git/config").open("a") as f:
+            f.write("\n[core]\n  fsmonitor = unexpected\n")
+        self.assertFalse(self.verify()["synthetic_evidence_passed"])
+
+    def test_git_metadata_symlink_rejected(self):
+        self.write_expected()
+        (self.root / ".git" / "extra").symlink_to("/dev/null")
+        self.assertFalse(self.verify()["synthetic_evidence_passed"])
+
+    def test_hardlink_rejected(self):
+        self.write_expected()
+        (self.root / ".git" / "extra").hardlink_to(self.root / FILE)
+        self.assertFalse(self.verify()["synthetic_evidence_passed"])
+
     def test_failed_report_not_accepted_even_if_file_matches(self):
         self.write_expected()
         self.assertFalse(self.verify("FAILED")["synthetic_evidence_passed"])
