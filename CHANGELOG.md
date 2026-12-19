@@ -13,3 +13,5 @@
 
 - Add gated model/App Server read-only adapters, fixture-only scope and evidence checks, one-time approvals, durable STOP and observed usage limits.
 - Add Phase 4 offline preflight, dependency drift/metadata reporting, source credential pattern scan, APK digest evidence and owner-operated device/signature checks. No live integration or public distribution.
+
+- Add encrypted provider profiles, 17 provider candidates, explicit planner/reviewer model selection and Single/Fallback/Parallel/Combined advisory routing. Includes offline route simulation and bounded usage; no live activation or host write execution.
