@@ -1,0 +1,85 @@
+package com.phoneuse.coding
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import java.util.UUID
+
+internal enum class ProviderHealthStatus(val label: String) {
+    WORKING("Text response received"),
+    WORKING_USAGE_UNKNOWN("Text response received; usage unknown"),
+    INVALID_KEY("Authentication rejected (check key)"),
+    PERMISSION_DENIED("Permission denied"),
+    PAID_ONLY("Provider reports payment required"),
+    RATE_LIMITED("Rate limited"),
+    MAINTENANCE("Provider reports maintenance"),
+    MODEL_UNAVAILABLE("Model or endpoint unavailable"),
+    UNAVAILABLE("Not configured / unavailable before request"),
+    UNKNOWN("Request outcome unknown"),
+    NOT_TESTED("Not tested (limit or uncertain previous request)")
+}
+
+/** Sanitized diagnostics; vendor text is not persisted or displayed. Classification does not change fallback policy. */
+internal fun providerHealthStatus(status: Int?, message: String?, uncertain: Boolean): ProviderHealthStatus {
+    if (uncertain) return ProviderHealthStatus.UNKNOWN
+    val reason = message.orEmpty().lowercase()
+    return when {
+        status == 401 -> ProviderHealthStatus.INVALID_KEY
+        status == 402 || (status == 403 && ("upgrade_required" in reason || "paid model" in reason || "payment required" in reason)) -> ProviderHealthStatus.PAID_ONLY
+        status == 403 -> ProviderHealthStatus.PERMISSION_DENIED
+        status == 429 -> ProviderHealthStatus.RATE_LIMITED
+        status == 503 && ("model_under_maintenance" in reason || "scheduled maintenance" in reason) -> ProviderHealthStatus.MAINTENANCE
+        status == 404 -> ProviderHealthStatus.MODEL_UNAVAILABLE
+        else -> ProviderHealthStatus.UNKNOWN
+    }
+}
+
+internal class ProviderProbeUnknown(val status: ProviderHealthStatus) : IllegalStateException("Model request failed; outcome unknown")
+
+internal data class ProviderHealthResult(val profileId: String, val status: ProviderHealthStatus, val tokens: Long? = null)
+
+/** Sequential, user-selected text probes. No tools, history, project data, fallback or retries at this layer. */
+internal object ProviderHealthTest {
+    suspend fun run(settings: ProviderSettings, ids: List<String>, resolver: ProviderResolver,
+                    journal: ProviderUsageJournal): List<ProviderHealthResult> {
+        settings.validate()
+        require(ids.isNotEmpty() && ids.distinct() == ids && ids.size <= 20)
+        val profiles = ids.map { id -> settings.profiles.single { it.id == id && it.enabled } }
+        val run = "probe-" + UUID.randomUUID().toString()
+        var blocked = false
+        return profiles.map { profile ->
+            val batch = if (blocked) null else journal.reserve(run, listOf(profile.id), settings.maxCalls, settings.maxObservedTokens)
+            if (batch == null) {
+                blocked = true
+                ProviderHealthResult(profile.id, ProviderHealthStatus.NOT_TESTED)
+            } else {
+                var attempt = ProviderAttempt<String>(profile.id, ProviderAttemptState.UNKNOWN)
+                var status = ProviderHealthStatus.UNKNOWN
+                try {
+                    val lease = resolver.resolve(profile)
+                    if (lease == null) {
+                        attempt = ProviderAttempt(profile.id, ProviderAttemptState.UNAVAILABLE)
+                        status = ProviderHealthStatus.UNAVAILABLE
+                    } else try {
+                        val reply = lease.adapter.chat("Reply with the single word OK.", emptyList())
+                        // The text itself is discarded; a completed response proves text connectivity only.
+                        attempt = ProviderAttempt(profile.id, ProviderAttemptState.SUCCESS, usage = reply.usage)
+                        status = if (reply.usage == null) ProviderHealthStatus.WORKING_USAGE_UNKNOWN else ProviderHealthStatus.WORKING
+                    } finally { runCatching { lease.close() } }
+                } catch (e: ProviderRejected) {
+                    attempt = ProviderAttempt(profile.id, ProviderAttemptState.REJECTED)
+                    status = e.diagnostic
+                } catch (e: ProviderProbeUnknown) {
+                    status = e.status
+                } catch (_: TimeoutCancellationException) {
+                    // Unknown delivery: leave the batch blocked.
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Unknown delivery; never try another destination in this batch. */ }
+                finally { journal.finish(batch, listOf(attempt)) }
+                val tokens = attempt.usage?.let { it.inputTokens.toLong() + it.outputTokens.toLong() }
+                blocked = attempt.state == ProviderAttemptState.UNKNOWN ||
+                    (attempt.state == ProviderAttemptState.SUCCESS && attempt.usage == null)
+                ProviderHealthResult(profile.id, status, tokens)
+            }
+        }
+    }
+}

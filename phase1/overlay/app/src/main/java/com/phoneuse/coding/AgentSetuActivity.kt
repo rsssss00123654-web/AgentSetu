@@ -28,6 +28,7 @@ class AgentSetuActivity : ComponentActivity() {
         val controller = CoroutineWorkflowController(CodingOrchestrator(WorkflowStore(File(filesDir, "agentsetu-workflow"))))
         val providerStore = ProviderSettingsStore(this)
         val simulationUsage = ProviderUsageJournal(File(filesDir, "agentsetu-simulation-usage"))
+        val healthJournal = ProviderUsageJournal(File(filesDir, "agentsetu-provider-health"))
         setContent {
             MaterialTheme {
                 var providers by remember { mutableStateOf(false) }
@@ -43,6 +44,7 @@ class AgentSetuActivity : ComponentActivity() {
                     providers -> ProviderSettingsScreen(providerStore, simulationUsage,
                         authorizedPlan = active,
                         catalogFactory = active?.let { session -> { settings: ProviderSettings -> ModelDiscovery.prepare(settings, session, true) } },
+                        healthJournal = if (active != null) healthJournal else null,
                         openLoginBrowser = active?.let { { url: String ->
                             val uri = Uri.parse(url)
                             require(uri.scheme == "https" && uri.host == "auth.openai.com" && uri.userInfo == null)

@@ -24,6 +24,7 @@ internal fun ProviderSettingsScreen(
     authorizedPlan: AuthorizedPlanSession? = null,
     catalogFactory: ((ProviderSettings) -> ModelDiscovery)? = null,
     openLoginBrowser: ((String) -> Unit)? = null,
+    healthJournal: ProviderUsageJournal? = null,
     onBack: () -> Unit,
 ) {
     var settings by remember { mutableStateOf(ProviderSettings()) }
@@ -37,6 +38,14 @@ internal fun ProviderSettingsScreen(
     var model by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("") }
     var apiKey by remember { mutableStateOf("") }
+    var draftConfirmed by remember { mutableStateOf(false) }
+    var draftModels by remember { mutableStateOf<List<String>?>(null) }
+    var draftSelected by remember { mutableStateOf(emptyList<String>()) }
+    var catalogFilter by remember { mutableStateOf("") }
+    var testIds by remember { mutableStateOf(emptyList<String>()) }
+    var testConfirmed by remember { mutableStateOf(false) }
+    var health by remember { mutableStateOf<Map<String, ProviderHealthResult>>(emptyMap()) }
+    var healthUsage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var maxCalls by remember { mutableStateOf("8") }
     var maxTokens by remember { mutableStateOf("8192") }
     val scope = rememberCoroutineScope()
@@ -48,6 +57,7 @@ internal fun ProviderSettingsScreen(
             maxTokens = settings.maxObservedTokens.toString()
             usage = withContext(Dispatchers.IO) { simulationUsage.summary() }
             if (authorizedPlan != null) planState = authorizedPlan.status()
+            if (healthJournal != null) healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true; message = "Encrypted settings unavailable. Existing data was not replaced." }
         finally { loading = false }
@@ -57,17 +67,36 @@ internal fun ProviderSettingsScreen(
             val ids = r.profileIds.filterNot { it == id }
             return if (ids.size < 2) ProviderRoute(ProviderMode.SINGLE, ids) else r.copy(profileIds = ids)
     }
+    fun resetDraftCatalog() {
+        draftConfirmed = false; draftModels = null; draftSelected = emptyList(); catalogFilter = ""
+    }
     fun remove(id: String) {
+        testIds = testIds - id; testConfirmed = false; health = health - id
         settings = settings.copy(profiles = settings.profiles.filterNot { it.id == id },
             keys = settings.keys - id, planner = without(settings.planner, id), reviewer = without(settings.reviewer, id),
             developer = without(settings.developer, id))
     }
     fun toggle(p: ProviderProfile) {
+        testIds = testIds - p.id; testConfirmed = false; health = health - p.id
         settings = settings.copy(profiles = settings.profiles.map { if (it.id == p.id) it.copy(enabled = !p.enabled) else it },
             planner = if (p.enabled) without(settings.planner, p.id) else settings.planner,
             developer = if (p.enabled) without(settings.developer, p.id) else settings.developer,
             reviewer = if (p.enabled) without(settings.reviewer, p.id) else settings.reviewer)
         message = "Profile status changed in draft. Save to apply."
+    }
+
+    fun addFallback(role: ProviderRole, id: String) {
+        try {
+            check(settings.profiles.any { it.id == id && it.enabled })
+            check(health[id]?.status == ProviderHealthStatus.WORKING)
+            val route = SmartProviderSetup.addFallback(settings.route(role), id)
+            settings = when (role) {
+                ProviderRole.PLANNER -> settings.copy(planner = route)
+                ProviderRole.DEVELOPER -> settings.copy(developer = route)
+                ProviderRole.REVIEWER -> settings.copy(reviewer = route)
+            }
+            message = "Updated the role's draft route. Save to apply."
+        } catch (_: Exception) { message = "Route full or uses parallel/combined. Edit the role manually." }
     }
 
     Surface(Modifier.fillMaxSize()) {
@@ -121,6 +150,26 @@ internal fun ProviderSettingsScreen(
                             Text(p.kind.label + " · " + p.model)
                             Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in: ${planState?.name ?: "not enabled"}"
                                 else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
+                            if (healthJournal != null) {
+                                Row {
+                                    Checkbox(p.id in testIds, enabled = p.enabled, onCheckedChange = { checked ->
+                                        testIds = if (checked) (testIds + p.id).distinct() else testIds - p.id
+                                        testConfirmed = false
+                                    })
+                                    Text("Select for connection test")
+                                }
+                                Text("Destination: " + (if (p.kind.native) p.kind.label + " native endpoint" else p.endpoint()))
+                                health[p.id]?.let { result ->
+                                    Text(result.status.label + (result.tokens?.let { " · $it observed tokens" } ?: ""))
+                                    Text(if (result.status in setOf(ProviderHealthStatus.WORKING, ProviderHealthStatus.WORKING_USAGE_UNKNOWN))
+                                        "Text: verified by this probe · Vision/tools: not verified" else "Text/vision/tools: not verified")
+                                    if (result.status == ProviderHealthStatus.WORKING) ProviderChoice("Add to role fallback", ProviderRole.entries.map { it.name }) {
+                                        addFallback(ProviderRole.entries[it], p.id)
+                                    }
+                                }
+                                healthUsage[p.id]?.let { count -> Text("Probe history: ${count.attempts} attempts, ${count.observedTokens} tokens" +
+                                    if (count.unknownUsage) " · unknown usage" else "") }
+                            }
                             OutlinedButton(onClick = { toggle(p) }) { Text(if (p.enabled) "Disable model" else "Enable model") }
                             if (catalogFactory != null && p.enabled) OutlinedButton(onClick = {
                                 loading = true
@@ -134,6 +183,39 @@ internal fun ProviderSettingsScreen(
                             OutlinedButton(onClick = { remove(p.id); if (discovered?.first == p.id) discovered = null; message = "Profile removed from draft. Save to apply." }) { Text("Remove") }
                         }
                     }
+                }
+                if (healthJournal != null && authorizedPlan != null) {
+                    Text("Model connection tests", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = {
+                        testIds = settings.profiles.filter { it.enabled }.map { it.id }; testConfirmed = false
+                    }) { Text("Select all enabled models") }
+                    OutlinedButton(onClick = { testIds = emptyList(); testConfirmed = false }) { Text("Clear test selection") }
+                    Text("${testIds.size} selected. Each sends one small text prompt to its listed destination; usage may be charged. The call/token limits apply. Unknown delivery or usage stops subsequent tests.")
+                    Row { Checkbox(testConfirmed, onCheckedChange = { testConfirmed = it })
+                        Text("I approve these selected destinations and their potential charges.") }
+                    Button(enabled = testConfirmed && testIds.isNotEmpty(), onClick = {
+                        testConfirmed = false
+                        try {
+                            val draft = settings.copy(maxCalls = maxCalls.toInt(), maxObservedTokens = maxTokens.toLong())
+                            draft.validate()
+                            val selected = testIds.toList()
+                            health = health - selected.toSet()
+                            loading = true
+                            scope.launch {
+                                try {
+                                    val results = withContext(Dispatchers.IO) {
+                                        ProviderHealthTest.run(draft, selected,
+                                            ProviderAdapterFactory(draft, authorizedPlan.modelAuth(), true), healthJournal)
+                                    }
+                                    health = health + results.associateBy { it.profileId }
+                                    healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
+                                    message = "Connection tests finished. Check each model's result."
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { message = "Test interrupted or journal unavailable. Inspect usage; no automatic retry." }
+                                finally { loading = false }
+                            }
+                        } catch (_: Exception) { message = "Invalid configuration or limits. No test started." }
+                    }) { Text("Test selected models") }
                 }
                 discovered?.let { (id, models) ->
                     val original = settings.profiles.firstOrNull { it.id == id }
@@ -153,12 +235,24 @@ internal fun ProviderSettingsScreen(
                         }
                     } else Text("No compatible models returned.")
                 }
-                Text("Add profile", style = MaterialTheme.typography.titleMedium)
-                ProviderChoice(kind.label, ProviderKind.entries.map { it.label }) { i ->
-                    kind = ProviderKind.entries[i]; endpoint = ""; apiKey = ""; model = ""
+                Text("Add profile · smart setup", style = MaterialTheme.typography.titleMedium)
+                if (kind != ProviderKind.CHATGPT) {
+                    OutlinedTextField(apiKey, { apiKey = it.trim(); resetDraftCatalog() }, label = { Text(if (kind.keyRequired) "API key" else "API key (optional)") },
+                        singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth())
+                    val suggestion = SmartProviderSetup.suggest(apiKey)
+                    if (suggestion != null) {
+                        Text("Detected provider hint: " + suggestion.label + " (confirm before sending)")
+                        OutlinedButton(onClick = {
+                            kind = suggestion; endpoint = ""; model = ""; resetDraftCatalog()
+                        }) { Text("Use detected provider") }
+                    } else if (apiKey.isNotBlank()) Text("Key format not uniquely recognized. Select its provider manually. No key has been sent.")
                 }
-                OutlinedTextField(model, { model = it }, label = { Text("Exact model ID") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                ProviderChoice(kind.label, ProviderKind.entries.map { it.label }) { i ->
+                    kind = ProviderKind.entries[i]; endpoint = ""; model = ""; resetDraftCatalog()
+                    if (kind == ProviderKind.CHATGPT) apiKey = ""
+                }
                 if (kind.needsBase) {
                     val hint = when (kind) {
                         ProviderKind.CLOUDFLARE -> "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/"
@@ -167,15 +261,67 @@ internal fun ProviderSettingsScreen(
                         ProviderKind.OLLAMA, ProviderKind.LM_STUDIO -> "Trusted HTTPS gateway ending in /v1/"
                         else -> "HTTPS base URL"
                     }
-                    OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Base URL") },
+                    OutlinedTextField(endpoint, { endpoint = it; resetDraftCatalog() }, label = { Text("Base URL") },
                         placeholder = { Text(hint) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 } else kind.fixedBase?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                if (kind != ProviderKind.CHATGPT) {
-                    OutlinedTextField(apiKey, { apiKey = it }, label = { Text(if (kind.keyRequired) "API key" else "API key (optional)") },
-                        singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth())
+                if (catalogFactory != null) {
+                    Text("Discover from: " + kind.label + (if (kind.needsBase) " · " + endpoint else kind.fixedBase?.let { " · $it" }.orEmpty()))
+                    Row {
+                        Checkbox(draftConfirmed, onCheckedChange = { draftConfirmed = it })
+                        Text("I confirm this key belongs to this provider and authorize its model-list request.")
+                    }
+                    OutlinedButton(enabled = draftConfirmed, onClick = {
+                        try {
+                            val (probeSettings, profile) = SmartProviderSetup.catalogSettings(kind, endpoint, apiKey)
+                            draftConfirmed = false; draftModels = null; draftSelected = emptyList(); catalogFilter = ""
+                            loading = true
+                            scope.launch {
+                                try {
+                                    draftModels = withContext(Dispatchers.IO) { catalogFactory(probeSettings).discover(profile) }
+                                    message = "Catalog received. Listed models are not proof of entitlement or capability."
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { message = "Catalog unavailable. Check provider, endpoint or key; manual model ID remains available." }
+                                finally { loading = false }
+                            }
+                        } catch (_: Exception) { message = "Invalid provider, key or HTTPS endpoint. No discovery started." }
+                    }) { Text("Discover available models") }
+                    draftModels?.let { models ->
+                        Text("${models.size} candidate chat models returned (bounded catalog).")
+                        OutlinedTextField(catalogFilter, { catalogFilter = it.take(160) }, label = { Text("Search models") }, singleLine = true)
+                        val matches = models.filter { it.contains(catalogFilter, ignoreCase = true) }
+                        // Render a bounded page to keep the settings screen responsive.
+                        var page by remember(catalogFilter, models) { mutableStateOf(0) }
+                        val start = page * 20
+                        matches.drop(start).take(20).forEach { id -> Row {
+                            Checkbox(id in draftSelected, enabled = id in draftSelected || draftSelected.size < 20 - settings.profiles.size,
+                                onCheckedChange = { checked ->
+                                    draftSelected = if (checked) draftSelected + id else draftSelected - id
+                                })
+                            Text(id)
+                        } }
+                        Row {
+                            OutlinedButton(enabled = page > 0, onClick = { page-- }) { Text("Previous") }
+                            OutlinedButton(enabled = start + 20 < matches.size, onClick = { page++ }) { Text("Next") }
+                        }
+                        Text("${draftSelected.size} selected · Text, vision and tools require separate verification.")
+                        Button(enabled = draftSelected.isNotEmpty() && draftSelected.size <= 20 - settings.profiles.size, onClick = {
+                            try {
+                                val added = draftSelected.map { id ->
+                                    ProviderProfile(UUID.randomUUID().toString(), kind, id, if (kind.needsBase) endpoint.trim() else "")
+                                }
+                                val next = settings.copy(profiles = settings.profiles + added,
+                                    keys = settings.keys + (if (apiKey.isEmpty()) emptyMap() else added.associate { it.id to apiKey }))
+                                require(!kind.keyRequired || apiKey.isNotBlank())
+                                next.validate(); settings = next
+                                testIds = added.map { it.id }; testConfirmed = false
+                                apiKey = ""; model = ""; endpoint = ""; resetDraftCatalog()
+                                message = "Models added to draft and selected for testing. Save to apply."
+                            } catch (_: Exception) { message = "Unable to add selected models. Check settings and profile limit." }
+                        }) { Text("Add selected models") }
+                    }
                 }
+                OutlinedTextField(model, { model = it }, label = { Text("Manual exact model ID") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
                 Button(enabled = settings.profiles.size < 20, onClick = {
                     try {
                         val id = UUID.randomUUID().toString()
@@ -186,7 +332,7 @@ internal fun ProviderSettingsScreen(
                             keys = if (kind == ProviderKind.CHATGPT || apiKey.isEmpty()) settings.keys else settings.keys + (id to apiKey))
                         require(apiKey.length <= 4096 && apiKey.none { it.isWhitespace() || it.isISOControl() })
                         settings = next
-                        apiKey = ""; model = ""; endpoint = ""; message = "Profile added to draft. Save to apply."
+                        apiKey = ""; model = ""; endpoint = ""; resetDraftCatalog(); message = "Profile added to draft. Save to apply."
                     } catch (_: Exception) { message = "Invalid model, HTTPS endpoint or API key." }
                 }) { Text("Add profile") }
 
@@ -223,7 +369,7 @@ internal fun ProviderSettingsScreen(
                         scope.launch {
                             try {
                                 withContext(Dispatchers.IO) { store.save(next) }
-                                settings = next; apiKey = ""; message = "Encrypted configuration saved."
+                                settings = next; apiKey = ""; resetDraftCatalog(); message = "Encrypted configuration saved."
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { message = "Save failed. No live request was made." }
                             finally { loading = false }

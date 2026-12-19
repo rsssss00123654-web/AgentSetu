@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** A sanitized definite HTTP rejection, never a raw credential, provider body or unknown-delivery result. */
-internal class ProviderRejected(val retryDelayMs: Long? = null) : IllegalStateException("Provider rejected the request")
+internal class ProviderRejected(val retryDelayMs: Long? = null, val diagnostic: ProviderHealthStatus = ProviderHealthStatus.UNKNOWN) : IllegalStateException("Provider rejected the request")
 
 internal class AdapterLease(val adapter: Phase2ModelAdapter, private val release: () -> Unit = {}) {
     fun close() = release()
