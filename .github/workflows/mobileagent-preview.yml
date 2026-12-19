@@ -2,7 +2,7 @@ name: Experimental mobile AI agent
 
 on:
   push:
-    branches: ['feat/mobile-ai-agent', 'feat/unified-ai-provider-engine']
+    branches: ['main', 'feat/mobile-ai-agent', 'feat/unified-ai-provider-engine', 'feat/mobile-agent-apk-download']
   workflow_dispatch:
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
         run: |
           python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest | tee -a "$GITHUB_STEP_SUMMARY"
           sha256sum baseline/app/build/outputs/apk/debug/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Upload test reports (no APK distribution)
+      - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -63,4 +63,34 @@ jobs:
             baseline/app/build/reports/lint-results-debug.*
             baseline/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
           if-no-files-found: warn
-
+      - name: Verify and stage installable Mobile Agent debug APK
+        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/mobile-agent-apk-download')
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(baseline/app/build/outputs/apk/debug/*.apk)
+          test "${#apks[@]}" -eq 1
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK not configured}}"
+          tools_dir="$(find "$sdk/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -x "$tools_dir"
+          "$tools_dir" verify --verbose --print-certs "${apks[0]}"
+          badging="$("$(dirname "$tools_dir")/aapt" dump badging "${apks[0]}")"
+          grep -F "package: name='io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent'" <<< "$badging"
+          mkdir -p mobileagent-download
+          cp "${apks[0]}" mobileagent-download/AgentSetu-Mobile-Agent-debug.apk
+          (
+            cd mobileagent-download
+            sha256sum AgentSetu-Mobile-Agent-debug.apk > SHA256SUMS.txt
+            printf 'Commit: %s\nBuild: experimental debug APK; not a production release\n' "$GITHUB_SHA" > BUILD.txt
+            cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+          )
+      - name: Upload installable Mobile Agent debug APK
+        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/mobile-agent-apk-download')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: AgentSetu-Mobile-Agent-debug
+          path: mobileagent-download/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

@@ -18,8 +18,7 @@ cd baseline
 ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 ```
 
-The branch-specific CI workflow additionally checks the merged manifest and
-records test totals and APK checksum without distributing an APK. Existing
+The CI workflow additionally checks the merged manifest and records test totals. On `main` and `feat/mobile-agent-apk-download`, a successful offline fixture, JVM test, lint, build and manifest verification run also checks the APK signature and package identity, then uploads `AgentSetu-Mobile-Agent-debug` (APK, SHA256SUMS.txt and BUILD.txt with exact source commit) as a GitHub Actions artifact for 14 days. No APK artifact is uploaded on a failed check. Open the successful **Experimental mobile AI agent** run, download this artifact ZIP and extract the APK. Sign in to GitHub if required. This is an experimental debug-signed build, not a signed production release; fresh CI runners may use different debug certificates. It installs separately from the older Mobile Test app, but a previous Mobile Agent debug APK signed by a different key cannot be updated in place (back up data before considering removal). No release is published or deployment performed. Existing
 offline/mobiletest builds do not register the new accessibility service.
 The experimental APK adds an OS-bound accessibility service, launcher queries and an optional user-granted Termux command permission with a private result receiver; voice uses Android's explicit system speech activity, not a background
 microphone. Screen capture support is used only as an OS security probe;
