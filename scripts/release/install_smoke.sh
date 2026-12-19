@@ -9,35 +9,70 @@ if [[ -n "$previous" ]]; then previous="$(realpath "$previous")"; fi
 pkg=io.github.rsssss00123654_web.agentsetu.mobileagent
 component="$pkg/com.phoneuse.coding.AgentSetuActivity"
 serial=emulator-5554
-adb_ci() { timeout 120 adb -s "$serial" "$@"; }
+sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is required}}"
+adb_bin="$sdk/platform-tools/adb"
+emulator_bin="$sdk/emulator/emulator"
+adb_ci() { timeout 120 "$adb_bin" -s "$serial" "$@"; }
 evidence="${GITHUB_WORKSPACE:-$PWD}/install-evidence-$api"
 mkdir -p "$evidence"
 exec > >(tee "$evidence/test.log") 2>&1
 image="system-images;android-$api;google_apis;x86_64"
 sdkmanager --install "emulator" "$image"
-# GitHub hosted Linux runners support KVM; fail closed if acceleration unavailable.
-test -r /dev/kvm && test -w /dev/kvm
+# sdkmanager installs into the SDK, but does not add emulator/ to this step's PATH.
+for executable in "$adb_bin" "$emulator_bin"; do
+  if [[ ! -x "$executable" ]]; then
+    echo "::error::Required SDK executable missing: $executable"
+    exit 1
+  fi
+done
+"$emulator_bin" -version
+if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+  echo "::error::KVM is unavailable or inaccessible"
+  exit 1
+fi
+"$emulator_bin" -accel-check
 echo no | avdmanager create avd --force --name agentsetu-ci --package "$image"
-emulator -avd agentsetu-ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect >"$evidence/emulator.log" 2>&1 &
+"$adb_bin" start-server
+"$emulator_bin" -avd agentsetu-ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect >"$evidence/emulator.log" 2>&1 &
 emulator_pid=$!
 cleanup() {
   local status=$?
   trap - EXIT
-  adb_ci logcat -d -b crash > "$evidence/crash.log" 2>&1 || true
-  adb_ci logcat -d -t 1500 -s PackageManager PackageInstaller AndroidRuntime ActivityTaskManager > "$evidence/android.log" 2>&1 || true
-  adb_ci emu kill >/dev/null 2>&1 || true
+  # Collect bounded diagnostics; never wait for a device that failed to boot.
+  if [[ "$status" != 0 ]]; then
+    echo "::error::Android $api installation gate failed (exit $status)"
+    tail -n 80 "$evidence/emulator.log" || true
+  fi
+  timeout 5 "$adb_bin" devices -l > "$evidence/devices.log" 2>&1 || true
+  if [[ "$(timeout 5 "$adb_bin" -s "$serial" get-state 2>/dev/null || true)" == device ]]; then
+    timeout 15 "$adb_bin" -s "$serial" logcat -d -b crash > "$evidence/crash.log" 2>&1 || true
+    timeout 15 "$adb_bin" -s "$serial" logcat -d -t 1500 -s PackageManager PackageInstaller AndroidRuntime ActivityTaskManager > "$evidence/android.log" 2>&1 || true
+    timeout 5 "$adb_bin" -s "$serial" emu kill >/dev/null 2>&1 || true
+  fi
   kill "$emulator_pid" 2>/dev/null || true
   exit "$status"
 }
 trap cleanup EXIT
-timeout 300 adb -s "$serial" wait-for-device
-for ((i=0;i<120;i++)); do
-  if [[ "$(timeout 5 adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
-  kill -0 "$emulator_pid"
+# Poll without wait-for-device, so an emulator process that exits is detected immediately.
+deadline=$((SECONDS + 600))
+booted=false
+while (( SECONDS < deadline )); do
+  if ! kill -0 "$emulator_pid" 2>/dev/null; then
+    echo "::error::Emulator process exited before Android finished booting"
+    exit 1
+  fi
+  if [[ "$(timeout 5 "$adb_bin" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+    booted=true
+    break
+  fi
   sleep 5
 done
-[[ "$(adb_ci shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+if [[ "$booted" != true ]]; then
+  echo "::error::Emulator boot timed out after 600 seconds"
+  exit 1
+fi
 [[ "$(adb_ci shell getprop ro.build.version.sdk | tr -d '\r')" == "$api" ]]
+echo "Android $api emulator boot complete"
 adb_ci shell input keyevent 82
 # No accounts, provider credentials, accessibility or external tasks are configured.
 adb_ci shell svc wifi disable
