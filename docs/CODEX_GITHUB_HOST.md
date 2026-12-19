@@ -1,0 +1,43 @@
+# Codex / GitHub host (mobile-test only)
+
+The Android test build has an optional **Codex / GitHub execution host** screen. It connects to a single owner-operated HTTPS host and shows the preconfigured repository, feature branch, model, task identity, changed paths, evidence fingerprint and test exit status. The owner can submit a task, refresh the durable host status after reconnect, stop a running process, read a bounded diff preview, request one correction for reviewed evidence or approve a feature-branch commit and push. No main-branch write, force-push, automatic pull request merge, deployment, generic shell RPC or account-token transfer is implemented.
+
+This is a new noninteractive Codex CLI route (separate supported host login), not the app-server probe. It deliberately requires the locally inspected `codex-cli 0.172.0-alpha.2`; other versions are blocked until their CLI flags and JSONL completion events are reviewed. See [Codex noninteractive mode](https://developers.openai.com/codex/noninteractive) and [authentication](https://developers.openai.com/codex/auth). The CLI, real account entitlement and sandbox behavior have not been verified on the owner's host. All tests here use fake CLI output and fake remote push; Git checkout/status/diff/staging/commit are exercised in disposable local fixtures.
+
+## Owner setup, deferred until later acceptance
+
+1. Use a dedicated Linux VM with no unrelated data or secrets. Create a dedicated host user, a disposable Git clone and an existing feature branch (prefix feat/, fix/, chore/, docs/ or test/). Verify the origin is exactly `https://github.com/OWNER/REPO.git` for fetch and push; no embedded credentials or alternate push URL. Start from a clean workspace. Do not use a production repo for the first live test.
+2. Install the reviewed Codex CLI and separately sign in as the owner with its supported host login. Use a private, dedicated CODEX_HOME outside the workspace. For example, run `CODEX_HOME=/absolute/private/codex-home codex login --device-auth` if the installed version and account permit it. No Android account tokens are copied to the host. Review native workspace-write/no-network sandbox enforcement before executing any real task.
+3. Configure an absolute, trusted test-runner executable outside the repo. **The host invokes it directly as its OS user** with a fixed argv, and it must provide its own isolation for repository tests (e.g. a separately reviewed container/sandbox with no credentials, no network and appropriate workspace restrictions). Neither a prompt nor the mobile client can choose arbitrary executable/flags. Never run unknown repository tests with access to real credentials. Tests are a check, not an independent reviewer or security proof.
+4. Prepare a trusted TLS certificate/key for the host origin (Android platform trust, HTTPS only; no certificate bypass), use a private network/tunnel and firewall. Default bind is 127.0.0.1; connect via a trusted owner-managed tunnel or explicitly choose a permitted private interface. Never expose this preview service publicly. Generate a random bearer of at least 32 bytes locally, set `AGENTSETU_HOST_TOKEN` in the service environment without committing or logging it, and enter it on the phone for this session. The host removes the bearer from its subprocess environment. Auth and Git credential isolation still depend on the OS boundary; do not put other secrets on the VM.
+5. Launch the preview manually; placeholders below must be replaced on the trusted VM (do not send credentials via chat or GitHub). Keep `--allow-push` absent for the first execution test.
+
+```sh
+python3 scripts/host/agentsetu_host.py \
+  --enable-live-host --ack-isolated-host \
+  --workspace /absolute/disposable/repo \
+  --repo OWNER/REPO --branch feat/mobile-acceptance \
+  --codex /absolute/path/to/codex --codex-home /absolute/private/codex-home \
+  --model EXACT_ELIGIBLE_MODEL --state-dir /absolute/private/host-state \
+  --test-argv '["/absolute/trusted/isolated-test-runner"]' \
+  --cert /absolute/private/host-cert.pem --key /absolute/private/host-key.pem
+```
+
+6. In the separate mobile-test build, open Codex / GitHub execution host, enter the trusted HTTPS origin and bearer, and verify exact scope/model. Submit a harmless bounded task. Confirm Codex completion, changed files and test status. View diff preview and compare full diff on host (`git diff HEAD` plus new files); if test fails or correction is needed, approve one correction. Check STOP, reconnect and duplicate/restart handling. A stopped process does not prove provider-side cancellation.
+7. After reviewing native sandbox, tests, TLS and actual evidence, restart with explicit `--allow-push` only if the owner wants feature-branch publishing. Configure the host user's ordinary Git credential helper with minimal repo permission; no token is passed from the phone or given as an argument. Review the full diff, load the mobile preview and explicitly approve push. The host rechecks evidence, stages only reviewed paths, creates a commit and pushes a single non-force refspec to the configured feature branch. Check the remote on GitHub. The code does not open/merge PRs; the owner can open one on GitHub. Unknown publication results require manual inspection, not retry.
+
+## Boundaries and recovery
+
+- TLS + bearer, strict fixed routes and bounded JSON, no redirects on mobile, no raw shell/API-token forwarding. The bearer is session-only on Android. No mobile verification or host deployment was performed during implementation.
+- One active job, durable SQLite submit/publish intent, UUID duplicate detection, up to 100 records, bounded output/time and max one correction tied to prior evidence. A host restart in active/publish/stop state becomes UNKNOWN. No automatic retries/resume or silent recovery; reconcile the disposable workspace and actual remote, preserve journal for audit, then explicitly start another owner-controlled session if needed.
+- Host collects changed tracked/untracked file paths and a base/content/mode SHA-256, confirms unchanged HEAD/scope and checks test exit separately from Codex's JSONL completion event. This is not a guarantee of correctness. Diff preview is explicitly fetched, may omit full binary details or be truncated, and is not stored on Android. Never include unrelated confidential files in the worktree.
+- STOP terminates the local process group and disables subsequent automatic work; orphan processes, remote completion, native sandbox, authentication and OS isolation need real acceptance. Test runner must independently isolate code. No automatic planner/reviewer loop or background real Codex execution is activated; this is a user-controlled host route. The existing simulation and real AI chat remain separate.
+- Git branch publication is a distinct approval; no force, no automatic merge. No PR/CI automation in the host at this stage.
+
+## Offline tests
+
+```sh
+python3 -m unittest discover -s scripts/host -v
+```
+
+CI runs fixture tests without provider/GitHub secrets. Android contract tests compile in both existing builds; the host UI is reachable only under the separate mobile-test app identity.
