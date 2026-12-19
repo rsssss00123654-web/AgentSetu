@@ -18,9 +18,14 @@ internal data class HostScope(val repository: String, val branch: String, val mo
     }
 }
 @Serializable
+internal data class HostCheckpoint(val task: Int, val fingerprint: String, val digest: String, val attempt: Int)
+
+@Serializable
 internal data class HostJob(val id: String, val repository: String, val branch: String, val base: String,
     val goalHash: String, val state: String, val attempt: Int, val reason: String, val paths: List<String>,
-    val digest: String, val testExit: Int?, val codexExit: Int?, val commit: String) {
+    val digest: String, val testExit: Int?, val codexExit: Int?, val commit: String,
+    val automatic: Boolean = false, val loopPhase: String = "", val taskNumber: Int = 0,
+    val modelCalls: Int = 0, val maxTasks: Int = 0, val checkpoints: List<HostCheckpoint> = emptyList()) {
     fun validate(scope: HostScope) {
         require(repository == scope.repository && branch == scope.branch && id.matches(Regex("[a-f0-9-]{36}")))
         require(base.matches(Regex("[a-f0-9]{40,64}")) && goalHash.matches(Regex("[a-f0-9]{64}")))
@@ -31,6 +36,16 @@ internal data class HostJob(val id: String, val repository: String, val branch: 
         require(commit.isEmpty() || commit.matches(Regex("[a-f0-9]{40,64}")))
         if (state in setOf("READY_FOR_REVIEW","PUSHED","PUBLISHING")) require(paths.isNotEmpty() && digest.isNotEmpty() && testExit == 0 && codexExit == 0)
         if (state == "PUSHED") require(commit.isNotEmpty())
+        if (automatic) {
+            require(maxTasks in 1..3 && modelCalls in 0..17 && taskNumber in 0..(maxTasks + 1))
+            require(loopPhase in setOf("PRECHECK", "PLANNER", "DEVELOPER", "TESTING", "REVIEWER",
+                "CHECKPOINT", "FINAL_REVIEW", "COMPLETE", "STOPPED", "BLOCKED"))
+            require(checkpoints.size <= maxTasks && checkpoints.map { it.task } == (1..checkpoints.size).toList())
+            require(checkpoints.all { it.fingerprint.matches(Regex("[a-f0-9]{64}")) &&
+                it.digest.matches(Regex("[a-f0-9]{64}")) && it.attempt in 1..2 })
+            if (state in setOf("READY_FOR_REVIEW", "PUBLISHING", "PUSHED"))
+                require(loopPhase == "COMPLETE" && checkpoints.isNotEmpty() && checkpoints.last().digest == digest)
+        }
     }
 }
 @Serializable
@@ -51,7 +66,7 @@ internal class HostClient(base: String, private val token: String) {
         .callTimeout(35, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = false }
     fun request(action: String, payload: JsonObject? = null): HostStatus {
-        require(action in setOf("status","task","correct","stop","publish"))
+        require(action in setOf("status","task","correct","stop","publish","auto"))
         return json.decodeFromString(HostStatus.serializer(), execute(action,payload)).validate()
     }
     fun review(job: HostJob): HostReview {
@@ -77,3 +92,4 @@ internal class HostClient(base: String, private val token: String) {
         }
     }
 }
+
