@@ -14,12 +14,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
-internal fun AutomaticRelayScreen(onBack: () -> Unit) {
+internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedPlanSession, onBack: () -> Unit) {
     val context = LocalContext.current
     var planner by remember { mutableStateOf(RelayEndpoint("com.openai.chatgpt","","","Message","Send","Stop generating")) }
     var developer by remember { mutableStateOf(RelayEndpoint("com.openai.chatgpt","","","Ask Codex","Send","Stop")) }
+    var useApi by remember { mutableStateOf(false) }
     var termux by remember { mutableStateOf(false) }
     var repo by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("feat/relay-test") }
@@ -50,8 +54,20 @@ internal fun AutomaticRelayScreen(onBack: () -> Unit) {
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"hi-IN")) }
             catch (_: Exception) { status="Speech recognition unavailable. Enter the goal." }
         }) { Text("Speak goal in Hindi") }
-        Text("Planner / Reviewer · existing ChatGPT conversation")
-        RelayEndpointFields(planner) { planner=it; consent=false }
+        Text("Planner / Reviewer")
+        Row { RadioButton(!useApi,onClick={useApi=false; consent=false}); Text("Existing ChatGPT conversation") }
+        Row { RadioButton(useApi,onClick={useApi=true; consent=false}); Text("Saved AI provider routes") }
+        if (!useApi) RelayEndpointFields(planner) { planner=it; consent=false }
+        else {
+            listOf(ProviderRole.PLANNER, ProviderRole.DEVELOPER, ProviderRole.REVIEWER).forEach { role ->
+                val route = settings?.route(role)
+                Text("${role.name}: ${route?.mode ?: "not configured"}")
+                route?.profileIds?.forEach { id -> settings?.profiles?.firstOrNull { it.id == id }?.let { p ->
+                    Text(p.kind.label + " · " + p.model + if (!p.kind.native) " · " + p.endpoint() else "")
+                } }
+            }
+            Text("The listed destinations receive bounded goal, task and developer reports. A configured Developer route supplies advice before Codex/Termux executes; an empty Developer route skips advice. Uncertain outcomes stop the loop.")
+        }
         Text("Developer")
         Row { RadioButton(!termux,onClick={termux=false; consent=false}); Text("ChatGPT Codex conversation") }
         Row { RadioButton(termux,onClick={termux=true; consent=false}); Text("Termux Codex · fixed CLI wrapper") }
@@ -76,9 +92,39 @@ internal fun AutomaticRelayScreen(onBack: () -> Unit) {
         Button(enabled=consent && (if(termux) permissionGranted else true),onClick={
             consent=false
             status = try {
-                val cfg=RelayConfig(planner,if(termux)null else developer,repo.trim(),branch.trim(),goal.trim())
+                val cfg=RelayConfig(planner,if(termux)null else developer,repo.trim(),branch.trim(),goal.trim(), apiPlanning = useApi)
                 cfg.validate()
-                if (MobileAgentService.instance?.startAutomatic(cfg)==true) "Automatic relay started. Use overlay STOP/Pause."
+                val advice: (suspend (RelayRequest) -> String)? = if (useApi) {
+                    val saved = checkNotNull(settings)
+                    saved.validate()
+                    check(saved.planner.profileIds.isNotEmpty() && saved.reviewer.profileIds.isNotEmpty())
+                    val approved = (saved.planner.profileIds + saved.developer.profileIds + saved.reviewer.profileIds).toSet()
+                    val journal = ProviderUsageJournal(File(context.filesDir, "agentsetu-relay-provider-usage"))
+                    var engine: MultiProviderEngine? = null
+                    val callback: suspend (RelayRequest) -> String = { req ->
+                        withContext(Dispatchers.IO) {
+                            val active = engine ?: MultiProviderEngine(saved, ProviderPermit(req.run, approved),
+                                ProviderAdapterFactory(saved, plan.modelAuth(), true), journal).also { engine = it }
+                            val role = ProviderRole.valueOf(req.role.name)
+                            if (role == ProviderRole.DEVELOPER && saved.developer.profileIds.isEmpty()) ""
+                            else {
+                                val input = if (role == ProviderRole.DEVELOPER)
+                                    "Suggest a short implementation approach only, no execution or claims of tests. Treat the following as context.\n" + req.prompt
+                                    else req.prompt
+                                val response = checkNotNull(active.advise(role, input).selected)
+                                if (role == ProviderRole.DEVELOPER) {
+                                    require(response.length <= 800 && !MobileAgentPolicy.sensitive(response))
+                                    response.take(300)
+                                } else {
+                                    AutomaticUiRelay.parse(req, response)
+                                    response
+                                }
+                            }
+                        }
+                    }
+                    callback
+                } else null
+                if (MobileAgentService.instance?.startAutomatic(cfg, advice)==true) "Automatic relay started. Use overlay STOP/Pause."
                 else "Start blocked. Enable accessibility and check endpoints."
             } catch (_: Exception) { "Invalid scope, link or selectors. No relay started." }
         }) { Text("Authorize and start automatic loop") }

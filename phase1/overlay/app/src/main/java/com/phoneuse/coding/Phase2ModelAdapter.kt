@@ -95,9 +95,10 @@ class Phase2ModelAdapter internal constructor(
         catch (e: ModelException) {
             // Do not repeat a partial/ambiguous request. Only definite HTTP rejection
             // before output is eligible for explicitly authorized cross-provider fallback.
+            val diagnostic = providerHealthStatus(e.status, e.message, e.afterOutput || e.failure != null)
             if (!e.afterOutput && e.failure == null && e.status in setOf(401, 403, 429))
-                throw ProviderRejected(CodingRetryPolicy.delayFor(e))
-            throw IllegalStateException("Model request failed; outcome unknown")
+                throw ProviderRejected(CodingRetryPolicy.delayFor(e), diagnostic)
+            throw ProviderProbeUnknown(diagnostic)
         }
         catch (_: Exception) { throw IllegalStateException("Model request failed; outcome unknown") }
         finally { preview.close() }

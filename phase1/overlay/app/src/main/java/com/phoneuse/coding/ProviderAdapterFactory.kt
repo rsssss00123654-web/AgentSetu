@@ -34,6 +34,7 @@ internal class ProviderAdapterFactory(
     override fun resolve(profile: ProviderProfile): AdapterLease? {
         profile.validate()
         require(settings.profiles.singleOrNull { it.id == profile.id } == profile)
+        if (!profile.enabled) return null
         val options = ModelOptions(profile.model, false, "low", webSearch = false)
         val key = settings.keys[profile.id].orEmpty()
         if (profile.kind.keyRequired && key.isBlank()) return null

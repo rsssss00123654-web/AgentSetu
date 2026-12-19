@@ -2,7 +2,7 @@ name: Experimental mobile AI agent
 
 on:
   push:
-    branches: ['feat/mobile-ai-agent']
+    branches: ['feat/mobile-ai-agent', 'feat/unified-ai-provider-engine']
   workflow_dispatch:
 
 permissions:

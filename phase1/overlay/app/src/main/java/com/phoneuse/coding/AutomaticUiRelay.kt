@@ -20,15 +20,16 @@ internal data class RelayEndpoint(val pkg: String, val link: String, val anchor:
     }
 }
 internal data class RelayConfig(val planner: RelayEndpoint, val developer: RelayEndpoint?,
-    val repository: String, val branch: String, val goal: String, val maxTasks: Int = 2) {
+    val repository: String, val branch: String, val goal: String, val maxTasks: Int = 2, val apiPlanning: Boolean = false) {
     fun validate() {
-        planner.validate(); developer?.validate()
+        if (!apiPlanning) planner.validate()
+        developer?.validate()
         require(repository.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
         require(branch.matches(Regex("feat/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")) && !branch.contains(".."))
         require(goal.isNotBlank() && goal.length <= 500 && !MobileAgentPolicy.sensitive(goal))
         require(maxTasks in 1..2)
         developer?.let {
-            if (it.pkg == planner.pkg) require(it.link.isNotBlank() && planner.link.isNotBlank() &&
+            if (!apiPlanning && it.pkg == planner.pkg) require(it.link.isNotBlank() && planner.link.isNotBlank() &&
                 it.link != planner.link && it.anchor != planner.anchor)
         }
     }
