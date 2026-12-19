@@ -14,6 +14,17 @@ class HostContractTest {
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,job.copy(digest="")).validate() }
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,job.copy(state="PUSHED")).validate() }
     }
+    @Test fun automaticCompletionRequiresBoundedCheckpointsAndMatchingDigest() {
+        val checkpoint = HostCheckpoint(1, "f".repeat(64), job.digest, 2)
+        val complete = job.copy(automatic=true, loopPhase="COMPLETE", taskNumber=2,
+            maxTasks=3, modelCalls=7, checkpoints=listOf(checkpoint))
+        HostStatus(scope,complete).validate()
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(modelCalls=18)).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(checkpoints=emptyList())).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(checkpoints=listOf(checkpoint.copy(digest="a".repeat(64))))).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(loopPhase="REVIEWER")).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(checkpoints=listOf(checkpoint.copy(task=2)))).validate() }
+    }
     @Test fun onlyExplicitFeatureBranchIsValid() {
         assertThrows(IllegalArgumentException::class.java) { scope.copy(branch="main").validate() }
         assertThrows(IllegalArgumentException::class.java) { scope.copy(branch="feat/../main").validate() }
