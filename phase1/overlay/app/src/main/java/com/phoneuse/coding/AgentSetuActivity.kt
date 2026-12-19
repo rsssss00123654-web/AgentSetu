@@ -32,6 +32,7 @@ class AgentSetuActivity : ComponentActivity() {
             MaterialTheme {
                 var providers by remember { mutableStateOf(false) }
                 var chat by remember { mutableStateOf(false) }
+                var host by remember { mutableStateOf(false) }
                 var plan by remember { mutableStateOf<AuthorizedPlanSession?>(null) }
                 var activationError by remember { mutableStateOf(false) }
                 val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest"
@@ -46,11 +47,13 @@ class AgentSetuActivity : ComponentActivity() {
                             startActivity(Intent(Intent.ACTION_VIEW, uri))
                         } }
                     ) { providers = false }
+                    host && mobileTest -> HostExecutionScreen { host = false }
                     chat && active != null -> MobileTestChat(providerStore, active, remember { MobileChatHistory(this) },
                         remember { ProviderUsageJournal(File(filesDir, "agentsetu-real-chat-usage")) }) { chat = false }
                     else -> WorkflowScreen(controller,
                         mobileTestControls = if (mobileTest) {
                             {
+                                OutlinedButton(onClick = { host = true }) { Text("Codex / GitHub execution host") }
                                 if (active == null) {
                                     Text("Mobile test build. Live requests require your explicit consent.")
                                     OutlinedButton(onClick = {

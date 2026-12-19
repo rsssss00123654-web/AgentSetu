@@ -1,0 +1,22 @@
+name: Codex host fixture safety
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/host/**'
+      - '.github/workflows/host-fixtures.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test local host contract and Git evidence
+        run: python3 -m unittest discover -s scripts/host -v
