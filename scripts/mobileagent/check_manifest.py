@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Experimental mobile agent: only one additional service, no extra app permissions."""
+"""Experimental mobile agent: one OS-bound service and optional Termux command permission."""
 import sys
 import xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
@@ -7,6 +7,7 @@ a = '{http://schemas.android.com/apk/res/android}'
 app_id = 'io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent'
 assert root.get('package') == app_id
 required = {'android.permission.' + p for p in ('INTERNET','ACCESS_NETWORK_STATE','POST_NOTIFICATIONS','WAKE_LOCK','RECEIVE_BOOT_COMPLETED')}
+required.add("com.termux.permission.RUN_COMMAND")
 permissions = {n.get(a+'name') for n in root if n.tag.startswith('uses-permission')}
 assert required <= permissions <= required | {app_id+'.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'}, permissions
 app = root.find('application')
@@ -14,6 +15,7 @@ assert app is not None and app.get(a+'allowBackup') == 'false' and app.get(a+'us
 allowed = {
     ('activity','com.phoneuse.coding.AgentSetuActivity'): 'true',
     ('service','com.phoneuse.coding.MobileAgentService'): 'true',
+    ('receiver','com.phoneuse.coding.TermuxRelayResultReceiver'): 'false',
     ('provider','androidx.startup.InitializationProvider'): 'false',
     ('service','androidx.work.impl.background.systemjob.SystemJobService'): 'true',
     ('receiver','androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver'): 'false',

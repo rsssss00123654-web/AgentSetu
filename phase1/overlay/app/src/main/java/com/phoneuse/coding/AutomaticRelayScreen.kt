@@ -1,0 +1,97 @@
+package com.phoneuse.coding
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun AutomaticRelayScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var planner by remember { mutableStateOf(RelayEndpoint("com.openai.chatgpt","","","Message","Send","Stop generating")) }
+    var developer by remember { mutableStateOf(RelayEndpoint("com.openai.chatgpt","","","Ask Codex","Send","Stop")) }
+    var termux by remember { mutableStateOf(false) }
+    var repo by remember { mutableStateOf("") }
+    var branch by remember { mutableStateOf("feat/relay-test") }
+    var goal by remember { mutableStateOf("") }
+    var consent by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var permissionGranted by remember { mutableStateOf(context.checkSelfPermission(TermuxRelay.PERMISSION) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permissionGranted = it; consent = false
+    }
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
+            goal = it.take(500); consent = false
+        }
+    }
+    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(onClick = onBack) { Text("Back") }
+        Text("Automatic Planner → Developer → Reviewer", style = MaterialTheme.typography.headlineSmall)
+        Text("Experimental. Set the exact existing conversation/workspace address and unique visible anchor. Select an isolated feature branch. Only the configured composer and Send control are operated. Unreadable or changed UI stops the loop. No auto merge/push/deployment; UI Codex actions and tests are reported, not independently verified.")
+        OutlinedTextField(repo,{repo=it.take(150); consent=false},label={Text("Repository owner/name")})
+        OutlinedTextField(branch,{branch=it.take(85); consent=false},label={Text("Feature branch")})
+        OutlinedTextField(goal,{goal=it.take(500); consent=false},label={Text("Project goal")},minLines=2)
+        OutlinedButton(onClick={
+            try { speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"hi-IN")) }
+            catch (_: Exception) { status="Speech recognition unavailable. Enter the goal." }
+        }) { Text("Speak goal in Hindi") }
+        Text("Planner / Reviewer · existing ChatGPT conversation")
+        RelayEndpointFields(planner) { planner=it; consent=false }
+        Text("Developer")
+        Row { RadioButton(!termux,onClick={termux=false; consent=false}); Text("ChatGPT Codex conversation") }
+        Row { RadioButton(termux,onClick={termux=true; consent=false}); Text("Termux Codex · fixed CLI wrapper") }
+        if (termux) {
+            Text("Install the reviewed relay.py and owner-owned isolated workspace configuration in Termux first. This grants Termux external command permission; AgentSetu uses only its fixed wrapper. A STOP in AgentSetu cannot cancel a running Termux process.")
+            OutlinedButton(onClick={
+                try { permission.launch(TermuxRelay.PERMISSION) }
+                catch (_: Exception) { status="Grant the Termux command permission in Android app settings." }
+            }) { Text("Grant Termux command permission") }
+            OutlinedButton(onClick={
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:${context.packageName}")))
+            }) { Text("Open app permission settings") }
+            OutlinedButton(onClick={
+                permissionGranted=context.checkSelfPermission(TermuxRelay.PERMISSION)==android.content.pm.PackageManager.PERMISSION_GRANTED
+            }) { Text(if (permissionGranted) "Permission granted · refresh" else "Refresh permission status") }
+        } else RelayEndpointFields(developer) { developer=it; consent=false }
+        Text("Limits: 2 tasks, 2 attempts per task, 12 messages, 15 minutes. Subscription or provider usage may be charged. No hard cost cap.")
+        Row {
+            Checkbox(consent,onCheckedChange={consent=it})
+            Text("I verified the account, exact conversations and permitted automation, authorized these sends and isolated repo/branch, and inspected any previous uncertain operation. No secrets or production data.")
+        }
+        Button(enabled=consent && (if(termux) permissionGranted else true),onClick={
+            consent=false
+            status = try {
+                val cfg=RelayConfig(planner,if(termux)null else developer,repo.trim(),branch.trim(),goal.trim())
+                cfg.validate()
+                if (MobileAgentService.instance?.startAutomatic(cfg)==true) "Automatic relay started. Use overlay STOP/Pause."
+                else "Start blocked. Enable accessibility and check endpoints."
+            } catch (_: Exception) { "Invalid scope, link or selectors. No relay started." }
+        }) { Text("Authorize and start automatic loop") }
+        OutlinedButton(onClick={MobileAgentService.instance?.stop(); status="STOP requested; inspect any in-flight remote work."}) { Text("STOP") }
+        if(status.isNotBlank()) Text(status)
+    }
+}
+@Composable
+private fun RelayEndpointFields(endpoint: RelayEndpoint, change: (RelayEndpoint)->Unit) {
+    OutlinedTextField(endpoint.pkg,{change(endpoint.copy(pkg=it.take(150)))},label={Text("App package")})
+    OutlinedTextField(endpoint.link,{change(endpoint.copy(link=it.take(400)))},label={Text("Exact chatgpt.com conversation URL (if supported)")})
+    OutlinedTextField(endpoint.anchor,{change(endpoint.copy(anchor=it.take(160)))},label={Text("Unique visible identity label / conversation title")})
+    OutlinedTextField(endpoint.input,{change(endpoint.copy(input=it.take(160)))},label={Text("Exact empty composer label or view ID")})
+    OutlinedTextField(endpoint.send,{change(endpoint.copy(send=it.take(160)))},label={Text("Exact Send label or view ID")})
+    OutlinedTextField(endpoint.busy,{change(endpoint.copy(busy=it.take(160)))},label={Text("Exact generating/Stop label")})
+}

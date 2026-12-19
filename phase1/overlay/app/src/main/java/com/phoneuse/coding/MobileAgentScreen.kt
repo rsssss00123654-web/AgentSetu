@@ -42,6 +42,7 @@ private suspend fun requestPhoneStep(settings: ProviderSettings, profile: Provid
 @Composable
 internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPlanSession, onBack: () -> Unit) {
     val context = LocalContext.current
+    var automatic by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf<ProviderSettings?>(null) }
     var profileId by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptyList<String>()) }
@@ -70,10 +71,12 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         catch (_: Exception) { message = "Settings or app list unavailable." }
         while (true) { ready = MobileAgentService.instance != null; delay(500) }
     }
+    if (automatic) { AutomaticRelayScreen { automatic = false }; return }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick = onBack) { Text("Back") }
         Text("Mobile AI agent · Experimental", style = MaterialTheme.typography.headlineSmall)
+        OutlinedButton(onClick = { automatic = true }) { Text("Automatic ChatGPT / Codex / Termux loop") }
         Text("Choose up to three apps, including ChatGPT or Termux if installed. Only visible accessible text is used; open the intended conversation/workspace yourself. Each model request and action requires a tap. No guaranteed access to all apps, no automatic merge or deployment.")
         Text(if (ready) "Accessibility service connected" else "Accessibility service not connected")
         OutlinedButton(onClick = {

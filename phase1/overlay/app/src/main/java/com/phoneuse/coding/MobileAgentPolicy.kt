@@ -8,7 +8,8 @@ import kotlinx.serialization.json.*
 internal enum class PhoneAction { CLICK, SCROLL_UP, SCROLL_DOWN, TYPE, COPY, PASTE, OPEN, DONE }
 internal data class PhoneStep(val action: PhoneAction, val node: Int? = null, val text: String? = null)
 internal data class PhoneNode(val path: List<Int>, val label: String, val click: Boolean,
-    val edit: Boolean, val scroll: Boolean, val bounds: String)
+    val edit: Boolean, val scroll: Boolean, val bounds: String,
+    val rawText: String = label, val enabled: Boolean = true, val hint: Boolean = false, val viewId: String = "")
 internal data class PhoneView(val app: String, val window: Int, val nodes: List<PhoneNode>)
 
 internal object MobileAgentPolicy {

@@ -14,7 +14,9 @@ assert s.count(old)==1
 p.write_text(s.replace(old,old[:-1]+'.mobileagent"'))
 p=r/'app/src/main/AndroidManifest.xml'; s=p.read_text()
 assert s.count('<application ')==1 and s.count('</application>')==1
-s=s.replace('<application ', '''<queries>
+s=s.replace('<application ', '''<uses-permission android:name="com.termux.permission.RUN_COMMAND"/>
+  <queries>
+    <package android:name="com.termux"/>
     <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
   </queries>
@@ -26,6 +28,7 @@ s=s.replace('</application>', '''<service android:name="com.phoneuse.coding.Mobi
       <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
       <meta-data android:name="android.accessibilityservice" android:resource="@xml/agentsetu_mobile_accessibility"/>
     </service>
+    <receiver android:name="com.phoneuse.coding.TermuxRelayResultReceiver" android:exported="false"/>
   </application>''')
 p.write_text(s)
 PY

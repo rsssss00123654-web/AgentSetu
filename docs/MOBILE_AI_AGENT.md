@@ -21,8 +21,7 @@ cd baseline
 The branch-specific CI workflow additionally checks the merged manifest and
 records test totals and APK checksum without distributing an APK. Existing
 offline/mobiletest builds do not register the new accessibility service.
-The experimental APK adds only an OS-bound accessibility service and launcher
-queries; voice uses Android's explicit system speech activity, not a background
+The experimental APK adds an OS-bound accessibility service, launcher queries and an optional user-granted Termux command permission with a private result receiver; voice uses Android's explicit system speech activity, not a background
 microphone. Screen capture support is used only as an OS security probe;
 pixels are immediately discarded, never stored or transmitted.
 
@@ -55,11 +54,8 @@ guarantee cancellation of an already delivered provider request.
   budget applies). Observed token threshold and durable reservations stop new
   requests after unknown usage or budget exhaustion; not a hard billing cap.
 - Existing host planner/developer/reviewer, manual project relay and host
-  notification features remain available. The new mobile agent is supervised;
-  the complete automatic cross-app Planner–Developer–Reviewer loop,
-  unambiguous chat/thread binding and terminal completion verification,
-  background-resumable device jobs and Termux/Codex compatibility remain
-  unproven or unimplemented. Android may restrict starting activities and
+  notification features remain available. The original mobile-agent mode is supervised;
+  the new automatic route is described below. Unambiguous provider-side chat/thread binding, supported terminal completion semantics, background-resumable device jobs and Termux/Codex compatibility remain unproven. Android may restrict starting activities and
   accessibility in some apps; do not bypass restrictions. Review provider
   rules before testing real app UI. No VM is required for the mobile controller;
   the user's selected Codex execution environment determines host needs.
@@ -67,3 +63,90 @@ guarantee cancellation of an already delivered provider request.
   mobile validation was performed while preparing this branch. Local
   Android SDK/Gradle unavailable; Kotlin tests, lint, build and device
   acceptance are not yet verified. No PR or release is created by this work.
+
+
+## Automatic ChatGPT → Codex or Termux → ChatGPT (experimental code)
+
+Open Mobile AI Agent, then Automatic ChatGPT / Codex / Termux loop.
+Enter a disposable repo, feature branch, and a bounded goal by voice or text.
+Planner and Reviewer use the same owner-selected existing ChatGPT conversation;
+Developer is either a second calibrated Codex conversation or the Termux
+fixed-wrapper route. No AgentSetu model subscription request is dispatched
+through the provider adapter in this mode; the selected external conversations
+and Codex runtime account incur their own usage. The operator must confirm that
+their account and the actual interface permit automation. No private API,
+cookie, credential or CAPTCHA access.
+
+UI endpoints must have a distinct, unique visible conversation/workspace
+anchor, exact empty composer selector (label or accessibility view ID), exact
+Send control and exact generating/Stop label. If both endpoints use the same
+Android package, distinct valid chatgpt.com links and distinct anchors are
+mandatory; supported links must actually open the intended screen, not merely
+a home page. Open the target manually first to identify its labels. The app
+does not manufacture conversation IDs or bypass app navigation restrictions.
+Termux UI with no accessible input/send is not supported by this automatic UI
+adapter. Use the separately prepared CLI wrapper below.
+
+The deterministic state machine binds each message to a random run and unique
+nonce, role, task and attempt. It sends one prompt at a time; accepts only one
+complete non-editable JSON result matching the exact outstanding request, two
+stable observations and an idle composer, then plans/reviews/corrects.
+Up to 2 tasks, 2 attempts each, 12 messages, 15 minutes. Failed/unknown tests
+cannot be accepted; a model-reported final result is not independent proof.
+Exact app/window/node/readback checks precede Send. Only a labelled SEND
+control recognized by upstream RiskGuard is clicked. A local atomic receipt
+records intent before send; no automatic replay, no automatic restart after
+process loss. Pause waits at boundaries, STOP prevents further local sends,
+not necessarily remote cancellation. Timeout, UI drift, stale/ambiguous or
+truncated results block the run. User explicitly inspects uncertainty before
+starting a fresh run. UI reports cannot prove actual test results, remote
+identity or absence of remote writes; restrict the remote environment itself.
+The app does not operate merge, push or deploy controls; indirect Codex tool
+authority must be restricted separately.
+
+### Optional Termux developer route
+
+Use an owner-installed, sandbox-capable Codex executable or compatible
+owner-controlled launcher in Termux; do not assume native Android or proot
+support. The fixed launcher command is Termux Python with the fixed file
+`~/.agentsetu/relay.py` (copy reviewed `scripts/mobileagent/termux_relay.py`).
+No arbitrary command path or cwd from model output. Configure
+`~/.agentsetu/relay-config.json` yourself with exactly these fields (example
+paths are illustrative only):
+
+```json
+{
+  "repository": "your-owner/disposable-repo",
+  "branch": "feat/relay-test",
+  "workspace": "/data/data/com.termux/files/home/disposable-repo",
+  "codex": "/data/data/com.termux/files/usr/bin/codex",
+  "test_argv": ["python", "-m", "unittest"],
+  "ack_isolated_workspace": true
+}
+```
+
+Use an isolated clone with no production data, push capability, signing keys or
+unrelated secrets. Verify the supported Codex workspace-write sandbox and
+existing authorized CLI login yourself; the wrapper never logs in or reads
+credentials. Owner-controlled test argv is executed without a shell.
+Termux's documented RUN_COMMAND permission and explicit allow-external-apps
+setting are required; do not enable for untrusted apps. AgentSetu requests
+permission only in this optional branch/build. Android may block background
+service starts; refusal/timeout stops rather than falling back to shell/UI.
+The wrapper verifies Git repo root, origin, branch and unchanged HEAD, reserves
+a nonce on disk (no duplicate dispatch), runs bounded Codex exec JSON, checks
+terminal event and identities, executes approved test argv, and replaces the
+model test claim with actual exit status. No push/merge/deploy by wrapper.
+Termux callbacks must have successful status and non-truncated stdout; only
+bounded structured output is returned. Process timeout is local; descendant
+process or provider cancellation is not guaranteed. STOP requires inspecting
+Termux if a command was in flight. No actual device permission or CLI run was
+performed here.
+
+References: https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent and
+https://developers.openai.com/codex/noninteractive
+
+Local validation: five offline fake-Codex/disposable-Git fixture tests passed
+(actual fake test exit overrides claims, duplicate nonce, wrong scope, wrong
+nonce and isolation denial); shell syntax and Python compilation passed.
+Kotlin tests and Android build/lint/device verification remain pending.

@@ -36,6 +36,8 @@ jobs:
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           packages: 'platform-tools platforms;android-37.0'
+      - name: Offline Termux relay fixtures
+        run: python3 -m unittest discover -s scripts/mobileagent -p test_termux_relay.py -v
       - name: Materialize experimental mobile AI agent
         run: bash scripts/mobileagent/materialize.sh baseline
       - name: Resolve pinned Gradle plugins (bounded retry)
