@@ -2,7 +2,7 @@ name: Stable AgentSetu release
 
 on:
   push:
-    branches: ['feat/stable-release-distribution']
+    branches: ['feat/stable-release-distribution', 'feat/release-install-gate']
   pull_request:
     branches: ['main']
     paths:
@@ -88,13 +88,13 @@ jobs:
             baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
           if-no-files-found: warn
 
-  publish:
+  sign:
     if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     environment: agentsetu-release
     permissions:
-      contents: write
+      contents: read
     timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -120,7 +120,9 @@ jobs:
           set -euo pipefail
           test "$(cat unsigned/SOURCE.txt)" = "$GITHUB_SHA"
           (cd unsigned && sha256sum -c SHA256SUMS.txt)
-          test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          for name in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then echo "::error::Missing signing input $name"; exit 1; fi
+          done
           expected="$(printf '%s' "$EXPECTED_CERT" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
           umask 077
@@ -133,12 +135,156 @@ jobs:
           "$tools_dir/zipalign" -f -P 16 4 unsigned/app-unsigned.apk "$secret_dir/aligned.apk"
           "$tools_dir/apksigner" sign --ks "$secret_dir/release.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out release/AgentSetu.apk "$secret_dir/aligned.apk"
           unset STORE_PASSWORD KEY_PASSWORD KEY_ALIAS
+          "$tools_dir/zipalign" -c -P 16 4 release/AgentSetu.apk
           actual="$("$tools_dir/apksigner" verify --verbose --print-certs release/AgentSetu.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           test "$actual" = "$expected"
           badging="$("$tools_dir/aapt" dump badging release/AgentSetu.apk)"
           grep -F "package: name='io.github.rsssss00123654_web.agentsetu.mobileagent' versionCode='$((10000 + GITHUB_RUN_NUMBER))' versionName='1.0.$GITHUB_RUN_NUMBER'" <<< "$badging"
           (cd release && sha256sum AgentSetu.apk > SHA256SUMS.txt)
           printf 'Source: %s\nCertificate SHA-256: %s\nVersion code: %s\n' "$GITHUB_SHA" "$actual" "$((10000 + GITHUB_RUN_NUMBER))" > release/BUILD.txt
+      - name: Upload signed candidate for installation gate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: signed-install-candidate
+          path: release/
+          if-no-files-found: error
+          retention-days: 3
+
+  preview-install:
+    if: github.event_name != 'workflow_dispatch' || inputs.publish != true
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35, 36]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stable-unsigned-candidate
+          path: unsigned
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - name: Sign candidate using disposable CI-only key
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat unsigned/SOURCE.txt)" = "$GITHUB_SHA"
+          (cd unsigned && sha256sum -c SHA256SUMS.txt)
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          keytool -genkeypair -keystore "$temp/ci.p12" -storetype PKCS12 -storepass ci-only-password -keypass ci-only-password -alias ci -keyalg RSA -keysize 2048 -validity 30 -dname CN=AgentSetu-CI
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -f -P 16 4 unsigned/app-unsigned.apk "$temp/aligned.apk"
+          "$tools/apksigner" sign --ks "$temp/ci.p12" --ks-pass pass:ci-only-password --out candidate.apk "$temp/aligned.apk"
+          "$tools/apksigner" verify candidate.apk
+          "$tools/zipalign" -c -P 16 4 candidate.apk
+      - name: Install and launch on Android ${{ matrix.api }}
+        run: |
+          sudo chmod a+rw /dev/kvm
+          bash scripts/release/install_smoke.sh "${{ matrix.api }}" candidate.apk
+      - name: Upload installation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preview-install-api-${{ matrix.api }}
+          path: install-evidence-${{ matrix.api }}/
+          if-no-files-found: warn
+
+  signed-install:
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35, 36]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: signed-install-candidate
+          path: release
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - name: Verify candidate and fetch previous signed release for upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx "Source: $GITHUB_SHA" release/BUILD.txt
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -c -P 16 4 release/AgentSetu.apk
+          cert() {
+            "$tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+          }
+          candidate_cert="$(cert release/AgentSetu.apk)"
+          [[ "$candidate_cert" =~ ^[0-9a-fA-F]{64}$ ]]
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name')"
+          previous="$(printf '%s\n' "$tags" | awk -F. '/^v1\.0\.[0-9]+$/ { print $3 }' | sort -n | tail -1)"
+          if [[ -n "$previous" ]]; then
+            test "$GITHUB_RUN_NUMBER" -gt "$previous"
+            mkdir previous
+            gh release download "v1.0.$previous" --repo "$GITHUB_REPOSITORY" --pattern AgentSetu.apk --pattern SHA256SUMS.txt --dir previous
+            (cd previous && sha256sum -c SHA256SUMS.txt)
+            test "$(cert previous/AgentSetu.apk)" = "$candidate_cert"
+            "$tools/aapt" dump badging previous/AgentSetu.apk | grep -F "package: name='io.github.rsssss00123654_web.agentsetu.mobileagent' versionCode='$((10000 + previous))'"
+          else
+            echo "No earlier release exists; first release will test reinstall."
+          fi
+      - name: Clean install, launch and signed update on Android ${{ matrix.api }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo chmod a+rw /dev/kvm
+          args=("${{ matrix.api }}" release/AgentSetu.apk)
+          if [[ -f previous/AgentSetu.apk ]]; then args+=(previous/AgentSetu.apk); fi
+          bash scripts/release/install_smoke.sh "${args[@]}"
+      - name: Upload signed installation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: signed-install-api-${{ matrix.api }}
+          path: install-evidence-${{ matrix.api }}/
+          if-no-files-found: warn
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+    needs: [sign, signed-install]
+    runs-on: ubuntu-24.04
+    environment: agentsetu-release
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: signed-install-candidate
+          path: release
+      - name: Verify tested artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx "Source: $GITHUB_SHA" release/BUILD.txt
+          (cd release && sha256sum -c SHA256SUMS.txt)
       - name: Publish signed test release (never overwrite)
         env:
           GH_TOKEN: ${{ github.token }}
