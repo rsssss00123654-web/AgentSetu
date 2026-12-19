@@ -21,12 +21,19 @@ class AgentSetuActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val controller = CoroutineWorkflowController(CodingOrchestrator(WorkflowStore(File(filesDir, "agentsetu-workflow"))))
-        setContent { MaterialTheme { WorkflowScreen(controller) } }
+        val providerStore = ProviderSettingsStore(this)
+        setContent {
+            MaterialTheme {
+                var providers by remember { mutableStateOf(false) }
+                if (providers) ProviderSettingsScreen(providerStore) { providers = false }
+                else WorkflowScreen(controller) { providers = true }
+            }
+        }
     }
 }
 
 @Composable
-private fun WorkflowScreen(controller: CoroutineWorkflowController) {
+private fun WorkflowScreen(controller: CoroutineWorkflowController, openProviders: () -> Unit) {
     var repository by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("main") }
     var goal by remember { mutableStateOf("") }
@@ -81,6 +88,7 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController) {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("AgentSetu", style = MaterialTheme.typography.headlineMedium)
             Text("Offline workflow preview — simulation only", color = MaterialTheme.colorScheme.primary)
+            OutlinedButton(enabled = !busy && !stopping && !storageUnavailable && (state == null || state?.terminal == true), onClick = openProviders) { Text("AI provider settings") }
             if (state == null || state?.terminal == true) {
                 OutlinedTextField(repository, { repository = it }, label = { Text("GitHub repository (owner/name)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(branch, { branch = it }, label = { Text("Branch") }, singleLine = true, modifier = Modifier.fillMaxWidth())

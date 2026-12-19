@@ -1,0 +1,242 @@
+package com.phoneuse.coding
+
+import com.phoneuse.model.*
+import com.phoneuse.security.SecretBox
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.*
+import org.junit.Test
+
+class MultiProviderEngineTest {
+    private val project = ProjectScope("owner/repo", "feature/test", "Synthetic goal")
+    private val snapshot = WorkflowSnapshot(runId = "run", version = 0, scope = project)
+    private val a = ProviderProfile("a", ProviderKind.GEMINI, "fixture-a")
+    private val b = ProviderProfile("b", ProviderKind.GROQ, "fixture-b")
+    private val c = ProviderProfile("c", ProviderKind.CLAUDE, "fixture-c")
+    private val ids = listOf("a", "b", "c")
+    private val expected = TaskProposal("run", 1, "owner/repo", "feature/test", "Edit fixture", "Test passes", "Fixture test")
+    private val planText = """{"runId":"run","task":1,"repository":"owner/repo","branch":"feature/test","objective":"Edit fixture","acceptance":"Test passes","testPlan":"Fixture test"}"""
+    private fun settings(mode: ProviderMode, selected: List<String> = if (mode == ProviderMode.SINGLE) listOf("a") else ids,
+                         maxCalls: Int = 8, maxTokens: Long = 8192) =
+        ProviderSettings(profiles = listOf(a, b, c), planner = ProviderRoute(mode, selected),
+            reviewer = ProviderRoute(mode, selected), maxCalls = maxCalls, maxObservedTokens = maxTokens)
+
+    private fun lease(response: suspend () -> ModelTurn) = AdapterLease(Phase2ModelAdapter(object : ModelClient {
+        override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                                  onTextDelta: (String) -> Unit): ModelTurn {
+            assertTrue(tools.isEmpty())
+            assertEquals(1, input.size)
+            return response()
+        }
+    }))
+    private fun turn(text: String = planText, usage: Usage? = Usage(10, 5)) = ModelTurn(text, emptyList(), usage)
+    private fun engine(cfg: ProviderSettings, allowed: Set<String> = ids.toSet(), resolve: (ProviderProfile) -> AdapterLease?) =
+        MultiProviderEngine(cfg, ProviderPermit("run", allowed), ProviderResolver { resolve(it) })
+
+    @Test fun catalogSupportsAllRequestedFamilies() {
+        assertEquals(17, ProviderKind.entries.size)
+        for (kind in ProviderKind.entries) {
+            val url = when (kind) {
+                ProviderKind.CLOUDFLARE -> "https://api.cloudflare.com/client/v4/accounts/" + "a".repeat(32) + "/ai/v1/"
+                else -> if (kind.needsBase) "https://fixture.example/v1/" else ""
+            }
+            val p = ProviderProfile("fixture", kind, "fixture/model", url)
+            p.validate()
+            if (!kind.native) assertTrue(p.endpoint().startsWith("https://"))
+        }
+        ProviderProfile("cf", ProviderKind.CLOUDFLARE, "@cf/meta/llama", "https://api.cloudflare.com/client/v4/accounts/" +
+            "b".repeat(32) + "/ai/v1/").validate()
+    }
+
+    @Test fun insecureOrCredentialBearingEndpointsRefused() {
+        for (url in listOf("http://fixture.example/v1", "https://user:pass@fixture.example/v1",
+            "https://fixture.example/v1?key=secret", "https://fixture.example/v1#secret",
+            "https://fixture.example/a/../v1")) {
+            assertThrows(IllegalArgumentException::class.java) { ProviderProfile("p", ProviderKind.CUSTOM, "m", url).validate() }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ProviderProfile("p", ProviderKind.GROQ, "m", "https://other.example/").validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ProviderProfile("p", ProviderKind.CLOUDFLARE, "m", "https://other.example/v1").validate()
+        }
+    }
+
+    @Test fun routeDuplicatesAndAutoSelectionDenied() {
+        assertThrows(IllegalArgumentException::class.java) { settings(ProviderMode.PARALLEL, listOf("a","a")).validate() }
+        assertThrows(IllegalArgumentException::class.java) { settings(ProviderMode.COMBINED, listOf("a")).validate() }
+        assertThrows(IllegalArgumentException::class.java) { ProviderProfile("p", ProviderKind.OPENROUTER, "openrouter/auto").validate() }
+    }
+
+    @Test fun singleProviderAndObservedUsage() = runBlocking {
+        val r = engine(settings(ProviderMode.SINGLE)) { lease { turn() } }.plan(snapshot)
+        assertEquals(expected, r.selected)
+        assertEquals(15L, r.usage.getValue("a").observedTokens)
+        assertEquals(listOf("a"), r.attempts.map { it.profileId })
+    }
+
+    @Test fun fallbackUnavailableThenRateLimitThenSuccess() = runBlocking {
+        val e = engine(settings(ProviderMode.FALLBACK)) {
+            when (it.id) {
+                "a" -> null
+                "b" -> lease { throw ModelException(429, "sensitive raw error") }
+                else -> lease { turn() }
+            }
+        }
+        val r = e.plan(snapshot)
+        assertEquals(expected, r.selected)
+        assertEquals(listOf(ProviderAttemptState.UNAVAILABLE, ProviderAttemptState.REJECTED, ProviderAttemptState.SUCCESS),
+            r.attempts.map { it.state })
+        assertFalse(r.toString().contains("sensitive raw error"))
+    }
+
+    @Test fun ambiguousFailureDoesNotFallbackOrRetry() = runBlocking {
+        var count = 0
+        val e = engine(settings(ProviderMode.FALLBACK)) { count++; lease { throw ModelException(null, "network") } }
+        val first = e.plan(snapshot)
+        assertNull(first.selected)
+        assertEquals(ProviderAttemptState.UNKNOWN, first.attempts.single().state)
+        assertTrue(first.usage.getValue("a").unknownUsage)
+        assertTrue(e.plan(snapshot).budgetBlocked)
+        assertEquals(1, count)
+    }
+
+    @Test fun partialOutputWithHttpStatusDoesNotFallback() = runBlocking {
+        var count = 0
+        val e = engine(settings(ProviderMode.FALLBACK)) { count++; lease { throw ModelException(429, "partial", afterOutput = true) } }
+        assertNull(e.plan(snapshot).selected)
+        assertEquals(1, count)
+    }
+
+    @Test fun missingUsageStopsNextCall() = runBlocking {
+        val e = engine(settings(ProviderMode.SINGLE)) { lease { turn(usage = null) } }
+        val first = e.plan(snapshot)
+        assertEquals(expected, first.selected)
+        assertTrue(first.usage.getValue("a").unknownUsage)
+        assertTrue(e.plan(snapshot).budgetBlocked)
+    }
+
+    @Test fun observedTokenThresholdStopsFurtherCalls() = runBlocking {
+        val e = engine(settings(ProviderMode.SINGLE, maxTokens = 15)) { lease { turn() } }
+        assertEquals(expected, e.plan(snapshot).selected)
+        assertTrue(e.plan(snapshot).budgetBlocked)
+    }
+
+    @Test fun parallelActuallyStartsBothAndKeepsOrder() = runBlocking {
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        val e = engine(settings(ProviderMode.PARALLEL, listOf("a", "b"))) { p ->
+            lease {
+                if (p.id == "a") { first.complete(Unit); second.await() }
+                else { second.complete(Unit); first.await() }
+                turn(if (p.id == "a") planText else planText.replace("Edit fixture", "Another task"))
+            }
+        }
+        val r = withTimeout(2_000L) { e.plan(snapshot) }
+        assertEquals(expected, r.selected)
+        assertEquals(listOf("a", "b"), r.attempts.map { it.profileId })
+        assertEquals(2, r.usage.values.sumOf { it.attempts })
+    }
+
+    @Test fun parallelBudgetReservedBeforeAnyCall() = runBlocking {
+        var count = 0
+        val e = engine(settings(ProviderMode.PARALLEL, maxCalls = 2)) { count++; lease { turn() } }
+        val r = e.plan(snapshot)
+        assertTrue(r.budgetBlocked)
+        assertEquals(0, count)
+        assertNull(r.selected)
+    }
+
+    @Test fun combinedRequiresExactAgreement() = runBlocking {
+        val cfg = settings(ProviderMode.COMBINED)
+        assertEquals(expected, engine(cfg) { lease { turn() } }.plan(snapshot).selected)
+        val disagree = engine(cfg) { p -> lease { turn(if (p.id == "c") planText.replace("Edit fixture", "Other task") else planText) } }
+        val r = disagree.plan(snapshot)
+        assertNull(r.selected)
+        assertEquals(3, r.attempts.size)
+    }
+
+    @Test fun combinedRefusesMissingOrMalformedResponse() = runBlocking {
+        val e = engine(settings(ProviderMode.COMBINED)) { p ->
+            if (p.id == "a") null else lease { turn(if (p.id == "c") "not JSON" else planText) }
+        }
+        assertNull(e.plan(snapshot).selected)
+    }
+
+    @Test fun parallelInvalidScopeNeverSelected() = runBlocking {
+        val e = engine(settings(ProviderMode.PARALLEL)) { p ->
+            lease { turn(if (p.id == "a") planText.replace("feature/test", "main") else planText) }
+        }
+        val r = e.plan(snapshot)
+        assertNull(r.selected)
+        assertEquals(ProviderAttemptState.UNKNOWN, r.attempts.first().state)
+    }
+
+    @Test fun permitRequiredForEveryDestinationAndRun() {
+        var count = 0
+        val e = engine(settings(ProviderMode.PARALLEL), setOf("a")) { count++; lease { turn() } }
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { e.plan(snapshot) } }
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { e.plan(snapshot.copy(runId = "other")) } }
+        assertEquals(0, count)
+    }
+
+    @Test fun cancellationIsNotFallback() = runBlocking {
+        var count = 0
+        val e = engine(settings(ProviderMode.FALLBACK)) { count++; lease { throw CancellationException("fixture") } }
+        try { e.plan(snapshot); fail("expected cancellation") } catch (_: CancellationException) {}
+        assertTrue(e.plan(snapshot).budgetBlocked)
+        assertEquals(1, count)
+    }
+
+    @Test fun reviewerConsensusCannotApproveLiveCheckpoint() = runBlocking {
+        val receipt = TaskReceipt("run:1:1", 1, 1)
+        val evidence = TaskEvidence(1, 1, receipt.id, true, 1)
+        val s = snapshot.copy(phase = WorkflowPhase.REVIEWING, proposal = expected, receipt = receipt, evidence = evidence)
+        val e = engine(settings(ProviderMode.COMBINED)) { lease { turn("""{"runId":"run","task":1,"attempt":1,"verdict":"ACCEPT_TASK"}""") } }
+        assertEquals(ReviewVerdict.BLOCKED, e.review(s, evidence).selected?.verdict)
+    }
+
+    @Test fun factoryCannotInstantiateLiveByDefault() {
+        assertThrows(IllegalStateException::class.java) { ProviderAdapterFactory(settings(ProviderMode.SINGLE)) }
+        val factory = ProviderAdapterFactory(settings(ProviderMode.SINGLE), liveVerificationApproved = true)
+        assertNull(factory.resolve(a)) // missing key; no live request
+    }
+
+    @Test fun encryptedStoreRoundTripAndNoPlaintextFallback() {
+        var persisted: String? = null
+        var plain: String? = null
+        val fake = object : SecretBox {
+            override fun seal(value: String): String { plain = value; return "opaque-fixture" }
+            override fun open(sealed: String): String? = if (sealed == "opaque-fixture") plain else null
+        }
+        val store = ProviderSettingsStore(fake, { persisted }, { persisted = it; true })
+        assertEquals(ProviderSettings(), store.load())
+        val cfg = settings(ProviderMode.SINGLE).copy(keys = mapOf("a" to "fixture-secret"))
+        store.save(cfg)
+        assertEquals("opaque-fixture", persisted)
+        assertEquals(cfg, store.load())
+        assertFalse(cfg.toString().contains("fixture-secret"))
+        persisted = "corrupted"
+        assertThrows(IllegalStateException::class.java) { store.load() }
+        assertEquals("corrupted", persisted)
+    }
+
+    @Test fun offlineSimulationUsesNoRealCredential() = runBlocking {
+        val result = ProviderRouteSimulation.run(settings(ProviderMode.FALLBACK).copy(keys = mapOf("a" to "fixture-secret")))
+        assertTrue(result.contains("Planner: routed"))
+        assertTrue(result.contains("Reviewer: routed"))
+        assertTrue(result.contains("REJECTED, SUCCESS"))
+        assertFalse(result.contains("fixture-secret"))
+    }
+
+    @Test fun credentialWriteFailureDoesNotReportSuccess() {
+        val fake = object : SecretBox {
+            override fun seal(plain: String) = "opaque"
+            override fun open(sealed: String): String? = null
+        }
+        val store = ProviderSettingsStore(fake, { null }, { false })
+        assertThrows(IllegalStateException::class.java) { store.save(ProviderSettings()) }
+    }
+}

@@ -1,0 +1,188 @@
+package com.phoneuse.coding
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+/** Configuration only: no live requests, login or connection test from the offline launcher. */
+@Composable
+internal fun ProviderSettingsScreen(store: ProviderSettingsStore, onBack: () -> Unit) {
+    var settings by remember { mutableStateOf(ProviderSettings()) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(ProviderKind.OPENAI) }
+    var model by remember { mutableStateOf("") }
+    var endpoint by remember { mutableStateOf("") }
+    var apiKey by remember { mutableStateOf("") }
+    var maxCalls by remember { mutableStateOf("8") }
+    var maxTokens by remember { mutableStateOf("8192") }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(store) {
+        try {
+            settings = withContext(Dispatchers.IO) { store.load() }
+            maxCalls = settings.maxCalls.toString()
+            maxTokens = settings.maxObservedTokens.toString()
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { failed = true; message = "Encrypted settings unavailable. Existing data was not replaced." }
+        finally { loading = false }
+    }
+
+    fun remove(id: String) {
+        fun without(r: ProviderRoute): ProviderRoute {
+            val ids = r.profileIds.filterNot { it == id }
+            return if (ids.size < 2) ProviderRoute(ProviderMode.SINGLE, ids) else r.copy(profileIds = ids)
+        }
+        settings = settings.copy(profiles = settings.profiles.filterNot { it.id == id },
+            keys = settings.keys - id, planner = without(settings.planner), reviewer = without(settings.reviewer))
+    }
+
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { apiKey = ""; onBack() }, enabled = !loading) { Text("Back") }
+                Text("AI providers", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
+            }
+            Text("Offline configuration. No provider requests or paid usage. Configure planner and reviewer; Codex execution is separate.")
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (!loading && !failed) {
+                Text("Saved profiles", style = MaterialTheme.typography.titleMedium)
+                settings.profiles.forEach { p ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(p.kind.label + " · " + p.model)
+                            Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in pending"
+                                else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
+                            OutlinedButton(onClick = { remove(p.id); message = "Profile removed from draft. Save to apply." }) { Text("Remove") }
+                        }
+                    }
+                }
+                Text("Add profile", style = MaterialTheme.typography.titleMedium)
+                ProviderChoice(kind.label, ProviderKind.entries.map { it.label }) { i ->
+                    kind = ProviderKind.entries[i]; endpoint = ""; apiKey = ""; model = ""
+                }
+                OutlinedTextField(model, { model = it }, label = { Text("Exact model ID") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (kind.needsBase) {
+                    val hint = when (kind) {
+                        ProviderKind.CLOUDFLARE -> "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/"
+                        ProviderKind.QWEN -> "Region-specific Alibaba Cloud HTTPS endpoint"
+                        ProviderKind.NVIDIA -> "NVIDIA hosted or NIM HTTPS endpoint"
+                        ProviderKind.OLLAMA, ProviderKind.LM_STUDIO -> "Trusted HTTPS gateway ending in /v1/"
+                        else -> "HTTPS base URL"
+                    }
+                    OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Base URL") },
+                        placeholder = { Text(hint) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                } else kind.fixedBase?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (kind != ProviderKind.CHATGPT) {
+                    OutlinedTextField(apiKey, { apiKey = it }, label = { Text(if (kind.keyRequired) "API key" else "API key (optional)") },
+                        singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth())
+                }
+                Button(enabled = settings.profiles.size < 20, onClick = {
+                    try {
+                        val id = UUID.randomUUID().toString()
+                        val p = ProviderProfile(id, kind, model.trim(), if (kind.needsBase) endpoint.trim() else "")
+                        p.validate()
+                        require(!kind.keyRequired || apiKey.isNotBlank())
+                        val next = settings.copy(profiles = settings.profiles + p,
+                            keys = if (kind == ProviderKind.CHATGPT || apiKey.isEmpty()) settings.keys else settings.keys + (id to apiKey))
+                        require(apiKey.length <= 4096 && apiKey.none { it.isWhitespace() || it.isISOControl() })
+                        settings = next
+                        apiKey = ""; model = ""; endpoint = ""; message = "Profile added to draft. Save to apply."
+                    } catch (_: Exception) { message = "Invalid model, HTTPS endpoint or API key." }
+                }) { Text("Add profile") }
+
+                RouteEditor("Planner", settings.planner, settings.profiles) { settings = settings.copy(planner = it) }
+                RouteEditor("Reviewer", settings.reviewer, settings.profiles) { settings = settings.copy(reviewer = it) }
+                OutlinedTextField(maxCalls, { maxCalls = it }, label = { Text("Logical call limit (1–40)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(maxTokens, { maxTokens = it }, label = { Text("Observed token stop threshold") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                Text("Parallel sends the same bounded data to each approved destination. Combined requires exact agreement. Token monitoring is not a hard billing cap.")
+                OutlinedButton(onClick = {
+                    try {
+                        val draft = settings.copy(maxCalls = maxCalls.toInt(), maxObservedTokens = maxTokens.toLong())
+                        draft.validate()
+                        loading = true
+                        scope.launch {
+                            try { message = ProviderRouteSimulation.run(draft) }
+                            catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { message = "Configure valid planner and reviewer routes first." }
+                            finally { loading = false }
+                        }
+                    } catch (_: Exception) { message = "Invalid limits or route." }
+                }) { Text("Test routing offline") }
+                Button(onClick = {
+                    try {
+                        val next = settings.copy(maxCalls = maxCalls.toInt(), maxObservedTokens = maxTokens.toLong())
+                        next.validate()
+                        loading = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { store.save(next) }
+                                settings = next; apiKey = ""; message = "Encrypted configuration saved. Live verification remains disabled."
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { message = "Save failed. No live request was made." }
+                            finally { loading = false }
+                        }
+                    } catch (_: Exception) { message = "Invalid limits or route. Multi-provider modes require at least two profiles." }
+                }) { Text("Validate and save") }
+            }
+            if (message.isNotEmpty()) Text(message)
+        }
+    }
+}
+
+@Composable
+private fun ProviderChoice(label: String, choices: List<String>, choose: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }) { Text(label) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            choices.forEachIndexed { index, value ->
+                DropdownMenuItem(text = { Text(value) }, onClick = { open = false; choose(index) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteEditor(label: String, route: ProviderRoute, profiles: List<ProviderProfile>, change: (ProviderRoute) -> Unit) {
+    Text(label, style = MaterialTheme.typography.titleMedium)
+    ProviderChoice(route.mode.name, ProviderMode.entries.map { it.name }) { i ->
+        val mode = ProviderMode.entries[i]
+        change(route.copy(mode = mode, profileIds = if (mode == ProviderMode.SINGLE) route.profileIds.take(1) else route.profileIds))
+    }
+    profiles.forEach { p ->
+        val index = route.profileIds.indexOf(p.id)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Checkbox(checked = index >= 0, onCheckedChange = { checked ->
+                val ids = when {
+                    !checked -> route.profileIds - p.id
+                    route.mode == ProviderMode.SINGLE -> listOf(p.id)
+                    route.profileIds.size < 4 -> route.profileIds + p.id
+                    else -> route.profileIds
+                }
+                change(route.copy(profileIds = ids))
+            })
+            Text((if (index >= 0) "${index + 1}. " else "") + p.kind.label + " · " + p.model,
+                modifier = Modifier.padding(top = 12.dp))
+        }
+    }
+}
