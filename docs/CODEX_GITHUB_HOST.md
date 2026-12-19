@@ -85,11 +85,58 @@ task, reserved call count and accepted evidence hashes. STOP prevents new calls
 and interrupts local processes; it does not prove provider cancellation. A lost
 host process or ambiguous result becomes UNKNOWN and requires owner inspection;
 no automatic restart or retry. A blocked or stopped run preserves its worktree.
-The current release does not support safe automated pause/resume, arbitrary
-provider selection for host roles, configurable token budget, or existing-chat
-relay. These and physical-device/account verification remain open; do not claim
-full production readiness. For live acceptance start on a new disposable feature
+The follow-up adds safe-boundary pause/resume, user-confirmed existing-chat relay and reported usage limits, below. Arbitrary provider selection and physical-device/account verification remain open; do not claim full production readiness. For live acceptance start on a new disposable feature
 branch with push disabled, test two tasks, a correction, completion, STOP and
 reconnect, then verify host evidence and mobile display before enabling publishing.
 
 Fixture verification: python3 -m unittest discover -s scripts/host -v
+
+
+
+### Existing ChatGPT Project, pause/resume and usage guards
+
+- **Existing Project route:** choose PROJECT_RELAY in automatic mode. The
+  host pauses for each planner/reviewer reply; it sends no request to ChatGPT.
+  Load and inspect the exact bounded prompt/diff on the phone, copy it, open
+  the owner's existing chatgpt.com conversation in the official UI, paste it,
+  wait for final JSON, then paste the reply and confirm. No private chat API,
+  token or cookie extraction, or automated UI operation. A unique relay ID,
+  run/task/attempt and evidence digest bind each reply; stale/duplicate or
+  malformed output stops or is refused. Binary/oversized diff blocks the relay.
+  Prompt and response remain in memory on the host until consumed; only relay
+  ID and workflow state are journaled. The owner's clipboard and ChatGPT
+  conversation retain data according to their platform behavior—do not use
+  sensitive repositories in this preview. The conversation URL is a validated
+  navigation shortcut, not proof of account, conversation identity or generation
+  completion. This is deliberately **manual assisted relay**, not automatic
+  access to an existing ChatGPT Project or its entire history.
+- **Pause / Resume:** an owner can request pause while a model/test call is
+  active. The in-flight operation can finish; no subsequent external call
+  starts after a pause boundary. The supervisor confirms the exact workspace
+  evidence before continuing. STOP remains available while paused. The 30
+  minute deadline includes paused and manual-relay time. On phone disconnect
+  the host retains the active state; on host crash, active/paused work is
+  UNKNOWN and never resumed/replayed automatically. The durable journal
+  records pause and call intent, not a resumable in-flight process.
+- **Usage budget:** every completed Codex CLI turn must expose validated
+  reported input, cached-input and output token counters. The host reserves a
+  call intent before execution, sets usage unknown until accounted, and
+  persists cumulative input/output tokens. Missing usage blocks the run.
+  Configure a token limit (default 500,000). If desired, enter a USD estimate
+  cap in microdollars (1 USD = 1,000,000 microdollars) and model input/output
+  rates in microdollars per million tokens. Cached input is conservatively
+  charged at the supplied full input rate. Once usage or estimate reaches
+  the limit, no more turns are sent; if a completed turn crosses the limit,
+  the host blocks rather than claiming completion. One ongoing CLI turn may
+  exceed the remaining budget because the pinned CLI does not expose a
+  verified provider-side hard token/currency limit for these calls. Manual
+  ChatGPT replies have separate usage invisible to this ledger. These are
+  reported usage and owner-rate estimates, not actual billed dollars.
+- **Hard money cap:** strict-money requests are refused before any model turn
+  because no verified per-run provider monetary ceiling or billing receipt
+  is available through this route. Use the provider/workspace's own spending
+  controls before live activation; the app cannot promise a dollar ceiling.
+  See [Codex plan usage](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
+  and [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt).
+  Provider account, rate, usage event shape, and device behavior remain
+  acceptance gates; no actual account or external model calls in fixture tests.
