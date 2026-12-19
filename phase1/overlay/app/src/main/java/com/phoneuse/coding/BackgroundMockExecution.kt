@@ -1,6 +1,7 @@
 package com.phoneuse.coding
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -52,6 +53,9 @@ class BackgroundMockWorker(context: Context, params: WorkerParameters) : Corouti
 
 /** Fixed-text progress notification; no action buttons, raw model text, repo name or sensitive goal. */
 internal object MockNotifications {
+    // The offline variant intentionally lacks POST_NOTIFICATIONS. Only the separate
+    // mobile-test identity reaches notify(), after the explicit runtime permission check.
+    @SuppressLint("NotificationPermission")
     fun show(context: Context, phase: WorkflowPhase, verified: Boolean = false): Boolean {
         if (!verified || context.packageName != "io.github.rsssss00123654_web.agentsetu.mobiletest") return false
         if (Build.VERSION.SDK_INT >= 33 &&
