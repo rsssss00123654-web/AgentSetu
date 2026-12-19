@@ -67,6 +67,7 @@ To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OF
 - [Blueprint](BLUEPRINT.txt) — original design specification; historical observations are subject to re-verification.
 - [Phase 0 baseline results](docs/audit/phase0-results.md) — verified CI and dependency evidence.
 - [Phase 2 adapters](docs/PHASE2_ADAPTERS.md) — gated integration code and live verification boundaries.
+- [Advanced reuse (AS-01–AS-08)](docs/ADVANCED_REUSE.md) — gated auth/catalog, durable usage, scoped tools, automatic mock run, history and streaming/background preparation.
 - [Multi-provider AI engine](docs/MULTI_PROVIDER.md) — offline profile settings, four advisory routing modes and deferred live activation.
 - [Phase 4 release preflight](docs/PHASE4_RELEASE.md) — build evidence, dependency/secret checks and owner-operated device/release guidance.
 - [Privacy and usage](docs/PRIVACY_AND_USAGE.md) — current offline behavior and provider limitations.

@@ -15,3 +15,5 @@
 - Add Phase 4 offline preflight, dependency drift/metadata reporting, source credential pattern scan, APK digest evidence and owner-operated device/signature checks. No live integration or public distribution.
 
 - Add encrypted provider profiles, 17 provider candidates, explicit planner/reviewer model selection and Single/Fallback/Parallel/Combined advisory routing. Includes offline route simulation and bounded usage; no live activation or host write execution.
+
+- AS-01–AS-08: prepare gated ChatGPT sign-in and model discovery; add durable provider reservations, scoped local read tools, safe rate retry, automatic mock run, local project history, gated worker/notifications and bounded model streaming. No live activation.

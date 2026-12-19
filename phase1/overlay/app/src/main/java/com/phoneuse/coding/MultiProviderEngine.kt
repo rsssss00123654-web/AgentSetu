@@ -5,11 +5,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** A sanitized definite HTTP rejection, never a raw credential, provider body or unknown-delivery result. */
-internal class ProviderRejected : IllegalStateException("Provider rejected the request")
+internal class ProviderRejected(val retryDelayMs: Long? = null) : IllegalStateException("Provider rejected the request")
 
 internal class AdapterLease(val adapter: Phase2ModelAdapter, private val release: () -> Unit = {}) {
     fun close() = release()
@@ -21,7 +22,7 @@ internal fun interface ProviderResolver {
 }
 
 /** Owner must approve each selected destination, not merely enable a provider kind or paid fallback. */
-internal data class ProviderPermit(val runId: String, val allowedProfileIds: Set<String>)
+internal data class ProviderPermit(val runId: String, val allowedProfileIds: Set<String>, val allowSingleRateRetry: Boolean = false)
 
 enum class ProviderAttemptState { SUCCESS, UNAVAILABLE, REJECTED, UNKNOWN, BUDGET_BLOCKED }
 
@@ -30,6 +31,7 @@ data class ProviderAttempt<T>(
     val state: ProviderAttemptState,
     val value: T? = null,
     val usage: Usage? = null,
+    val retryDelayMs: Long? = null,
 )
 
 data class ProviderUsageSummary(val attempts: Int, val observedTokens: Long, val unknownUsage: Boolean)
@@ -48,6 +50,8 @@ internal class MultiProviderEngine(
     settings: ProviderSettings,
     permit: ProviderPermit,
     private val resolver: ProviderResolver,
+    private val journal: ProviderUsageJournal? = null,
+    private val waitForRetry: suspend (Long) -> Unit = { delay(it) },
 ) {
     private val settings = settings.copy(
         profiles = settings.profiles.toList(), planner = settings.planner.copy(profileIds = settings.planner.profileIds.toList()),
@@ -58,9 +62,11 @@ internal class MultiProviderEngine(
     private val ledger = linkedMapOf<String, ProviderUsageSummary>()
     private var reservations = 0
     private var uncertain = false
+    private var pending: UsageBatch? = null
 
     init {
         settings.validate()
+        require(resolver !is ProviderAdapterFactory || journal != null) { "Live provider routing requires durable usage journal" }
         require(permit.runId.isNotBlank() && permit.allowedProfileIds.all { it in profiles })
     }
 
@@ -85,12 +91,23 @@ internal class MultiProviderEngine(
 
     private fun reserve(ids: List<String>): Boolean {
         if (blocked() || reservations + ids.size > settings.maxCalls) return false
+        if (journal != null) {
+            check(pending == null)
+            pending = journal.reserve(permit.runId, ids, settings.maxCalls, settings.maxObservedTokens) ?: return false
+        }
         reservations += ids.size
         for (id in ids) {
             val old = ledger[id] ?: ProviderUsageSummary(0, 0, false)
             ledger[id] = old.copy(attempts = old.attempts + 1)
         }
         return true
+    }
+
+    private fun persistAttempts(attempts: List<ProviderAttempt<*>>) {
+        if (journal != null) {
+            journal.finish(checkNotNull(pending), attempts)
+            pending = null
+        }
     }
 
     private fun <T : Any> observe(a: ProviderAttempt<T>) {
@@ -112,7 +129,7 @@ internal class MultiProviderEngine(
             val r = call(lease.adapter)
             ProviderAttempt(id, ProviderAttemptState.SUCCESS, r.value, r.usage)
         } catch (e: CancellationException) { throw e }
-        catch (_: ProviderRejected) { ProviderAttempt(id, ProviderAttemptState.REJECTED) }
+        catch (e: ProviderRejected) { ProviderAttempt(id, ProviderAttemptState.REJECTED, retryDelayMs = e.retryDelayMs) }
         catch (_: Exception) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN) }
         finally { runCatching { lease.close() } }
     }
@@ -136,7 +153,21 @@ internal class MultiProviderEngine(
                         }
                         val a = attempt(id, call)
                         attempts += a
+                        persistAttempts(listOf(a))
                         observe(a)
+                        if (route.mode == ProviderMode.SINGLE && permit.allowSingleRateRetry && a.retryDelayMs != null) {
+                            waitForRetry(a.retryDelayMs)
+                            if (!reserve(listOf(id))) {
+                                budgetBlocked = true
+                                attempts += ProviderAttempt<T>(id, ProviderAttemptState.BUDGET_BLOCKED)
+                            } else {
+                                val retry = attempt(id, call)
+                                attempts += retry
+                                persistAttempts(listOf(retry))
+                                observe(retry)
+                            }
+                            break // at most one retry, even after a second rate limit
+                        }
                         // Fallback only after preflight unavailability or explicit rejection, never unknown delivery.
                         if (a.state !in setOf(ProviderAttemptState.UNAVAILABLE, ProviderAttemptState.REJECTED)) break
                     }
@@ -149,12 +180,16 @@ internal class MultiProviderEngine(
                     } else {
                         val all = coroutineScope { route.profileIds.map { id -> async { attempt(id, call) } }.awaitAll() }
                         attempts += all
+                        persistAttempts(all)
                         all.forEach { observe(it) }
                     }
                 }
             }
         } catch (e: CancellationException) {
             // Reservations cannot be refunded after cancellation: delivery may be unknown.
+            uncertain = true
+            throw e
+        } catch (e: Exception) {
             uncertain = true
             throw e
         }
@@ -170,6 +205,6 @@ internal class MultiProviderEngine(
             }
             else -> successes.firstOrNull()
         }
-        ProviderResult(selected, attempts.toList(), ledger.toMap(), budgetBlocked)
+        ProviderResult(selected, attempts.toList(), journal?.summary(permit.runId) ?: ledger.toMap(), budgetBlocked)
     }
 }

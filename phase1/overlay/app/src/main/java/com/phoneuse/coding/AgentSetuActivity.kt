@@ -22,10 +22,11 @@ class AgentSetuActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val controller = CoroutineWorkflowController(CodingOrchestrator(WorkflowStore(File(filesDir, "agentsetu-workflow"))))
         val providerStore = ProviderSettingsStore(this)
+        val simulationUsage = ProviderUsageJournal(File(filesDir, "agentsetu-simulation-usage"))
         setContent {
             MaterialTheme {
                 var providers by remember { mutableStateOf(false) }
-                if (providers) ProviderSettingsScreen(providerStore) { providers = false }
+                if (providers) ProviderSettingsScreen(providerStore, simulationUsage) { providers = false }
                 else WorkflowScreen(controller) { providers = true }
             }
         }
@@ -47,6 +48,7 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController, openProvider
     var manualApproval by remember { mutableStateOf(true) }
     var issue by remember { mutableStateOf("") }
     var storageUnavailable by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf<List<ProjectHistoryEntry>?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(controller) {
@@ -89,6 +91,31 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController, openProvider
             Text("AgentSetu", style = MaterialTheme.typography.headlineMedium)
             Text("Offline workflow preview — simulation only", color = MaterialTheme.colorScheme.primary)
             OutlinedButton(enabled = !busy && !stopping && !storageUnavailable && (state == null || state?.terminal == true), onClick = openProviders) { Text("AI provider settings") }
+            OutlinedButton(enabled = !busy && !stopping && !storageUnavailable, onClick = {
+                if (history != null) history = null
+                else scope.launch {
+                    try { history = controller.history() }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { issue = "Saved history unavailable." }
+                }
+            }) { Text(if (history == null) "Project history" else "Hide project history") }
+            history?.let { entries ->
+                Text("Local history (simulation only)", style = MaterialTheme.typography.titleMedium)
+                if (entries.isEmpty()) Text("No saved runs")
+                entries.forEach { entry ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(entry.repository + " · " + entry.branch)
+                            Text(entry.goal)
+                            Text(entry.phase.name + " · " + entry.accepted + "/" + entry.totalTasks + " synthetic checkpoints")
+                            entry.events.takeLast(3).forEach { Text(it) }
+                            if (state == null || state?.terminal == true) OutlinedButton(onClick = {
+                                repository = entry.repository; branch = entry.branch; goal = entry.goal
+                            }) { Text("Reuse project goal") }
+                        }
+                    }
+                }
+            }
             if (state == null || state?.terminal == true) {
                 OutlinedTextField(repository, { repository = it }, label = { Text("GitHub repository (owner/name)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(branch, { branch = it }, label = { Text("Branch") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -123,6 +150,11 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController, openProvider
                         if (!s.terminal) {
                             Button(enabled = !busy && !stopping && !storageUnavailable && s.phase != WorkflowPhase.PAUSED && s.phase != WorkflowPhase.AWAITING_APPROVAL,
                                 onClick = { runAction { controller.step() } }) { Text("Advance simulation") }
+                            OutlinedButton(enabled = !busy && !stopping && !storageUnavailable &&
+                                s.phase in setOf(WorkflowPhase.READY, WorkflowPhase.RUNNING, WorkflowPhase.REVIEWING),
+                                onClick = { runAction { AutoMockRunner(controller).run(s) { publish(it) } } }) {
+                                Text("Run automatically to next approval")
+                            }
                             s.approval?.let { ticket ->
                                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -1,0 +1,195 @@
+package com.phoneuse.coding
+
+import com.phoneuse.auth.PlanTokens
+import com.phoneuse.auth.PlanConfig
+import com.phoneuse.model.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class AdvancedReuseTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val scope = ProjectScope("fixture/repo", "fixture", "Synthetic project")
+    private val profile = ProviderProfile("profile", ProviderKind.GROQ, "fixture-model")
+    private fun journal(dir: File = tmp.newFolder()) = ProviderUsageJournal(dir)
+
+    @Test fun planAccountStatusUsesScopeAndExpiry() {
+        val token = PlanTokens("fixture", "fixture", "fixture", "fixture", 1500, listOf(PlanConfig.PLAN_SCOPE))
+        assertEquals(PlanStatus.SIGNED_OUT, planStatus(null, 1000))
+        assertEquals(PlanStatus.NO_PLAN_SCOPE, planStatus(token.copy(scopes = emptyList()), 1000))
+        assertEquals(PlanStatus.READY, planStatus(token, 1000))
+        assertEquals(PlanStatus.REFRESH_REQUIRED, planStatus(token, 1400))
+    }
+
+    @Test fun catalogIsValidatedAndNotAutomaticallySelected() = runBlocking {
+        val loader = ModelDiscovery(ModelCatalogLoader { listOf("valid/model", "valid/model", "openrouter/auto",
+            "bad model", "embed-embedding", "@cf/meta/model", "x".repeat(161)) })
+        assertEquals(listOf("valid/model", "@cf/meta/model"), loader.discover(profile))
+        assertEquals("fixture-model", profile.model)
+    }
+
+    @Test fun modelDiscoveryLiveGateDefaultsClosed() {
+        assertThrows(IllegalStateException::class.java) { ModelDiscovery.prepare(ProviderSettings()) }
+    }
+
+    @Test fun journalPersistsReservationsAcrossInstances() {
+        val dir = tmp.newFolder()
+        val first = journal(dir)
+        val batch = checkNotNull(first.reserve("run", listOf("a","b"), 4, 100))
+        assertNull(journal(dir).reserve("run", listOf("c"), 4, 100))
+        assertTrue(journal(dir).summary("run").getValue("a").unknownUsage)
+        first.finish(batch, listOf(
+            ProviderAttempt("a", ProviderAttemptState.SUCCESS, "fixture", Usage(10,5)),
+            ProviderAttempt<String>("b", ProviderAttemptState.REJECTED)))
+        val saved = journal(dir).summary("run")
+        assertEquals(15L, saved.getValue("a").observedTokens)
+        assertFalse(saved.getValue("a").unknownUsage)
+        assertNotNull(journal(dir).reserve("run", listOf("c"), 4, 100))
+    }
+
+    @Test fun journalRejectsDuplicateFinishAndWrongIdentity() {
+        val j = journal()
+        val b = checkNotNull(j.reserve("run", listOf("a"), 2, 10))
+        assertThrows(IllegalStateException::class.java) {
+            j.finish(b, listOf(ProviderAttempt<String>("wrong", ProviderAttemptState.UNKNOWN))) }
+        j.finish(b, listOf(ProviderAttempt("a", ProviderAttemptState.SUCCESS, "fixture", Usage(10,1))))
+        assertThrows(IllegalStateException::class.java) {
+            j.finish(b, listOf(ProviderAttempt("a", ProviderAttemptState.SUCCESS, "fixture", Usage(10,1)))) }
+        assertNull(j.reserve("run", listOf("a"), 2, 10))
+    }
+
+    @Test fun journalFreezesLimitsAndBlocksUnknownUsage() {
+        val j = journal()
+        val b = checkNotNull(j.reserve("run", listOf("a"), 4, 100))
+        j.finish(b, listOf(ProviderAttempt("a", ProviderAttemptState.SUCCESS, "fixture", Usage(1,1))))
+        assertNull(j.reserve("run", listOf("b"), 5, 100))
+        val next = checkNotNull(j.reserve("run", listOf("b"), 4, 100))
+        j.finish(next, listOf(ProviderAttempt("b", ProviderAttemptState.SUCCESS, "fixture", null)))
+        assertNull(j.reserve("run", listOf("c"), 4, 100))
+    }
+
+    @Test fun journalCorruptionFailsClosed() {
+        val dir = tmp.newFolder()
+        val j = journal(dir)
+        File(dir, "usage.json").writeText("corrupt")
+        assertThrows(IllegalArgumentException::class.java) { j.reserve("run", listOf("a"), 4, 100) }
+        assertEquals("corrupt", File(dir, "usage.json").readText())
+    }
+
+    @Test fun safeToolRegistryBlocksPhoneAndWrongScope() {
+        val s = WorkflowStore(tmp.newFolder()).create(scope, "run")
+        val valid = InputItem.FunctionCall("fixture", "coding_status", "{}")
+        assertEquals(setOf("coding_status", "coding_checkpoint_count"), CodingReadTools.specs.map { it.name }.toSet())
+        assertTrue(CodingReadTools.execute(s, s.runId, s.version, valid).containsKey("phase"))
+        for (call in listOf(valid.copy(name = "shell"), valid.copy(name = "send_sms"), valid.copy(argumentsJson = """{"path":"other"}"""))) {
+            assertThrows(IllegalArgumentException::class.java) { CodingReadTools.execute(s, s.runId, s.version, call) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { CodingReadTools.execute(s, "other", s.version, valid) }
+        assertThrows(IllegalArgumentException::class.java) { CodingReadTools.execute(s, s.runId, s.version + 1, valid) }
+    }
+
+    @Test fun boundedRunnerStopsAtApprovalAndRequiresManualAction() = runBlocking {
+        val core = CodingOrchestrator(WorkflowStore(tmp.newFolder()))
+        val controller = CoroutineWorkflowController(core)
+        val start = controller.start(scope.copy(maxTasks = 1, requireMockApproval = true))
+        val runner = AutoMockRunner(controller)
+        val waiting = runner.run(start)
+        assertEquals(WorkflowPhase.AWAITING_APPROVAL, waiting.phase)
+        assertNull(waiting.receipt)
+        val approved = controller.approve(waiting.runId, waiting.version, checkNotNull(waiting.approval).id)
+        assertEquals(WorkflowPhase.COMPLETED, runner.run(approved).phase)
+    }
+
+    @Test fun automaticRunnerStopsAfterEmergencyStopAndNeverTargetsNewRun() = runBlocking {
+        val core = CodingOrchestrator(WorkflowStore(tmp.newFolder()))
+        val controller = CoroutineWorkflowController(core)
+        val start = controller.start(scope)
+        controller.stop(start.runId)
+        assertEquals(WorkflowPhase.STOPPED, AutoMockRunner(controller).run(start).phase)
+        val next = controller.start(scope)
+        assertThrows(IllegalStateException::class.java) { core.stepExpected(start.runId, start.version) }
+        assertEquals(next, core.snapshot())
+    }
+
+    @Test fun previousProjectHistoryIsArchivedWithoutUntrustedEvents() {
+        val dir = tmp.newFolder()
+        val store = WorkflowStore(dir)
+        val old = store.create(scope, "old")
+        val changed = store.transition(old, "unexpected private message", old.copy(phase = WorkflowPhase.FAILED))
+        assertEquals(WorkflowPhase.FAILED, changed.phase)
+        store.create(scope.copy(goal = "New goal"), "new")
+        val history = WorkflowStore(dir).history()
+        assertEquals(listOf("new", "old"), history.map { it.runId })
+        assertEquals("Synthetic project", history.last().goal)
+        assertTrue("[redacted]" in history.last().events)
+        assertFalse(history.last().events.any { it.contains("private message") })
+    }
+
+    @Test fun corruptArchiveCannotReplaceTerminalRun() {
+        val dir = tmp.newFolder()
+        val store = WorkflowStore(dir)
+        val old = store.create(scope, "old")
+        store.stopCurrent(old.runId)
+        File(dir, "project-history.json").writeText("corrupt")
+        assertThrows(IllegalArgumentException::class.java) { store.create(scope, "new") }
+        assertEquals("old", store.load()?.runId)
+    }
+
+    @Test fun streamBoundedSanitizedAndIgnoresLateChunks() {
+        val counts = mutableListOf<Int>()
+        val text = mutableListOf<String>()
+        val preview = ModelStreamPreview({ counts.add(it) }, { text.add(it) })
+        preview.delta("abc\u0000")
+        preview.delta("x".repeat(10_000))
+        preview.close()
+        preview.delta("late")
+        assertEquals(listOf(4, 8000), counts)
+        assertFalse(text.first().contains('\u0000'))
+        assertTrue(text.last().length <= 8000)
+    }
+
+    @Test fun retryClassifiesOnlyDefinite429() {
+        assertNotNull(CodingRetryPolicy.delayFor(ModelException(429, "fixture", retryAfterMs = 1000)))
+        assertNull(CodingRetryPolicy.delayFor(ModelException(429, "fixture", afterOutput = true)))
+        assertNull(CodingRetryPolicy.delayFor(ModelException(null, "fixture")))
+        assertNull(CodingRetryPolicy.delayFor(ModelException(429, "fixture", code = "insufficient_quota")))
+        assertNull(CodingRetryPolicy.delayFor(ModelException(429, "fixture", retryAfterMs = 60_000)))
+        assertNull(CodingRetryPolicy.delayFor(ModelException(503, "fixture")))
+    }
+
+    @Test fun singleRetryRequiresExplicitPermitAndChargesBothAttempts() = runBlocking {
+        val cfg = ProviderSettings(profiles = listOf(profile), planner = ProviderRoute(ProviderMode.SINGLE, listOf(profile.id)))
+        var invoked = 0
+        var waited = 0
+        val resolver = ProviderResolver {
+            AdapterLease(Phase2ModelAdapter(object : ModelClient {
+                override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                                          onTextDelta: (String) -> Unit): ModelTurn {
+                    invoked++
+                    throw ModelException(429, "fixture")
+                }
+            }))
+        }
+        val snapshot = WorkflowSnapshot(runId = "run", version = 0, scope = scope)
+        val store = journal()
+        val engine = MultiProviderEngine(cfg, ProviderPermit("run", setOf(profile.id), allowSingleRateRetry = true),
+            resolver, store, waitForRetry = { waited++ })
+        val result = engine.plan(snapshot)
+        assertEquals(2, invoked)
+        assertEquals(1, waited)
+        assertEquals(2, result.usage.getValue(profile.id).attempts)
+        assertNull(result.selected)
+    }
+
+    @Test fun offlineSimulationUsageRemainsSeparateAndPersists() = runBlocking {
+        val cfg = ProviderSettings(profiles = listOf(profile), planner = ProviderRoute(ProviderMode.SINGLE, listOf(profile.id)),
+            reviewer = ProviderRoute(ProviderMode.SINGLE, listOf(profile.id)))
+        val dir = tmp.newFolder()
+        ProviderRouteSimulation.run(cfg, journal(dir))
+        ProviderRouteSimulation.run(cfg, journal(dir))
+        assertEquals(4, journal(dir).summary().getValue(profile.id).attempts)
+    }
+}

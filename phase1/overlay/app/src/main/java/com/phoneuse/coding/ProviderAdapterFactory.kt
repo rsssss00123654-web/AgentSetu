@@ -18,6 +18,8 @@ internal class ProviderAdapterFactory(
     settings: ProviderSettings,
     private val planAuth: PlanAuth? = null,
     liveVerificationApproved: Boolean = false,
+    private val onStreamProgress: (String, Int) -> Unit = { _, _ -> },
+    private val onStreamText: (String, String) -> Unit = { _, _ -> },
 ) : ProviderResolver {
     private val settings = settings.copy(profiles = settings.profiles.toList(), keys = settings.keys.toMap())
     // Fresh client, no inherited interceptors or credential-logging configuration.
@@ -45,12 +47,12 @@ internal class ProviderAdapterFactory(
                 // A separate SDK client per lease; upstream shared cache closes old keys,
                 // which would corrupt concurrent requests across multiple Claude profiles.
                 val sdk = ClaudeClient.build(key)
-                return AdapterLease(Phase2ModelAdapter(ClaudeClient(sdk, options))) { sdk.close() }
+                return AdapterLease(Phase2ModelAdapter(ClaudeClient(sdk, options), streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) })) { sdk.close() }
             }
             ProviderKind.GEMINI -> ModelBackend.Chat(AuthMode.GEMINI, checkNotNull(ModelProviders.endpoint(AuthMode.GEMINI)), key)
             ProviderKind.GROK -> ModelBackend.Chat(AuthMode.GROK, checkNotNull(ModelProviders.endpoint(AuthMode.GROK)), key)
             else -> ModelBackend.Chat(AuthMode.COMPATIBLE, ModelProviders.compatibleEndpoint(profile.endpoint()), key)
         }
-        return AdapterLease(Phase2ModelAdapter(backend.client(options, http)))
+        return AdapterLease(Phase2ModelAdapter(backend.client(options, http), streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) }))
     }
 }

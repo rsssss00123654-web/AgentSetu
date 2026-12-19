@@ -19,6 +19,8 @@ import okhttp3.OkHttpClient
 class Phase2ModelAdapter internal constructor(
     private val client: ModelClient,
     private val timeoutMs: Long = 30_000,
+    private val streamProgress: (Int) -> Unit = {},
+    private val streamText: (String) -> Unit = {},
 ) {
     private val json = Json { ignoreUnknownKeys = false; isLenient = false }
     init { require(timeoutMs in 1..120_000) }
@@ -67,17 +69,19 @@ class Phase2ModelAdapter internal constructor(
 
     private suspend fun ask(instructions: String, input: String): ModelTurn {
         require(input.length <= 16_000)
+        val preview = ModelStreamPreview(streamProgress, streamText)
         val turn = try {
-            withTimeout(timeoutMs) { client.next(instructions, listOf(InputItem.UserText(input)), emptyList()) }
+            withTimeout(timeoutMs) { client.next(instructions, listOf(InputItem.UserText(input)), emptyList(), preview::delta) }
         } catch (e: CancellationException) { throw e }
         catch (e: ModelException) {
             // Do not repeat a partial/ambiguous request. Only definite HTTP rejection
             // before output is eligible for explicitly authorized cross-provider fallback.
             if (!e.afterOutput && e.failure == null && e.status in setOf(401, 403, 429))
-                throw ProviderRejected()
+                throw ProviderRejected(CodingRetryPolicy.delayFor(e))
             throw IllegalStateException("Model request failed; outcome unknown")
         }
         catch (_: Exception) { throw IllegalStateException("Model request failed; outcome unknown") }
+        finally { preview.close() }
         require(turn.calls.isEmpty() && turn.searches.isEmpty() && turn.citations.isEmpty() &&
             turn.deferredSearchResults.isEmpty()) { "Unexpected tool or search output" }
         turn.usage?.let { require(it.inputTokens >= 0 && it.outputTokens >= 0 && it.cachedTokens in 0..it.inputTokens) }

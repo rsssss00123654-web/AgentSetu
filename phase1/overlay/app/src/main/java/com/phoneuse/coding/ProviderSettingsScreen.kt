@@ -18,11 +18,21 @@ import java.util.UUID
 
 /** Configuration only: no live requests, login or connection test from the offline launcher. */
 @Composable
-internal fun ProviderSettingsScreen(store: ProviderSettingsStore, onBack: () -> Unit) {
+internal fun ProviderSettingsScreen(
+    store: ProviderSettingsStore,
+    simulationUsage: ProviderUsageJournal,
+    authorizedPlan: AuthorizedPlanSession? = null,
+    catalog: ModelDiscovery? = null,
+    openLoginBrowser: ((String) -> Unit)? = null,
+    onBack: () -> Unit,
+) {
     var settings by remember { mutableStateOf(ProviderSettings()) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var usage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
+    var planState by remember { mutableStateOf<PlanStatus?>(null) }
+    var discovered by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var kind by remember { mutableStateOf(ProviderKind.OPENAI) }
     var model by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("") }
@@ -36,6 +46,8 @@ internal fun ProviderSettingsScreen(store: ProviderSettingsStore, onBack: () -> 
             settings = withContext(Dispatchers.IO) { store.load() }
             maxCalls = settings.maxCalls.toString()
             maxTokens = settings.maxObservedTokens.toString()
+            usage = withContext(Dispatchers.IO) { simulationUsage.summary() }
+            if (authorizedPlan != null) planState = authorizedPlan.status()
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true; message = "Encrypted settings unavailable. Existing data was not replaced." }
         finally { loading = false }
@@ -57,9 +69,43 @@ internal fun ProviderSettingsScreen(store: ProviderSettingsStore, onBack: () -> 
                 OutlinedButton(onClick = { apiKey = ""; onBack() }, enabled = !loading) { Text("Back") }
                 Text("AI providers", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
             }
-            Text("Offline configuration. No provider requests or paid usage. Configure planner and reviewer; Codex execution is separate.")
+            Text(if (authorizedPlan == null && catalog == null) "Offline configuration. No provider requests or paid usage. Configure planner and reviewer; Codex execution is separate." else "Authorized provider setup. Model discovery and account operations may contact the selected provider. Codex execution is separate.")
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!loading && !failed) {
+                // These controls are absent in the current offline launcher. A later reviewed
+                // composition must inject both an authorized session and browser callback.
+                if (authorizedPlan != null && openLoginBrowser != null) {
+                    Text("ChatGPT session: ${planState?.name ?: "UNKNOWN"}")
+                    OutlinedButton(onClick = {
+                        loading = true
+                        scope.launch {
+                            try { planState = authorizedPlan.signIn(openLoginBrowser) }
+                            catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { message = "Sign-in could not be verified." }
+                            finally { loading = false }
+                        }
+                    }) { Text("Sign in with ChatGPT") }
+                    if (planState != PlanStatus.SIGNED_OUT) OutlinedButton(onClick = {
+                        loading = true
+                        scope.launch {
+                            try {
+                                val revoked = authorizedPlan.signOut()
+                                planState = authorizedPlan.status()
+                                message = if (revoked) "Signed out." else "Local sign-out; remote revocation unconfirmed."
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { message = "Sign-out not confirmed." }
+                            finally { loading = false }
+                        }
+                    }) { Text("Sign out") }
+                }
+                Text("Recorded offline simulation usage", style = MaterialTheme.typography.titleMedium)
+                if (usage.isEmpty()) Text("No synthetic usage recorded")
+                usage.forEach { (id, row) ->
+                    val profile = settings.profiles.firstOrNull { it.id == id }
+                    Text((profile?.let { it.kind.label + " · " + it.model } ?: "Removed profile") +
+                        ": ${row.attempts} synthetic attempts, ${row.observedTokens} synthetic tokens" +
+                        if (row.unknownUsage) " · Unknown usage present" else "")
+                }
                 Text("Saved profiles", style = MaterialTheme.typography.titleMedium)
                 settings.profiles.forEach { p ->
                     Card(Modifier.fillMaxWidth()) {
@@ -67,9 +113,36 @@ internal fun ProviderSettingsScreen(store: ProviderSettingsStore, onBack: () -> 
                             Text(p.kind.label + " · " + p.model)
                             Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in pending"
                                 else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
-                            OutlinedButton(onClick = { remove(p.id); message = "Profile removed from draft. Save to apply." }) { Text("Remove") }
+                            if (catalog != null) OutlinedButton(onClick = {
+                                loading = true
+                                scope.launch {
+                                    try { discovered = p.id to catalog.discover(p) }
+                                    catch (e: CancellationException) { throw e }
+                                    catch (_: Exception) { message = "Model list unavailable." }
+                                    finally { loading = false }
+                                }
+                            }) { Text("Discover models") }
+                            OutlinedButton(onClick = { remove(p.id); if (discovered?.first == p.id) discovered = null; message = "Profile removed from draft. Save to apply." }) { Text("Remove") }
                         }
                     }
+                }
+                discovered?.let { (id, models) ->
+                    val original = settings.profiles.firstOrNull { it.id == id }
+                    if (original != null && models.isNotEmpty()) {
+                        Text("Discovered models: ${models.size}")
+                        ProviderChoice("Choose model for a new profile", models) { i ->
+                            if (settings.profiles.size < 20) {
+                                val nextId = UUID.randomUUID().toString()
+                                val next = original.copy(id = nextId, model = models[i])
+                                next.validate()
+                                val key = settings.keys[id]
+                                settings = settings.copy(profiles = settings.profiles + next,
+                                    keys = if (key == null) settings.keys else settings.keys + (nextId to key))
+                                discovered = null
+                                message = "New model profile added. Select routes and save."
+                            } else message = "Profile limit reached."
+                        }
+                    } else Text("No compatible models returned.")
                 }
                 Text("Add profile", style = MaterialTheme.typography.titleMedium)
                 ProviderChoice(kind.label, ProviderKind.entries.map { it.label }) { i ->
@@ -121,7 +194,10 @@ internal fun ProviderSettingsScreen(store: ProviderSettingsStore, onBack: () -> 
                         draft.validate()
                         loading = true
                         scope.launch {
-                            try { message = ProviderRouteSimulation.run(draft) }
+                            try {
+                                message = withContext(Dispatchers.IO) { ProviderRouteSimulation.run(draft, simulationUsage) }
+                                usage = withContext(Dispatchers.IO) { simulationUsage.summary() }
+                            }
                             catch (e: CancellationException) { throw e }
                             catch (_: Exception) { message = "Configure valid planner and reviewer routes first." }
                             finally { loading = false }
