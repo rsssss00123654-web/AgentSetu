@@ -1,0 +1,372 @@
+package com.phoneuse.coding
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.Intent
+import android.net.Uri
+import android.util.AtomicFile
+import com.phoneuse.risk.RiskGuard
+import com.phoneuse.risk.RiskCategory
+import java.io.File
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Display
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import kotlinx.coroutines.*
+import kotlin.coroutines.resume
+
+/** Separate narrow session; deliberately does not initialize upstream's unrestricted AppGraph or debug receivers. */
+class MobileAgentService : AccessibilityService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var job: Job? = null
+    private var watchdog: Job? = null
+    private var session: Session? = null
+    private var relay: RelayConfig? = null
+    private var relayFinished = false
+    private var relayJournal: AtomicFile? = null
+    private var agentPanel: LinearLayout? = null
+    private var buffer: String? = null
+    private var pending: Pair<PhoneView, PhoneStep>? = null
+    private var previous = "none"
+    private var paused = false
+    private var calls = 0
+    private var deadline = 0L
+
+    internal data class Session(val apps: Set<String>, val goal: String, val ask: suspend (String) -> String)
+    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* no background event collection */ }
+    override fun onInterrupt() { stop() }
+    override fun onUnbind(intent: Intent?): Boolean { stop(); if (instance === this) instance = null; return super.onUnbind(intent) }
+    override fun onDestroy() { stop(); scope.cancel(); if (instance === this) instance = null; super.onDestroy() }
+
+    internal fun start(s: Session, first: String): Boolean {
+        if (job?.isCompleted == false || session != null || relay != null || first !in s.apps || s.apps.size !in 1..3 ||
+            s.apps.any { !MobileAgentPolicy.permittedPackage(it) || it == packageName } ||
+            s.goal.length !in 1..MobileAgentPolicy.MAX_GOAL || MobileAgentPolicy.sensitive(s.goal)) return false
+        session = s; deadline = SystemClock.elapsedRealtime() + 5 * 60_000; calls = 0
+        return try {
+            render("Open the intended conversation/workspace yourself, then ask AI. Every action requires approval.")
+            check(open(first))
+            watchdog = scope.launch {
+                while (isActive) { delay(500); if (!live()) { stop(); break } }
+            }
+            true
+        } catch (_: Exception) { stop(); false }
+    }
+
+    private fun live(): Boolean = (session != null || relay != null) && SystemClock.elapsedRealtime() < deadline &&
+        getSystemService(PowerManager::class.java)?.isInteractive == true &&
+        getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
+        agentPanel?.isAttachedToWindow == true && agentPanel?.isShown == true
+
+    private fun open(pkg: String): Boolean {
+        if (pkg !in allowedApps()) return false
+        val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
+    // Ask Android whether this display is capturable. Discard pixels immediately; no capture is saved or sent.
+    private suspend fun captureAllowed(): Boolean = withTimeoutOrNull(2500) {
+        suspendCancellableCoroutine { c ->
+            try {
+                takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        result.hardwareBuffer.close()
+                        if (c.isActive) c.resume(true)
+                    }
+                    override fun onFailure(errorCode: Int) { if (c.isActive) c.resume(false) }
+                })
+            } catch (_: Exception) { if (c.isActive) c.resume(false) }
+        }
+    } ?: false
+
+    private fun activeRoot(): AccessibilityNodeInfo {
+        val root = checkNotNull(rootInActiveWindow)
+        check(checkNotNull(root.packageName).toString() in allowedApps())
+        return root
+    }
+
+    private fun allowedApps(): Set<String> = session?.apps ?: relay?.let { setOfNotNull(it.planner.pkg,it.developer?.pkg) } ?: emptySet()
+
+    private fun read(): PhoneView {
+        check(live())
+        val root = activeRoot()
+        val pkg = checkNotNull(root.packageName).toString()
+        val nodes = mutableListOf<PhoneNode>()
+        var visited = 0
+        fun walk(n: AccessibilityNodeInfo, path: List<Int>) {
+            check(++visited <= 200 && path.size <= 30)
+            if (!n.isVisibleToUser) return
+            check(!n.isPassword && n.packageName?.toString() == pkg)
+            val label = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).distinct().joinToString(" · ")
+            check(label.length <= (if (relay != null) 4500 else MobileAgentPolicy.MAX_TEXT) && !MobileAgentPolicy.sensitive(label))
+            val rect = Rect(); n.getBoundsInScreen(rect)
+            if (label.isNotBlank() || n.isEditable || n.isScrollable)
+                nodes.add(PhoneNode(path, label, n.isClickable, n.isEditable, n.isScrollable, rect.flattenToString(), n.text?.toString().orEmpty(), n.isEnabled, n.isShowingHintText, n.viewIdResourceName.orEmpty()))
+            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, path + i) }
+        }
+        walk(root, emptyList())
+        check(nodes.isNotEmpty())
+        return PhoneView(pkg, root.windowId, nodes)
+    }
+
+    private fun render(status: String, proposal: String? = null) {
+        val wm = checkNotNull(getSystemService(WindowManager::class.java))
+        val panel = agentPanel ?: LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 8, 12, 8); setBackgroundColor(0xFFF8F5FC.toInt())
+            wm.addView(this, WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM })
+            agentPanel = this
+        }
+        panel.removeAllViews()
+        panel.addView(TextView(this).apply { text = "AgentSetu · $calls / ${if (relay != null) AutomaticUiRelay.MAX_MESSAGES else MobileAgentPolicy.MAX_STEPS}  $status"; setTextColor(0xFF191919.toInt()) })
+        if (proposal != null) panel.addView(ScrollView(this).apply {
+            addView(TextView(this@MobileAgentService).apply { text = proposal; setTextColor(0xFF191919.toInt()) })
+        }, LinearLayout.LayoutParams(-1, (120 * resources.displayMetrics.density).toInt()))
+        fun button(label: String, action: () -> Unit) {
+            panel.addView(Button(this).apply { text = label; setOnClickListener { action() } })
+        }
+        button("STOP") { stop() }
+        if (relay != null) {
+            if (!relayFinished) button(if (paused) "Resume automatic loop" else "Pause at next boundary") {
+                paused = !paused
+                render(if (paused) "Pause requested; already sent work may finish." else "Resume requested.")
+            }
+            return
+        }
+        button(if (paused) "Resume (manual)" else "Pause") {
+            if (paused && job?.isCompleted == false) return@button
+            job?.cancel(); pending = null; paused = !paused
+            render(if (paused) "Paused. An in-flight provider request may already have been delivered." else "Resumed; inspect target before asking.")
+        }
+        if (!paused && pending != null) button("Approve this exact action") { executePending() }
+        if (!paused && pending == null && job?.isCompleted != false && calls < MobileAgentPolicy.MAX_STEPS)
+            button("Read selected screen and ask AI") { ask() }
+    }
+
+    private fun ask() {
+        if (!live() || paused || job?.isCompleted == false || pending != null || calls >= MobileAgentPolicy.MAX_STEPS) return
+        val s = checkNotNull(session)
+        job = scope.launch {
+            try {
+                render("Checking screen and asking selected AI…")
+                check(captureAllowed())
+                val view = read()
+                val prompt = MobileAgentPolicy.prompt(s.goal, view, s.apps, buffer != null, previous)
+                calls++
+                val step = MobileAgentPolicy.parse(withTimeout(45_000) { s.ask(prompt) })
+                check(live() && !paused && session === s)
+                check(MobileAgentPolicy.validate(step, view, s.apps, buffer))
+                pending = view to step
+                val label = step.node?.let { view.nodes[it].label }.orEmpty()
+                val content = if (step.action == PhoneAction.PASTE) buffer else step.text
+                render("Review action · ${view.app}", "${step.action}: $label\n${content.orEmpty()}")
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { pending = null; paused = true; render("Blocked: screen, policy, budget or provider unavailable. No action sent.") }
+            finally { if (job === coroutineContext[Job]) job = null }
+        }
+    }
+
+    private fun executePending() {
+        if (!live() || paused || job?.isCompleted == false) return
+        val (view, step) = pending ?: return
+        pending = null // single-use, before any side effect; never retry unknown
+        job = scope.launch {
+            try {
+                render("Rechecking target…")
+                check(captureAllowed() && live() && read() == view)
+                check(MobileAgentPolicy.validate(step, view, checkNotNull(session).apps, buffer))
+                if (step.action == PhoneAction.DONE) {
+                    paused = true; render("AI reported done; verify actual outcome. STOP clears session."); return@launch
+                }
+                val ok = if (step.action == PhoneAction.OPEN) open(checkNotNull(step.text)) else {
+                    val spec = view.nodes[checkNotNull(step.node)]
+                    var n = activeRoot()
+                    check(n.windowId == view.window)
+                    for (i in spec.path) n = checkNotNull(n.getChild(i))
+                    check(n.isVisibleToUser && !n.isPassword && n.packageName?.toString() == view.app)
+                    val liveLabel = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).distinct().joinToString(" · ")
+                    val liveBounds = Rect(); n.getBoundsInScreen(liveBounds)
+                    check(liveLabel == spec.label && liveBounds.flattenToString() == spec.bounds &&
+                        n.isClickable == spec.click && n.isEditable == spec.edit && n.isScrollable == spec.scroll)
+                    when (step.action) {
+                        PhoneAction.CLICK -> n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        PhoneAction.SCROLL_UP -> n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                        PhoneAction.SCROLL_DOWN -> n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                        PhoneAction.TYPE, PhoneAction.PASTE -> n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                                if (step.action == PhoneAction.TYPE) checkNotNull(step.text) else checkNotNull(buffer))
+                        })
+                        PhoneAction.COPY -> { buffer = spec.label; true }
+                        else -> false
+                    }
+                }
+                check(ok)
+                previous = "${step.action} dispatched; outcome not independently verified"
+                if (job === coroutineContext[Job]) job = null
+                render("Action dispatched. Inspect result, then ask next step.")
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { paused = true; render("Action blocked or outcome unknown; inspect before manual resume.") }
+            finally { if (job === coroutineContext[Job]) job = null }
+        }
+    }
+
+    private fun record(state: String, req: RelayRequest?) {
+        val journal = checkNotNull(relayJournal)
+        val stream = journal.startWrite()
+        try {
+            stream.write(("$state ${req?.run.orEmpty()} ${req?.nonce.orEmpty()} " +
+                "${req?.role?.name.orEmpty()} ${req?.task ?: 0} ${req?.attempt ?: 0}").toByteArray())
+            journal.finishWrite(stream)
+        } catch (e: Exception) { journal.failWrite(stream); throw e }
+    }
+
+    internal fun startAutomatic(config: RelayConfig): Boolean {
+        if (session != null || relay != null || job?.isCompleted == false) return false
+        return try {
+            config.validate()
+            check(config.planner.pkg != packageName && config.developer?.pkg != packageName)
+            if (config.developer == null)
+                check(checkSelfPermission(TermuxRelay.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            relay = config; relayFinished = false; paused = false; calls = 0
+            deadline = SystemClock.elapsedRealtime() + 15 * 60_000
+            relayJournal = AtomicFile(File(filesDir,"agentsetu-ui-relay-state"))
+            record("STARTED",null)
+            render("Automatic coding relay: starting approved, bounded session.")
+            watchdog = scope.launch {
+                while (isActive) { delay(500); if (!live()) { stop(); break } }
+            }
+            job = scope.launch {
+                val loop = AutomaticUiRelay(config)
+                var req: RelayRequest? = null
+                try {
+                    while (loop.terminal == null) {
+                        while (paused) { check(live()); delay(300) }
+                        check(live() && relay === config)
+                        val next = loop.next(); req = next; calls++
+                        render("${next.role.name} · task ${next.task} · attempt ${next.attempt}")
+                        val answer = if (next.role == RelayRole.DEVELOPER && config.developer == null) {
+                            record("DISPATCH_INTENT",next)
+                            TermuxRelay.execute(this@MobileAgentService,config,next)
+                        } else {
+                            val endpoint = if (next.role == RelayRole.DEVELOPER) checkNotNull(config.developer) else config.planner
+                            exchange(endpoint,next)
+                        }
+                        check(live() && relay === config)
+                        loop.accept(next,answer)
+                        record("REPLY_ACCEPTED",next)
+                    }
+                    record("AI_REPORTED_TERMINAL",req)
+                    relayFinished = true
+                    render(checkNotNull(loop.terminal))
+                } catch (e: TimeoutCancellationException) {
+                    runCatching { record("TIMEOUT_OUTCOME_UNCONFIRMED",req) }
+                    relayFinished = true; render("Timed out. Inspect remote work. STOP; no automatic retry.")
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) {
+                    // Never repeat a send or resume an uncertain operation.
+                    runCatching { record("BLOCKED_OUTCOME_UNCONFIRMED",req) }
+                    relayFinished = true
+                    render("Blocked or delivery unknown. Inspect both apps/Termux. STOP; no automatic retry.")
+                } finally { if (job === coroutineContext[Job]) job = null }
+            }
+            true
+        } catch (_: Exception) { stop(); false }
+    }
+
+    private fun anchor(view: PhoneView, endpoint: RelayEndpoint): Boolean =
+        view.app == endpoint.pkg && view.nodes.count { !it.edit && it.label == endpoint.anchor } == 1
+
+    private fun exactControl(view: PhoneView, selector: String, edit: Boolean): PhoneNode =
+        view.nodes.single { it.edit == edit && (it.label == selector || it.viewId == selector) }
+
+    private fun safeNode(view: PhoneView, spec: PhoneNode): AccessibilityNodeInfo {
+        val root = activeRoot()
+        check(root.windowId == view.window && root.packageName?.toString() == view.app)
+        var n = root
+        for (i in spec.path) n = checkNotNull(n.getChild(i))
+        val bounds = Rect(); n.getBoundsInScreen(bounds)
+        val label = listOfNotNull(n.text?.toString(),n.contentDescription?.toString()).distinct().joinToString(" · ")
+        check(n.isVisibleToUser && n.isEnabled && !n.isPassword && n.packageName?.toString() == view.app &&
+            label == spec.label && n.text?.toString().orEmpty() == spec.rawText &&
+            bounds.flattenToString() == spec.bounds && n.isEditable == spec.edit &&
+            n.isClickable == spec.click && n.viewIdResourceName.orEmpty() == spec.viewId)
+        return n
+    }
+
+    private suspend fun checkedRead(): PhoneView {
+        check(live())
+        val before = activeRoot()
+        val pkg = before.packageName?.toString()
+        val window = before.windowId
+        check(captureAllowed() && live())
+        return read().also { check(it.app == pkg && it.window == window) }
+    }
+
+    private suspend fun exchange(endpoint: RelayEndpoint, req: RelayRequest): String = withTimeout(180_000) {
+        // Only user-configured navigation. No model-authored links or arbitrary UI clicks.
+        if (endpoint.link.isNotBlank()) {
+            startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(endpoint.link)).setPackage(endpoint.pkg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } else if (runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull() != endpoint.pkg) {
+            check(open(endpoint.pkg))
+        }
+        delay(1800)
+        while (paused) { check(live()); delay(300) }
+        val first = checkedRead()
+        check(anchor(first,endpoint))
+        check(first.nodes.none { it.label == endpoint.busy })
+        val input = exactControl(first,endpoint.input,true)
+        check(input.enabled && (input.rawText.isBlank() || input.hint))
+        check(safeNode(first,input).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,req.prompt)
+        }))
+        delay(1100)
+        while (paused) { check(live()); delay(300) }
+        val prepared = checkedRead()
+        check(anchor(prepared,endpoint) && prepared.nodes.none { it.label == endpoint.busy })
+        val draft = prepared.nodes.single { it.edit && it.path == input.path && it.rawText == req.prompt }
+        check(draft.enabled && !draft.hint)
+        val send = exactControl(prepared,endpoint.send,false)
+        check(send.click && send.enabled && RiskGuard.classify(send.label,prepared.app) == RiskCategory.SEND)
+        // Journal dispatch intent first. No subsequent send retry, even if click returns false.
+        record("DISPATCH_INTENT",req)
+        check(live() && !paused && safeNode(prepared,send).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        var previous: String? = null
+        while (true) {
+            delay(1600)
+            val observed = checkedRead()
+            check(anchor(observed,endpoint))
+            val candidate = AutomaticUiRelay.resultCandidate(req,observed.nodes)
+            val idle = observed.nodes.none { it.label == endpoint.busy } &&
+                observed.nodes.any { it.edit && it.enabled && (it.rawText.isBlank() || it.hint) }
+            if (candidate != null && idle && candidate == previous) return@withTimeout candidate
+            previous = if (idle) candidate else null
+        }
+        @Suppress("UNREACHABLE_CODE")
+        error("terminal result unavailable")
+    }
+
+    internal fun stop() {
+        job?.cancel(); watchdog?.cancel(); watchdog = null
+        if (relay != null && !relayFinished) runCatching { record("STOPPED_OUTCOME_UNCONFIRMED", null) }
+        session = null; relay = null; relayFinished = false; relayJournal = null
+        pending = null; buffer = null; paused = false; previous = "none"
+        agentPanel?.let { runCatching { getSystemService(WindowManager::class.java)?.removeView(it) } }
+        agentPanel = null
+    }
+    companion object { internal var instance: MobileAgentService? = null; private set }
+}

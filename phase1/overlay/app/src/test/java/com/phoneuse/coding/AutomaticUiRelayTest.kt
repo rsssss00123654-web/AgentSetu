@@ -1,0 +1,48 @@
+package com.phoneuse.coding
+
+import org.junit.Assert.*
+import org.junit.Test
+import kotlinx.serialization.json.*
+
+class AutomaticUiRelayTest {
+    private val planner = RelayEndpoint("com.example.chat","https://chatgpt.com/c/one","Project A","Message","Send","Stop")
+    private val developer = planner.copy(link="https://chatgpt.com/c/two",anchor="Codex A")
+    private fun loop() = AutomaticUiRelay(RelayConfig(planner,developer,"demo/repo","feat/test","Add tests"))
+    private fun reply(req: RelayRequest, decision: String, tests: String = "UNKNOWN") = buildJsonObject {
+        put("run",req.run); put("nonce",req.nonce); put("role",req.role.name); put("task",req.task)
+        put("attempt",req.attempt); put("decision",decision); put("detail","Fixture report"); put("tests",tests)
+    }.toString()
+    @Test fun planDevelopReviewAndComplete() {
+        val l=loop()
+        var r=l.next(); assertEquals(RelayRole.PLANNER,r.role); l.accept(r,reply(r,"TASK"))
+        r=l.next(); assertEquals(RelayRole.DEVELOPER,r.role); l.accept(r,reply(r,"RESULT","PASSED"))
+        r=l.next(); assertEquals(RelayRole.REVIEWER,r.role); l.accept(r,reply(r,"ACCEPT"))
+        r=l.next(); assertEquals(2,r.task); l.accept(r,reply(r,"COMPLETE")); assertNotNull(l.terminal)
+        assertTrue(runCatching { l.next() }.isFailure)
+    }
+    @Test fun failedTestsNeverAccepted() {
+        val l=loop(); var r=l.next(); l.accept(r,reply(r,"TASK"))
+        r=l.next(); l.accept(r,reply(r,"RESULT","FAILED")); r=l.next()
+        assertTrue(runCatching { l.accept(r,reply(r,"ACCEPT")) }.isFailure)
+    }
+    @Test fun staleRepliesAndEditableEchoRejected() {
+        val l=loop(); val r=l.next(); val raw=reply(r,"TASK")
+        assertNull(AutomaticUiRelay.resultCandidate(r,listOf(PhoneNode(emptyList(),raw,false,true,false,""))))
+        l.accept(r,raw); val next=l.next()
+        assertTrue(runCatching { l.accept(next,raw) }.isFailure)
+        assertTrue(runCatching { l.next() }.isFailure)
+    }
+    @Test fun correctionIsBounded() {
+        val l=loop(); var r=l.next(); l.accept(r,reply(r,"TASK"))
+        repeat(2) {
+            r=l.next(); assertEquals(it+1,r.attempt); l.accept(r,reply(r,"RESULT","FAILED"))
+            r=l.next(); l.accept(r,reply(r,"CORRECT"))
+        }
+        assertNotNull(l.terminal)
+    }
+    @Test fun ambiguousSameAppAndExternalLinksRejected() {
+        assertTrue(runCatching { RelayConfig(planner,planner,"demo/repo","feat/test","Goal").validate() }.isFailure)
+        assertTrue(runCatching { planner.copy(link="https://evil.example/c/one").validate() }.isFailure)
+        assertTrue(runCatching { RelayConfig(planner,developer,"demo/repo","main","Goal").validate() }.isFailure)
+    }
+}

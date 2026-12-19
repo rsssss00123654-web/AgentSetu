@@ -33,9 +33,11 @@ class AgentSetuActivity : ComponentActivity() {
                 var providers by remember { mutableStateOf(false) }
                 var chat by remember { mutableStateOf(false) }
                 var host by remember { mutableStateOf(false) }
+                var phoneAgent by remember { mutableStateOf(false) }
                 var plan by remember { mutableStateOf<AuthorizedPlanSession?>(null) }
                 var activationError by remember { mutableStateOf(false) }
-                val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest"
+                val mobileAgent = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent"
+                val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest" || mobileAgent
                 val active = plan
                 when {
                     providers -> ProviderSettingsScreen(providerStore, simulationUsage,
@@ -48,6 +50,7 @@ class AgentSetuActivity : ComponentActivity() {
                         } }
                     ) { providers = false }
                     host && mobileTest -> HostExecutionScreen { host = false }
+                    phoneAgent && mobileAgent && active != null -> MobileAgentScreen(providerStore, active) { phoneAgent = false }
                     chat && active != null -> MobileTestChat(providerStore, active, remember { MobileChatHistory(this) },
                         remember { ProviderUsageJournal(File(filesDir, "agentsetu-real-chat-usage")) }) { chat = false }
                     else -> WorkflowScreen(controller,
@@ -63,7 +66,8 @@ class AgentSetuActivity : ComponentActivity() {
                                     if (activationError) Text("Live setup unavailable.")
                                 } else {
                                     OutlinedButton(onClick = { chat = true }) { Text("Real AI chat") }
-                                    OutlinedButton(onClick = { plan = null }) { Text("Disable live AI test") }
+                                    if (mobileAgent) OutlinedButton(onClick = { phoneAgent = true }) { Text("Mobile AI Agent / Voice control") }
+                                    OutlinedButton(onClick = { if (mobileAgent) MobileAgentService.instance?.stop(); plan = null }) { Text("Disable live AI test") }
                                     OutlinedButton(onClick = {
                                         if (Build.VERSION.SDK_INT >= 33)
                                             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4201)
@@ -262,3 +266,4 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController,
         }
     }
 }
+

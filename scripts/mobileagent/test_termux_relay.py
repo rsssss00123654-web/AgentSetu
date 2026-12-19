@@ -1,0 +1,63 @@
+"""Offline fake Codex and local disposable git integration fixtures."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import uuid
+
+SCRIPT = Path(__file__).with_name("termux_relay.py")
+
+class TermuxRelayTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.root = self.home / ".agentsetu"
+        self.root.mkdir()
+        self.work = self.home / "workspace"
+        self.work.mkdir()
+        self.env = dict(os.environ, HOME=str(self.home))
+        for argv in (["init","-b","feat/test"],["config","user.name","fixture"],
+                     ["config","user.email","fixture@example.invalid"],["commit","--allow-empty","-m","fixture"],
+                     ["remote","add","origin","https://github.com/demo/repo.git"]):
+            subprocess.run(["git",*argv],cwd=self.work,env=self.env,check=True,capture_output=True)
+        self.codex = self.home / "fake-codex"
+        self.codex.write_text(f"#!{sys.executable}\n"+'''import json,sys
+reply=json.loads(sys.stdin.read())
+print(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(reply)}}))
+print(json.dumps({"type":"turn.completed"}))
+''')
+        self.codex.chmod(0o700)
+        self.config = {"repository":"demo/repo","branch":"feat/test","workspace":str(self.work),
+                       "codex":str(self.codex),"test_argv":[sys.executable,"-c","raise SystemExit(0)"],"ack_isolated_workspace":True}
+        self.run_id,self.nonce = str(uuid.uuid4()),str(uuid.uuid4())
+        self.reply = {"run":self.run_id,"nonce":self.nonce,"role":"DEVELOPER","task":1,"attempt":1,
+                      "decision":"RESULT","detail":"Fixture result","tests":"UNKNOWN"}
+    def call(self,repo="demo/repo"):
+        (self.root/"relay-config.json").write_text(json.dumps(self.config))
+        return subprocess.run([sys.executable,str(SCRIPT),repo,"feat/test",self.run_id,self.nonce,"1","1",
+                               json.dumps(self.reply)],env=self.env,capture_output=True,text=True,timeout=15)
+    def test_actual_fake_test_result_and_duplicate_block(self):
+        r=self.call(); self.assertEqual(r.returncode,0,r.stderr)
+        self.assertEqual(json.loads(r.stdout)["tests"],"PASSED")
+        self.assertNotEqual(self.call().returncode,0)
+    def test_failed_test_overrides_model_claim(self):
+        self.config["test_argv"]=[sys.executable,"-c","raise SystemExit(1)"]
+        self.reply["tests"]="PASSED"
+        r=self.call(); self.assertEqual(r.returncode,0,r.stderr)
+        self.assertEqual(json.loads(r.stdout)["tests"],"FAILED")
+    def test_wrong_scope_never_dispatches(self):
+        self.assertNotEqual(self.call(repo="wrong/repo").returncode,0)
+        self.assertFalse((self.root/"relay-intents").exists())
+    def test_wrong_nonce_blocks_result(self):
+        self.reply["nonce"]=str(uuid.uuid4())
+        self.assertNotEqual(self.call().returncode,0)
+    def test_isolation_ack_required(self):
+        self.config["ack_isolated_workspace"]=False
+        self.assertNotEqual(self.call().returncode,0)
+
+if __name__=="__main__":
+    unittest.main()
