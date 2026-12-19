@@ -117,6 +117,8 @@ class Host:
         self.db.execute("CREATE TABLE IF NOT EXISTS job (id TEXT PRIMARY KEY, body TEXT NOT NULL)")
         self.db.commit()
         self.guard = threading.RLock()
+        self.condition = threading.Condition(self.guard)
+        self.relay_pending = None
         self.stop = threading.Event()
         self.thread = None
         self.env = {"PATH": os.defpath, "LANG": "C.UTF-8", "HOME": str(self.codex_home.parent),
@@ -126,7 +128,8 @@ class Host:
         self.validate_scope()
         old = self.status()
         if old and old["state"] in ("RUNNING", "PUBLISHING", "STOP_REQUESTED"):
-            self.update(old, state="UNKNOWN", reason="Host restarted; inspect workspace and remote before any new run")
+            self.update(old, state="UNKNOWN", reason="Host restarted; inspect workspace and remote before any new run",
+                        **({"paused":False,"pauseRequested":False,"relayId":""} if old.get("automatic") else {}))
     def close(self):
         self.stop.set()
         if self.thread:
@@ -164,7 +167,8 @@ class Host:
         fields = {"id","repository","branch","goal"}
         if correction: fields |= {"previousId","digest"}
         if automatic: fields |= {"criteria","allowedPaths","maxTasks","approved"}
-        require(set(body) == fields and not (automatic and correction), "wrong request fields")
+        optional = {"plannerMode","tokenBudget","estimatedBudgetMicros","inputRateMicros","outputRateMicros","strictMoney"} if automatic else set()
+        require(fields <= set(body) <= fields | optional and not (automatic and correction), "wrong request fields")
         if automatic:
             from automatic_loop import validate_config
             validate_config(body)
@@ -193,8 +197,14 @@ class Host:
                                "state": "RUNNING", "attempt": 2 if correction else 1, "reason": "Codex task reserved", "paths": [], "digest": "",
                                "testExit": None, "codexExit": None, "commit": "",
                                **({"automatic":True,"loopPhase":"PRECHECK","taskNumber":0,
-                                   "modelCalls":0,"checkpoints":[],"maxTasks":body["maxTasks"]} if automatic else {})})
+                                   "modelCalls":0,"checkpoints":[],"maxTasks":body["maxTasks"],
+                                   "pauseRequested":False,"paused":False,"relayId":"",
+                                   "plannerMode":body.get("plannerMode","HOST"),
+                                   "tokenBudget":body.get("tokenBudget",500000),"inputTokens":0,"outputTokens":0,
+                                   "usageUnknown":False,"estimatedBudgetMicros":body.get("estimatedBudgetMicros",0),
+                                   "estimatedMicros":0} if automatic else {})})
             self.stop.clear()
+            self.relay_pending = None
             if automatic:
                 from automatic_loop import run_loop
                 self.thread = threading.Thread(target=run_loop, args=(self,row,body), daemon=True)
@@ -263,6 +273,30 @@ class Host:
             require(row and row["id"] == identifier and row["state"] in ("RUNNING","STOP_REQUESTED"), "no matching active task")
             self.stop.set()
             return self.update(row,state="STOP_REQUESTED",reason="Stop requested; wait for local process cleanup")
+    def pause_control(self, body, pause):
+        require(set(body) == {"id"}, "wrong pause fields")
+        with self.condition:
+            row = self.status()
+            require(row and row.get("automatic") and row["id"] == body["id"] and row["state"] == "RUNNING", "no active automatic run")
+            row = self.update(row, pauseRequested=pause)
+            self.condition.notify_all()
+            return row
+    def relay(self, body, reply=False):
+        require(set(body) == ({"id","relayId","response","approved"} if reply else {"id","relayId"}), "wrong relay fields")
+        with self.condition:
+            row = self.status()
+            pending = self.relay_pending
+            require(row and row["state"] == "RUNNING" and pending and row["id"] == body["id"]
+                    and row.get("relayId") == body["relayId"] == pending["relayId"], "relay identity mismatch")
+            if not reply:
+                require(pending["response"] is None, "relay already answered")
+                return {"id":row["id"],"relayId":pending["relayId"],"prompt":pending["prompt"]}
+            require(not row.get("pauseRequested") and not row.get("paused") and pending["response"] is None
+                    and body["approved"] is True and isinstance(body["response"],str)
+                    and 0 < len(body["response"]) <= 8000, "relay reply refused")
+            pending["response"] = body["response"]
+            self.condition.notify_all()
+            return row
     def review(self, body):
         require(set(body) == {"id","digest"}, "wrong review fields")
         with self.guard:
@@ -331,7 +365,7 @@ def make_handler(host, secret):
             try:
                 if method == "GET" and self.path == "/v1/status":
                     self.response(200,{"scope":host.scope(),"job":host.status()}); return
-                if method != "POST" or self.path not in ("/v1/task","/v1/correct","/v1/stop","/v1/publish","/v1/review","/v1/auto"):
+                if method != "POST" or self.path not in ("/v1/task","/v1/correct","/v1/stop","/v1/publish","/v1/review","/v1/auto","/v1/pause","/v1/resume","/v1/relay","/v1/relay-reply"):
                     self.response(404,{"error":"Unknown route"}); return
                 require(self.headers.get("Transfer-Encoding") is None and self.headers.get("Content-Type","").split(";")[0].strip() == "application/json","invalid headers")
                 size = int(self.headers.get("Content-Length","0"))
@@ -340,6 +374,10 @@ def make_handler(host, secret):
                 if self.path in ("/v1/task","/v1/correct","/v1/auto"): row = host.submit(data, correction=self.path == "/v1/correct", automatic=self.path == "/v1/auto")
                 elif self.path == "/v1/stop":
                     require(set(data) == {"id"},"invalid stop"); row = host.request_stop(data["id"])
+                elif self.path in ("/v1/pause","/v1/resume"): row = host.pause_control(data,self.path == "/v1/pause")
+                elif self.path == "/v1/relay":
+                    self.response(200,host.relay(data)); return
+                elif self.path == "/v1/relay-reply": row = host.relay(data,reply=True)
                 elif self.path == "/v1/review":
                     self.response(200,host.review(data)); return
                 else: row = host.publish(data)
@@ -382,4 +420,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
