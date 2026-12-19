@@ -25,6 +25,24 @@ class HostContractTest {
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(loopPhase="REVIEWER")).validate() }
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(checkpoints=listOf(checkpoint.copy(task=2)))).validate() }
     }
+    @Test fun completionRejectsUnaccountedOrOverBudgetUsage() {
+        val checkpoint = HostCheckpoint(1, "f".repeat(64), job.digest, 1)
+        val complete = job.copy(automatic=true,loopPhase="COMPLETE",taskNumber=2,maxTasks=3,
+            modelCalls=5,checkpoints=listOf(checkpoint),tokenBudget=100,inputTokens=40,outputTokens=20)
+        HostStatus(scope,complete).validate()
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(usageUnknown=true)).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(outputTokens=70)).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(paused=true)).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(estimatedBudgetMicros=10,estimatedMicros=11)).validate() }
+    }
+    @Test fun onlyExactChatGptConversationOriginsAccepted() {
+        assertTrue(validProjectConversation("https://chatgpt.com/g/g-p-fixture/c/conversation-id"))
+        assertTrue(validProjectConversation("https://chatgpt.com/c/conversation-id"))
+        assertFalse(validProjectConversation("https://chatgpt.com.evil.invalid/c/conversation-id"))
+        assertFalse(validProjectConversation("https://evil.invalid@chatgpt.com/c/conversation-id"))
+        assertFalse(validProjectConversation("https://chatgpt.com/c/conversation-id?other=1"))
+        assertFalse(validProjectConversation("https://chatgpt.com/g/g-p-fixture"))
+    }
     @Test fun onlyExplicitFeatureBranchIsValid() {
         assertThrows(IllegalArgumentException::class.java) { scope.copy(branch="main").validate() }
         assertThrows(IllegalArgumentException::class.java) { scope.copy(branch="feat/../main").validate() }
@@ -37,3 +55,4 @@ class HostContractTest {
         assertThrows(IllegalArgumentException::class.java) { HostClient("https://example.invalid","short") }
     }
 }
+
