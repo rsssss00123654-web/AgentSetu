@@ -31,7 +31,7 @@ python3 scripts/host/agentsetu_host.py \
 - TLS + bearer, strict fixed routes and bounded JSON, no redirects on mobile, no raw shell/API-token forwarding. The bearer is session-only on Android. No mobile verification or host deployment was performed during implementation.
 - One active job, durable SQLite submit/publish intent, UUID duplicate detection, up to 100 records, bounded output/time and max one correction tied to prior evidence. A host restart in active/publish/stop state becomes UNKNOWN. No automatic retries/resume or silent recovery; reconcile the disposable workspace and actual remote, preserve journal for audit, then explicitly start another owner-controlled session if needed.
 - Host collects changed tracked/untracked file paths and a base/content/mode SHA-256, confirms unchanged HEAD/scope and checks test exit separately from Codex's JSONL completion event. This is not a guarantee of correctness. Diff preview is explicitly fetched, may omit full binary details or be truncated, and is not stored on Android. Never include unrelated confidential files in the worktree.
-- STOP terminates the local process group and disables subsequent automatic work; orphan processes, remote completion, native sandbox, authentication and OS isolation need real acceptance. Test runner must independently isolate code. No automatic planner/reviewer loop or background real Codex execution is activated; this is a user-controlled host route. The existing simulation and real AI chat remain separate.
+- STOP terminates the local process group and disables subsequent automatic work; orphan processes, remote completion, native sandbox, authentication and OS isolation need real acceptance. Test runner must independently isolate code. The optional automatic loop below is separately owner-started on the host; the normal offline preview and real AI chat remain separate.
 - Git branch publication is a distinct approval; no force, no automatic merge. No PR/CI automation in the host at this stage.
 
 ## Offline tests
@@ -41,3 +41,55 @@ python3 -m unittest discover -s scripts/host -v
 ```
 
 CI runs fixture tests without provider/GitHub secrets. Android contract tests compile in both existing builds; the host UI is reachable only under the separate mobile-test app identity.
+
+
+
+## Automatic Planner → Developer → Reviewer (experimental)
+
+In the mobile-test host screen, connect and verify the repository/feature branch.
+Select **Automatic planner → developer → reviewer**, enter the bounded goal,
+explicit completion criteria and allowed file/directory prefixes, then consent.
+The existing manual task route remains available. No extra server is required.
+
+The host uses fresh ephemeral CLI turns with its pinned, owner-selected model:
+planner and reviewer are read-only; developer is workspace-write with network
+disabled and approval escalation forbidden. This is the supported host-model
+route, NOT orchestration of an existing ChatGPT Project/conversation or arbitrary
+provider fallback. Live CLI event shape, entitlement and native sandbox enforcement
+must be confirmed in the disposable mobile acceptance test.
+
+The supervisor reserves call intent before each turn and verifies the actual
+repository, unchanged branch/HEAD, clean index, allowed changed paths and
+content digest at phase boundaries. It rejects duplicate normalized objectives,
+incorrect task/attempt/run IDs, wrong evidence digests, malformed output,
+unconfirmed completion, repeated identical evidence and review acceptance
+of failed configured tests. The reviewer may request one correction for a task.
+Checkpoints are durable cumulative diff hashes, not commits; prior accepted
+work remains in the worktree for the next task. On explicit planner completion,
+the trusted test runner runs again and a separate final read-only reviewer must
+accept project criteria on the same evidence. The owner still reviews the full
+cumulative diff and separately approves commit/push, if enabled. No automatic
+PR creation, merge, release or deployment.
+
+Limits: 1–3 tasks, one correction each, max 17 reserved model calls, 30-minute
+loop deadline checked at each boundary (process cleanup/Git checks may extend it).
+Calls may incur provider charges; this is a request-count limit, not a token or
+currency spend guarantee. Code review is advisory AI assessment plus actual
+Git/test evidence, not proof of correctness. Path prefixes constrain observable
+changes; they are not an OS-level access sandbox and cannot detect transient or
+ignored-file writes. Dedicated disposable host, native sandbox and isolated
+trusted test runner remain mandatory. No unrelated secrets or data on the host.
+
+The loop continues on the host when the phone disconnects. Status includes phase,
+task, reserved call count and accepted evidence hashes. STOP prevents new calls
+and interrupts local processes; it does not prove provider cancellation. A lost
+host process or ambiguous result becomes UNKNOWN and requires owner inspection;
+no automatic restart or retry. A blocked or stopped run preserves its worktree.
+The current release does not support safe automated pause/resume, arbitrary
+provider selection for host roles, configurable token budget, or existing-chat
+relay. These and physical-device/account verification remain open; do not claim
+full production readiness. For live acceptance start on a new disposable feature
+branch with push disabled, test two tasks, a correction, completion, STOP and
+reconnect, then verify host evidence and mobile display before enabling publishing.
+
+Fixture verification: python3 -m unittest discover -s scripts/host -v

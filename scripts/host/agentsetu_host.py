@@ -160,8 +160,14 @@ class Host:
                             (row["id"], json.dumps(row, ensure_ascii=True)))
             self.db.commit()
             return row
-    def submit(self, body, correction=False):
-        require(set(body) == ({"id","repository","branch","goal","previousId","digest"} if correction else {"id","repository","branch","goal"}), "wrong request fields")
+    def submit(self, body, correction=False, automatic=False):
+        fields = {"id","repository","branch","goal"}
+        if correction: fields |= {"previousId","digest"}
+        if automatic: fields |= {"criteria","allowedPaths","maxTasks","approved"}
+        require(set(body) == fields and not (automatic and correction), "wrong request fields")
+        if automatic:
+            from automatic_loop import validate_config
+            validate_config(body)
         identifier, goal = body["id"], body["goal"]
         require(isinstance(identifier, str) and ID_RE.fullmatch(identifier) and str(uuid.UUID(identifier)) == identifier, "invalid request ID")
         require(body["repository"] == self.repo and body["branch"] == self.branch, "scope mismatch")
@@ -176,7 +182,7 @@ class Host:
             require(self.db.execute("SELECT count(*) FROM job").fetchone()[0] < 100, "host journal limit reached")
             base = self.validate_scope()
             if correction:
-                require(existing and existing["state"] in ("READY_FOR_REVIEW", "FAILED") and existing["id"] == body["previousId"]
+                require(existing and not existing.get("automatic") and existing["state"] in ("READY_FOR_REVIEW", "FAILED") and existing["id"] == body["previousId"]
                         and existing["digest"] == body["digest"] and existing["digest"] and existing["attempt"] == 1
                         and existing["base"] == base and self.evidence(base) == (existing["paths"],existing["digest"]), "correction not authorized")
             else:
@@ -185,9 +191,15 @@ class Host:
             row = self.update({"id": identifier, "repository": self.repo, "branch": self.branch,
                                "base": base, "goalHash": hashlib.sha256(json.dumps(body,sort_keys=True).encode()).hexdigest(),
                                "state": "RUNNING", "attempt": 2 if correction else 1, "reason": "Codex task reserved", "paths": [], "digest": "",
-                               "testExit": None, "codexExit": None, "commit": ""})
+                               "testExit": None, "codexExit": None, "commit": "",
+                               **({"automatic":True,"loopPhase":"PRECHECK","taskNumber":0,
+                                   "modelCalls":0,"checkpoints":[],"maxTasks":body["maxTasks"]} if automatic else {})})
             self.stop.clear()
-            self.thread = threading.Thread(target=self.execute, args=(row,goal), daemon=True)
+            if automatic:
+                from automatic_loop import run_loop
+                self.thread = threading.Thread(target=run_loop, args=(self,row,body), daemon=True)
+            else:
+                self.thread = threading.Thread(target=self.execute, args=(row,goal), daemon=True)
             self.thread.start()
             return row
     def evidence(self, base):
@@ -319,13 +331,13 @@ def make_handler(host, secret):
             try:
                 if method == "GET" and self.path == "/v1/status":
                     self.response(200,{"scope":host.scope(),"job":host.status()}); return
-                if method != "POST" or self.path not in ("/v1/task","/v1/correct","/v1/stop","/v1/publish","/v1/review"):
+                if method != "POST" or self.path not in ("/v1/task","/v1/correct","/v1/stop","/v1/publish","/v1/review","/v1/auto"):
                     self.response(404,{"error":"Unknown route"}); return
                 require(self.headers.get("Transfer-Encoding") is None and self.headers.get("Content-Type","").split(";")[0].strip() == "application/json","invalid headers")
                 size = int(self.headers.get("Content-Length","0"))
                 require(0 < size <= MAX_REQUEST,"invalid request size")
                 data = json_object(self.rfile.read(size))
-                if self.path in ("/v1/task","/v1/correct"): row = host.submit(data, correction=self.path == "/v1/correct")
+                if self.path in ("/v1/task","/v1/correct","/v1/auto"): row = host.submit(data, correction=self.path == "/v1/correct", automatic=self.path == "/v1/auto")
                 elif self.path == "/v1/stop":
                     require(set(data) == {"id"},"invalid stop"); row = host.request_stop(data["id"])
                 elif self.path == "/v1/review":
@@ -370,3 +382,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

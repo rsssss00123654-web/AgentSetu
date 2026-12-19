@@ -13,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -26,6 +28,9 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf<HostStatus?>(null) }
     var review by remember { mutableStateOf<HostReview?>(null) }
     var goal by remember { mutableStateOf("") }
+    var automatic by remember { mutableStateOf(false) }
+    var criteria by remember { mutableStateOf("") }
+    var allowedPaths by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
     var publishConsent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -47,7 +52,7 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
         scope.launch {
             try {
                 update(withContext(Dispatchers.IO) { connected.request(action,payload) })
-                if (action == "task" || action == "correct") goal = ""
+                if (action == "task" || action == "correct" || action == "auto") goal = ""
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { uncertain = true; notice = "Host result unconfirmed. Refresh status; do not resend blindly." }
             finally { busy = false; consent = false; publishConsent = false }
@@ -90,6 +95,14 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                     Text("Task: " + it.id)
                     Text(it.state + " · Attempt " + it.attempt)
                     Text(it.reason)
+                    if (it.automatic) {
+                        Text("Automatic loop: " + it.loopPhase + " · Task " + it.taskNumber)
+                        Text("Accepted checkpoints: " + it.checkpoints.size + " / " + it.maxTasks)
+                        Text("Model calls reserved: " + it.modelCalls + " / 17")
+                        it.checkpoints.forEach { checkpoint ->
+                            Text("Task " + checkpoint.task + " · evidence " + checkpoint.digest.take(12))
+                        }
+                    }
                     Text("Base: " + it.base)
                     if (it.digest.isNotEmpty()) Text("Evidence SHA-256: " + it.digest)
                     if (it.testExit != null) Text("Configured test exit: " + it.testExit)
@@ -116,18 +129,34 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                             call("stop", buildJsonObject { put("id",it.id) })
                         }) { Text("STOP local execution") }
                 }
-                val correction = job != null && job.state in setOf("READY_FOR_REVIEW","FAILED") && job.attempt == 1 && job.digest.isNotEmpty()
+                val correction = job != null && !job.automatic && job.state in setOf("READY_FOR_REVIEW","FAILED") && job.attempt == 1 && job.digest.isNotEmpty()
                 if (job == null || job.state == "PUSHED" || correction) {
                     OutlinedTextField(goal, { goal = it.take(4000); consent = false }, label = { Text(if (correction) "Correction request" else "Coding task and acceptance criteria") }, minLines = 4, modifier = Modifier.fillMaxWidth())
-                    Row { Checkbox(consent,{ consent = it }); Text("Approve bounded execution on this feature branch.") }
-                    Button(enabled = !busy && !uncertain && consent && goal.isNotBlank(), onClick = {
+                    if (!correction) {
+                        Row { Checkbox(automatic, { automatic = it; consent = false }); Text("Automatic planner → developer → reviewer") }
+                        if (automatic) {
+                            OutlinedTextField(criteria, { criteria = it.take(1800); consent = false },
+                                label = { Text("Project completion criteria") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(allowedPaths, { allowedPaths = it.take(1800); consent = false },
+                                label = { Text("Allowed files/directories (one per line)") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                            Text("Up to 3 tasks, one correction each, 17 model calls and 30 minutes. Runs on host even if you leave this screen. No automatic commit, push or merge.")
+                        }
+                    }
+                    val prefixes = allowedPaths.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                    val auto = automatic && !correction
+                    Row { Checkbox(consent,{ consent = it }); Text("Approve bounded execution and potential model usage on this feature branch.") }
+                    Button(enabled = !busy && !uncertain && consent && goal.isNotBlank() && (!auto || (criteria.isNotBlank() && prefixes.size in 1..12)), onClick = {
                         val id = UUID.randomUUID().toString()
-                        call(if (correction) "correct" else "task", buildJsonObject {
+                        call(if (correction) "correct" else if (auto) "auto" else "task", buildJsonObject {
                             put("id",id); put("repository",current.scope.repository); put("branch",current.scope.branch); put("goal",goal)
                             if (correction && job != null) { put("previousId",job.id); put("digest",job.digest) }
+                            if (auto) {
+                                put("criteria",criteria); put("allowedPaths",JsonArray(prefixes.map { JsonPrimitive(it) }))
+                                put("maxTasks",3); put("approved",true)
+                            }
                         })
                         consent = false
-                    }) { Text(if (correction) "Submit one correction" else "Execute Codex task") }
+                    }) { Text(if (correction) "Submit one correction" else if (auto) "Start automatic coding loop" else "Execute Codex task") }
                 }
                 if (job?.state == "READY_FOR_REVIEW" && current.scope.allowPush) {
                     Text("Review the actual diff on your host first. A passed test alone is not approval.")
@@ -142,3 +171,4 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
         if (notice.isNotBlank()) Text(notice, color = MaterialTheme.colorScheme.error)
     }
 }
+
