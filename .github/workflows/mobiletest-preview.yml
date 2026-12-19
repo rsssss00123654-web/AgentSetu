@@ -1,0 +1,67 @@
+name: Mobile test preview
+
+on:
+  pull_request:
+    paths:
+      - 'phase1/**'
+      - 'scripts/phase1/**'
+      - 'scripts/mobiletest/**'
+      - 'scripts/phase4/**'
+      - 'scripts/phase0/dependency_inventory.init.gradle'
+      - 'docs/audit/evidence/**'
+      - '.github/workflows/mobiletest-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobiletest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobiletest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: joungminsung/OpenPhoneUse
+          ref: de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with:
+          cache-read-only: true
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools platforms;android-37.0'
+      - name: Materialize mobile test preview
+        run: bash scripts/mobiletest/materialize.sh baseline
+      - name: Build and test
+        working-directory: baseline
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+      - name: Verify merged component and permission allowlist
+        run: |
+          python3 scripts/mobiletest/check_manifest.py baseline/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
+      - name: Record test totals and APK checksum
+        run: |
+          python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum baseline/app/build/outputs/apk/debug/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload test reports (no APK distribution)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mobiletest-evidence
+          path: |
+            baseline/app/build/test-results/testDebugUnitTest/
+            baseline/app/build/reports/lint-results-debug.*
+            baseline/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
+          if-no-files-found: warn

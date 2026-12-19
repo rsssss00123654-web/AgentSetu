@@ -22,7 +22,7 @@ internal fun ProviderSettingsScreen(
     store: ProviderSettingsStore,
     simulationUsage: ProviderUsageJournal,
     authorizedPlan: AuthorizedPlanSession? = null,
-    catalog: ModelDiscovery? = null,
+    catalogFactory: ((ProviderSettings) -> ModelDiscovery)? = null,
     openLoginBrowser: ((String) -> Unit)? = null,
     onBack: () -> Unit,
 ) {
@@ -69,7 +69,7 @@ internal fun ProviderSettingsScreen(
                 OutlinedButton(onClick = { apiKey = ""; onBack() }, enabled = !loading) { Text("Back") }
                 Text("AI providers", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
             }
-            Text(if (authorizedPlan == null && catalog == null) "Offline configuration. No provider requests or paid usage. Configure planner and reviewer; Codex execution is separate." else "Authorized provider setup. Model discovery and account operations may contact the selected provider. Codex execution is separate.")
+            Text(if (authorizedPlan == null && catalogFactory == null) "Offline configuration. No provider requests or paid usage. Configure planner and reviewer; Codex execution is separate." else "Authorized provider setup. Model discovery and account operations may contact the selected provider. Codex execution is separate.")
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!loading && !failed) {
                 // These controls are absent in the current offline launcher. A later reviewed
@@ -111,12 +111,12 @@ internal fun ProviderSettingsScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(p.kind.label + " · " + p.model)
-                            Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in pending"
+                            Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in: ${planState?.name ?: "not enabled"}"
                                 else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
-                            if (catalog != null) OutlinedButton(onClick = {
+                            if (catalogFactory != null) OutlinedButton(onClick = {
                                 loading = true
                                 scope.launch {
-                                    try { discovered = p.id to catalog.discover(p) }
+                                    try { discovered = p.id to catalogFactory(settings).discover(p) }
                                     catch (e: CancellationException) { throw e }
                                     catch (_: Exception) { message = "Model list unavailable." }
                                     finally { loading = false }
@@ -212,7 +212,7 @@ internal fun ProviderSettingsScreen(
                         scope.launch {
                             try {
                                 withContext(Dispatchers.IO) { store.save(next) }
-                                settings = next; apiKey = ""; message = "Encrypted configuration saved. Live verification remains disabled."
+                                settings = next; apiKey = ""; message = "Encrypted configuration saved."
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { message = "Save failed. No live request was made." }
                             finally { loading = false }

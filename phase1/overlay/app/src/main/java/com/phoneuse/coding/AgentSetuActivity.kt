@@ -1,6 +1,11 @@
 package com.phoneuse.coding
 
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import kotlinx.coroutines.delay
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -26,15 +31,59 @@ class AgentSetuActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var providers by remember { mutableStateOf(false) }
-                if (providers) ProviderSettingsScreen(providerStore, simulationUsage) { providers = false }
-                else WorkflowScreen(controller) { providers = true }
+                var chat by remember { mutableStateOf(false) }
+                var plan by remember { mutableStateOf<AuthorizedPlanSession?>(null) }
+                var activationError by remember { mutableStateOf(false) }
+                val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest"
+                val active = plan
+                when {
+                    providers -> ProviderSettingsScreen(providerStore, simulationUsage,
+                        authorizedPlan = active,
+                        catalogFactory = active?.let { session -> { settings: ProviderSettings -> ModelDiscovery.prepare(settings, session, true) } },
+                        openLoginBrowser = active?.let { { url: String ->
+                            val uri = Uri.parse(url)
+                            require(uri.scheme == "https" && uri.host == "auth.openai.com" && uri.userInfo == null)
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        } }
+                    ) { providers = false }
+                    chat && active != null -> MobileTestChat(providerStore, active, remember { MobileChatHistory(this) },
+                        remember { ProviderUsageJournal(File(filesDir, "agentsetu-real-chat-usage")) }) { chat = false }
+                    else -> WorkflowScreen(controller,
+                        mobileTestControls = if (mobileTest) {
+                            {
+                                if (active == null) {
+                                    Text("Mobile test build. Live requests require your explicit consent.")
+                                    OutlinedButton(onClick = {
+                                        try { plan = AuthorizedPlanSession.prepare(this, approved = true) }
+                                        catch (_: Exception) { activationError = true }
+                                    }) { Text("Enable live AI test for this session") }
+                                    if (activationError) Text("Live setup unavailable.")
+                                } else {
+                                    OutlinedButton(onClick = { chat = true }) { Text("Real AI chat") }
+                                    OutlinedButton(onClick = { plan = null }) { Text("Disable live AI test") }
+                                    OutlinedButton(onClick = {
+                                        if (Build.VERSION.SDK_INT >= 33)
+                                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4201)
+                                        else MockNotifications.show(this, WorkflowPhase.READY, true)
+                                    }) { Text("Enable / test notifications") }
+                                }
+                            }
+                        } else null,
+                        enqueueBackground = if (mobileTest && active != null) { snapshot ->
+                            BackgroundMockExecution.enqueue(this, snapshot, deviceVerified = true)
+                        } else null
+                    ) { providers = true }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WorkflowScreen(controller: CoroutineWorkflowController, openProviders: () -> Unit) {
+private fun WorkflowScreen(controller: CoroutineWorkflowController,
+    mobileTestControls: (@Composable () -> Unit)? = null,
+    enqueueBackground: ((WorkflowSnapshot) -> Unit)? = null,
+    openProviders: () -> Unit) {
     var repository by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("main") }
     var goal by remember { mutableStateOf("") }
@@ -60,6 +109,14 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController, openProvider
     fun publish(next: WorkflowSnapshot) {
         val current = state
         if (current == null || next.version >= current.version) state = next
+    }
+    LaunchedEffect(enqueueBackground != null) {
+        if (enqueueBackground != null) while (true) {
+            delay(1000)
+            if (!busy && !stopping) try { controller.snapshot()?.let { publish(it) } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { storageUnavailable = true; issue = "Background state unavailable." }
+        }
     }
     fun emergencyStop(runId: String) {
         if (stopping || storageUnavailable) return
@@ -89,7 +146,8 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController, openProvider
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("AgentSetu", style = MaterialTheme.typography.headlineMedium)
-            Text("Offline workflow preview — simulation only", color = MaterialTheme.colorScheme.primary)
+            Text("Local coding workflow — simulation only", color = MaterialTheme.colorScheme.primary)
+            if (!busy && !stopping) mobileTestControls?.invoke()
             OutlinedButton(enabled = !busy && !stopping && !storageUnavailable && (state == null || state?.terminal == true), onClick = openProviders) { Text("AI provider settings") }
             OutlinedButton(enabled = !busy && !stopping && !storageUnavailable, onClick = {
                 if (history != null) history = null
@@ -155,6 +213,15 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController, openProvider
                                 onClick = { runAction { AutoMockRunner(controller).run(s) { publish(it) } } }) {
                                 Text("Run automatically to next approval")
                             }
+                            if (enqueueBackground != null) OutlinedButton(
+                                enabled = !busy && !stopping && !storageUnavailable &&
+                                    s.phase in setOf(WorkflowPhase.READY, WorkflowPhase.RUNNING, WorkflowPhase.REVIEWING),
+                                onClick = {
+                                    try {
+                                        enqueueBackground(s)
+                                        issue = "Background mock queued; Android controls scheduling. Do not advance manually while queued."
+                                    } catch (_: Exception) { issue = "Background queue unavailable." }
+                                }) { Text("Queue background mock test") }
                             s.approval?.let { ticket ->
                                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

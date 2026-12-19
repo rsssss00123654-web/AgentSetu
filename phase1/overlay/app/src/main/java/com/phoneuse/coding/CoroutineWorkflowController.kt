@@ -13,6 +13,7 @@ class CoroutineWorkflowController(
 ) {
     private val mutex = Mutex()
     private suspend fun <T> call(action: () -> T): T = mutex.withLock { withContext(dispatcher) { action() } }
+    suspend fun snapshot() = call { core.snapshot() }
     suspend fun recover() = call { core.recover() }
     suspend fun start(scope: ProjectScope) = call { core.start(scope) }
     suspend fun step() = call { core.step() }

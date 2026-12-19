@@ -67,11 +67,30 @@ class Phase2ModelAdapter internal constructor(
         return Result(ReviewDecision(s.runId, s.task, s.attempt, verdict), turn.usage)
     }
 
+    /** Advisory chat only, with bounded same-profile conversation context and no tools. */
+    internal suspend fun chat(prompt: String, previous: List<MobileChatTurn>): Result<String> {
+        require(prompt.isNotBlank() && prompt.length <= 4000)
+        val context = previous.takeLast(3).flatMap {
+            listOf(InputItem.UserText(it.prompt), InputItem.AssistantText(it.answer))
+        }
+        val items = if (context.sumOf { when (it) {
+            is InputItem.UserText -> it.text.length
+            is InputItem.AssistantText -> it.text.length
+            else -> 0
+        } } + prompt.length <= 16_000) context else emptyList()
+        val turn = askItems("Respond to the user in plain text. You have no tools and cannot execute actions.", items + InputItem.UserText(prompt))
+        return Result(text(turn), turn.usage)
+    }
+
     private suspend fun ask(instructions: String, input: String): ModelTurn {
         require(input.length <= 16_000)
+        return askItems(instructions, listOf(InputItem.UserText(input)))
+    }
+
+    private suspend fun askItems(instructions: String, input: List<InputItem>): ModelTurn {
         val preview = ModelStreamPreview(streamProgress, streamText)
         val turn = try {
-            withTimeout(timeoutMs) { client.next(instructions, listOf(InputItem.UserText(input)), emptyList(), preview::delta) }
+            withTimeout(timeoutMs) { client.next(instructions, input, emptyList(), preview::delta) }
         } catch (e: CancellationException) { throw e }
         catch (e: ModelException) {
             // Do not repeat a partial/ambiguous request. Only definite HTTP rejection
