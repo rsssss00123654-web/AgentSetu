@@ -22,10 +22,22 @@ class CodingOrchestrator(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     fun snapshot() = store.load()
+    fun history() = store.history()
     @Synchronized fun start(scope: ProjectScope) = store.create(scope, UUID.randomUUID().toString(), now())
 
-    @Synchronized fun step(): WorkflowSnapshot {
+    @Synchronized fun stepExpected(runId: String, version: Long): WorkflowSnapshot {
+        return stepBound(runId, version)
+    }
+
+    @Synchronized fun step(): WorkflowSnapshot = stepBound(null, null)
+
+    private fun stepBound(runId: String?, version: Long?): WorkflowSnapshot {
         val s = checkNotNull(store.load())
+        if (runId != null) {
+            check(s.runId == runId) { "Stale automatic step" }
+            if (s.phase == WorkflowPhase.STOPPED) return s
+            check(s.version == version) { "Stale automatic step" }
+        }
         if (s.terminal || s.phase == WorkflowPhase.PAUSED) return s
         if (s.phase == WorkflowPhase.AWAITING_APPROVAL) {
             if (expired(s) || !checkNotNull(s.approval).matches(s, now())) return fail(s, "Approval expired")

@@ -13,9 +13,12 @@ class CoroutineWorkflowController(
 ) {
     private val mutex = Mutex()
     private suspend fun <T> call(action: () -> T): T = mutex.withLock { withContext(dispatcher) { action() } }
+    suspend fun snapshot() = call { core.snapshot() }
     suspend fun recover() = call { core.recover() }
     suspend fun start(scope: ProjectScope) = call { core.start(scope) }
     suspend fun step() = call { core.step() }
+    suspend fun stepExpected(runId: String, version: Long) = call { core.stepExpected(runId, version) }
+    suspend fun history() = call { core.history() }
     suspend fun pause() = call { core.pause() }
     suspend fun resume() = call { core.resume() }
     suspend fun approve(runId: String, version: Long, ticketId: String) = call { core.approve(runId, version, ticketId) }

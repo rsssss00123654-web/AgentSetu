@@ -8,9 +8,9 @@ import com.phoneuse.model.Usage
 
 /** Exercise the same routing engine without using any credential, provider endpoint or project data. */
 internal object ProviderRouteSimulation {
-    suspend fun run(settings: ProviderSettings): String {
+    suspend fun run(settings: ProviderSettings, journal: ProviderUsageJournal? = null): String {
         settings.validate()
-        val runId = "offline-fixture"
+        val runId = "fixture-" + java.util.UUID.randomUUID().toString()
         val routes = listOf(settings.planner, settings.reviewer)
         require(routes.all { it.profileIds.isNotEmpty() }) { "Configure both routes" }
         val allowed = routes.flatMap { it.profileIds }.toSet()
@@ -33,13 +33,13 @@ internal object ProviderRouteSimulation {
                         (!planning && safe.reviewer.mode == ProviderMode.FALLBACK && profile.id == reviewerFirst))
                         throw com.phoneuse.model.ModelException(429, "Synthetic rejection")
                     val text = if (planning)
-                        """{"runId":"offline-fixture","task":1,"repository":"fixture/repository","branch":"fixture","objective":"Fixture task","acceptance":"Fixture check","testPlan":"Fixture test"}"""
-                    else """{"runId":"offline-fixture","task":1,"attempt":1,"verdict":"BLOCKED"}"""
+                        """{"runId":"$runId","task":1,"repository":"fixture/repository","branch":"fixture","objective":"Fixture task","acceptance":"Fixture check","testPlan":"Fixture test"}"""
+                    else """{"runId":"$runId","task":1,"attempt":1,"verdict":"BLOCKED"}"""
                     return ModelTurn(text, emptyList(), Usage(10, 5))
                 }
             }))
         }
-        val engine = MultiProviderEngine(safe, ProviderPermit(runId, allowed), resolver)
+        val engine = MultiProviderEngine(safe, ProviderPermit(runId, allowed), resolver, journal)
         val plan = engine.plan(ready)
         val result = engine.review(review, evidence)
         return "Synthetic only — Planner: ${if (plan.selected == proposal) "routed" else "blocked"} " +

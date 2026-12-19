@@ -12,6 +12,7 @@ import java.nio.file.StandardOpenOption
 class WorkflowStore(private val directory: File) {
     private val data = File(directory, "workflow.json")
     private val lock = File(directory, "workflow.lock")
+    private val historyData = File(directory, "project-history.json")
     private val json = Json { encodeDefaults = true }
     private fun <T> locked(block: () -> T): T = synchronized(processLock) {
         check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
@@ -31,6 +32,7 @@ class WorkflowStore(private val directory: File) {
     fun create(scope: ProjectScope, runId: String, startedAtMillis: Long = System.currentTimeMillis()): WorkflowSnapshot = locked {
         val old = read()
         check(old == null || old.terminal) { "A workflow is already active" }
+        if (old != null) archive(old)
         val next = WorkflowSnapshot(runId = runId, version = (old?.version ?: -1) + 1, scope = scope, startedAtMillis = startedAtMillis)
         write(next)
         next
@@ -58,15 +60,50 @@ class WorkflowStore(private val directory: File) {
         stopped
     }
 
+    private fun archived(): List<ProjectHistoryEntry> {
+        if (!historyData.exists()) return emptyList()
+        check(historyData.length() <= 1_500_000)
+        return json.decodeFromString<List<ProjectHistoryEntry>>(historyData.readText()).also {
+            check(it.size <= 100 && it.map { row -> row.runId }.distinct().size == it.size)
+            it.forEach { row -> row.validate() }
+        }
+    }
+
+    private fun archive(old: WorkflowSnapshot) {
+        check(old.terminal)
+        val entry = ProjectHistoryEntry.from(old).also { it.validate() }
+        val rows = (archived().filterNot { it.runId == old.runId } + entry).takeLast(100)
+        var retained = rows
+        val serializer = kotlinx.serialization.builtins.ListSerializer(ProjectHistoryEntry.serializer())
+        while (true) {
+            val encoded = json.encodeToString(serializer, retained)
+            if (encoded.toByteArray(Charsets.UTF_8).size <= 1_500_000) {
+                atomicWrite(historyData, encoded)
+                break
+            }
+            check(retained.size > 1)
+            retained = retained.drop(1)
+        }
+    }
+
+    fun history(): List<ProjectHistoryEntry> = locked {
+        val current = read()?.let { ProjectHistoryEntry.from(it) }
+        (archived().filterNot { it.runId == current?.runId } + listOfNotNull(current)).reversed()
+    }
+
     private fun write(next: WorkflowSnapshot) {
         next.validate()
+        atomicWrite(data, json.encodeToString(WorkflowSnapshot.serializer(), next))
+    }
+
+    private fun atomicWrite(target: File, text: String) {
         val tmp = File.createTempFile("workflow-", ".tmp", directory)
         try {
             FileOutputStream(tmp).use {
-                it.write(json.encodeToString(WorkflowSnapshot.serializer(), next).toByteArray(Charsets.UTF_8))
+                it.write(text.toByteArray(Charsets.UTF_8))
                 it.fd.sync()
             }
-            Files.move(tmp.toPath(), data.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally {
             tmp.delete()
         }
