@@ -15,6 +15,7 @@ import time
 from fixture_transport import FixtureTransport
 from protocol_session import ProtocolSession, State
 from run_journal import open_journal
+from host_safety import drive_readonly, TERMINAL
 
 
 PROVIDER = "openai_chatgpt_plan"
@@ -83,12 +84,14 @@ def launch_app_server(args, env, workspace):
 
 def run_authorized_readonly_probe(codex, grant, model, journal_directory, *,
                                   live_verification_approved=False, timeout=30,
-                                  launch=launch_app_server):
+                                  launch=launch_app_server, stop_signal=lambda: False, max_observed_tokens=8192):
     """At most one read-only fixed test, no retries, no real coding or automatic resume."""
     if live_verification_approved is not True:
         raise PermissionError("Live verification not authorized")
     if not 1 <= timeout <= 120:
         raise ValueError("Invalid probe timeout")
+    if type(max_observed_tokens) is not int or not 1 <= max_observed_tokens <= 1_000_000:
+        raise ValueError("Invalid observed token limit")
     grant.validate(int(time.time()))
     with tempfile.TemporaryDirectory(prefix="agentsetu-readonly-") as tmp:
         workspace = Path(tmp) / "workspace"
@@ -101,35 +104,21 @@ def run_authorized_readonly_probe(codex, grant, model, journal_directory, *,
         deadline = time.monotonic() + timeout
         with open_journal(journal_directory, kind="live_readonly") as journal:
             rid = journal.start()
-            version = 0
-            def persist():
-                nonlocal version
-                version = journal.record(rid, version, session)
-            terminal = (State.BLOCKED, State.COMPLETED_REPORTED, State.FAILED, State.INTERRUPTED)
             try:
                 with launch(args, env, workspace) as transport:
-                    def send(request):
-                        persist()  # durable intent before writes
-                        transport.send(request, deadline)
-                    send(session.initialize())
-                    while session.state not in terminal:
-                        if session.state == State.INITIALIZED:
-                            send(session.start_thread())
-                        elif session.state == State.THREAD_READY:
-                            send(session.submit())
-                        else:
-                            response = session.receive(transport.receive(deadline))
-                            persist()
-                            if response is not None:
-                                transport.send(response, deadline)
-            except (OSError, ValueError, EOFError, TimeoutError, subprocess.SubprocessError, RuntimeError):
-                if session.state not in terminal:
+                    drive_readonly(session, transport, journal, rid, deadline=deadline,
+                                             stop_signal=stop_signal, max_tokens=max_observed_tokens)
+            except (OSError, ValueError, EOFError, TimeoutError, subprocess.SubprocessError, RuntimeError, TypeError, KeyError, AttributeError, RecursionError):
+                if session.state not in TERMINAL:
                     session.disconnected()
-                    persist()
+                    journal.record(rid, journal.load(rid)["version"], session)
             # No raw output or IDs, no accepted checkpoint; disposable workspace was only read-only.
             summary = journal.summary(rid)
             summary["transport_provenance"] = "authorized_unverified_probe" if launch is launch_app_server else "injected_fixture_only"
             if launch is not launch_app_server:
                 summary["evidence"] = "injected_fixture_only"
+            summary["stop_requested"] = journal.probe_stop_requested(rid)
+            summary["remote_interrupt_confirmed"] = (summary["stop_requested"] and summary["state"] == State.INTERRUPTED.value)
+            summary.update(journal.probe_usage(rid))
             summary["workspace_empty"] = not any(workspace.iterdir())
             return rid, summary

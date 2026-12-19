@@ -1,4 +1,4 @@
-# Phase 3 — offline safety first slice
+# Phase 3 — offline safety and guarded host probe
 
 PR #6 passed both CI workflows (1,920 Android JVM tests, zero failures/errors, one skipped; Android lint/build/manifest and 63 Python protocol cases) and was merged. Actual provider/device/host verification remains deferred by the owner. The safety work below does not activate the Phase 2 live adapters or add Android permissions.
 
@@ -19,4 +19,18 @@ The previous deadline checks are extended to the return from collection/submit; 
 
 11 additional JVM tests exercise one-time approval, denial, expiry/rollback, restart invalidation, altered fingerprint, native risk veto, concurrent stop/late receipt, stale stop, deadline and redacted history. The Android CI runs all prior regressions, new tests, lint, build and merged manifest checks. No device test or live approval is claimed.
 
-Remaining Phase 3 work: real native permission/approval routing and exact command allowlist, transport-level interrupt and cancellation confirmation, provider spend/usage enforcement, negative tests against authorized host/device, and final release security audit. Phase 2 live gate remains open.
+## Guarded host probe (second slice)
+
+The explicitly gated, one-turn disposable read-only host probe now enforces an exact outbound RPC allowlist. No unrestricted command execution, write, permission escalation, automatic retry or paid fallback is enabled. Only schema-known command/file approval requests with matching thread, turn and item identity can receive a cancellation response; unknown permission requests cause a fail-closed disconnect. No approval grant is issued, including for the operator's mock Android approval.
+
+A journal transaction reserves the single turn before the submit intent is sent. Missing receipt, malformed/mismatched usage, disconnect and unresolved cancellation block the run; reopening a journal cannot silently repeat an unresolved submission. The STOP callback is polled during bounded stdio reads and durable STOP intent is recorded before one interrupt RPC. An interrupt acknowledgement alone is not proof of cancellation; only a matched interrupted terminal event is reported as remote interruption. A racing normal completion remains protocol-reported, not accepted evidence. Cancellation is bounded by a three-second grace interval plus transport cleanup.
+
+The default observed token threshold is 8,192 (configurable from 1 to 1,000,000). Cumulative token counts must be identity-bound, internally consistent and nondecreasing; missing usage is unknown, never zero. Reaching the threshold requests STOP. This is an observed-usage brake, not a guaranteed provider-side hard token, money, quota or subscription cap: delayed/missing events and in-flight generation may overshoot it. The probe is not the Android mock bridge, and no actual provider data is obtained.
+
+Offline regression suite: 75 Python tests, including 12 new adversarial cases for STOP confirmation, ack-only disconnect, completion races, usage limits and malformed/stale identity, denial-only native responses, no retry and exact RPC allowlist.
+
+## Remaining verification and capability gates
+
+- Verify actual approved account entitlement, native App Server schemas and event ordering, cancellation and usage on an authorized disposable host; do not activate automatically.
+- Verify Android UI/permission and upstream native gate behavior on a real authorized device; mock approvals do not authorize host writes or external app actions.
+- Full live write-capable execution and grant routing are deliberately disabled, not certified as complete. Actual provider-side spend enforcement requires provider capabilities and verification. Do not consider Phase 3 release gate or Phase 2 live gate passed until the outstanding evidence is recorded.
