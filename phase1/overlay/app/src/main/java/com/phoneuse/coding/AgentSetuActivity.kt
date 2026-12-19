@@ -37,7 +37,9 @@ class AgentSetuActivity : ComponentActivity() {
                 var phoneAgent by remember { mutableStateOf(false) }
                 var plan by remember { mutableStateOf<AuthorizedPlanSession?>(null) }
                 var activationError by remember { mutableStateOf(false) }
-                val mobileAgent = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent"
+                var releaseLinkError by remember { mutableStateOf(false) }
+                val mobileAgent = packageName in setOf("io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent",
+                    "io.github.rsssss00123654_web.agentsetu.mobileagent")
                 val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest" || mobileAgent
                 val active = plan
                 when {
@@ -58,6 +60,16 @@ class AgentSetuActivity : ComponentActivity() {
                     else -> WorkflowScreen(controller,
                         mobileTestControls = if (mobileTest) {
                             {
+                                if (packageName == "io.github.rsssss00123654_web.agentsetu.mobileagent") {
+                                    Text("AgentSetu " + com.phoneuse.BuildConfig.VERSION_NAME)
+                                    OutlinedButton(onClick = {
+                                        try {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/rsssss00123654-web/AgentSetu/releases")))
+                                            releaseLinkError = false
+                                        } catch (_: Exception) { releaseLinkError = true }
+                                    }) { Text("Check for updates on GitHub") }
+                                    if (releaseLinkError) Text("Browser unavailable. Open the GitHub Releases page manually.")
+                                }
                                 OutlinedButton(onClick = { host = true }) { Text("Codex / GitHub execution host") }
                                 if (active == null) {
                                     Text("Mobile test build. Live requests require your explicit consent.")

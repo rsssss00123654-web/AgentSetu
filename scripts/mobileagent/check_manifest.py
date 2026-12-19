@@ -4,7 +4,9 @@ import sys
 import xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 a = '{http://schemas.android.com/apk/res/android}'
-app_id = 'io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent'
+app_id = ('io.github.rsssss00123654_web.agentsetu.mobileagent' if len(sys.argv) == 3 and sys.argv[2] == '--stable'
+          else 'io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent')
+assert len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] == '--stable')
 assert root.get('package') == app_id
 required = {'android.permission.' + p for p in ('INTERNET','ACCESS_NETWORK_STATE','POST_NOTIFICATIONS','WAKE_LOCK','RECEIVE_BOOT_COMPLETED')}
 required.add("com.termux.permission.RUN_COMMAND")

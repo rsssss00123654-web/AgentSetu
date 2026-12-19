@@ -1,0 +1,154 @@
+name: Stable AgentSetu release
+
+on:
+  push:
+    branches: ['feat/stable-release-distribution']
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'scripts/release/**'
+      - '.github/workflows/stable-release.yml'
+      - 'phase1/overlay/**'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish signed experimental distribution from main (owner approval required)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: joungminsung/OpenPhoneUse
+          ref: de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with:
+          cache-read-only: true
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools platforms;android-37.0'
+      - name: Offline relay tests
+        run: python3 -m unittest discover -s scripts/mobileagent -p test_termux_relay.py -v
+      - name: Materialize stable package and monotonic release version
+        run: bash scripts/release/materialize.sh baseline "$((10000 + GITHUB_RUN_NUMBER))" "1.0.$GITHUB_RUN_NUMBER"
+      - name: Resolve pinned Gradle plugins
+        working-directory: baseline
+        run: bash "$GITHUB_WORKSPACE/scripts/phase1/gradle_plugin_preflight.sh"
+      - name: Build unsigned release and run checks
+        working-directory: baseline
+        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleRelease --console=plain
+      - name: Verify stable manifest
+        run: python3 scripts/mobileagent/check_manifest.py baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml --stable
+      - name: Stage unsigned candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(baseline/app/build/outputs/apk/release/*-unsigned.apk)
+          test "${#apks[@]}" -eq 1
+          mkdir -p unsigned
+          cp "${apks[0]}" unsigned/app-unsigned.apk
+          printf '%s\n' "$GITHUB_SHA" > unsigned/SOURCE.txt
+          (cd unsigned && sha256sum app-unsigned.apk > SHA256SUMS.txt)
+      - name: Upload unsigned candidate (not installable)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: stable-unsigned-candidate
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: stable-test-evidence
+          path: |
+            baseline/app/build/test-results/testDebugUnitTest/
+            baseline/app/build/reports/lint-results-*.*
+            baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+          if-no-files-found: warn
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: agentsetu-release
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stable-unsigned-candidate
+          path: unsigned
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - name: Verify version, sign and verify expected certificate
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.AGENTSETU_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.AGENTSETU_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.AGENTSETU_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.AGENTSETU_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.AGENTSETU_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test "$(cat unsigned/SOURCE.txt)" = "$GITHUB_SHA"
+          (cd unsigned && sha256sum -c SHA256SUMS.txt)
+          test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          expected="$(printf '%s' "$EXPECTED_CERT" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          umask 077
+          secret_dir="$(mktemp -d)"
+          trap 'rm -rf "$secret_dir"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$secret_dir/release.keystore"
+          unset KEYSTORE_B64
+          tools_dir="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p release
+          "$tools_dir/zipalign" -f -P 16 4 unsigned/app-unsigned.apk "$secret_dir/aligned.apk"
+          "$tools_dir/apksigner" sign --ks "$secret_dir/release.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out release/AgentSetu.apk "$secret_dir/aligned.apk"
+          unset STORE_PASSWORD KEY_PASSWORD KEY_ALIAS
+          actual="$("$tools_dir/apksigner" verify --verbose --print-certs release/AgentSetu.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$actual" = "$expected"
+          badging="$("$tools_dir/aapt" dump badging release/AgentSetu.apk)"
+          grep -F "package: name='io.github.rsssss00123654_web.agentsetu.mobileagent' versionCode='$((10000 + GITHUB_RUN_NUMBER))' versionName='1.0.$GITHUB_RUN_NUMBER'" <<< "$badging"
+          (cd release && sha256sum AgentSetu.apk > SHA256SUMS.txt)
+          printf 'Source: %s\nCertificate SHA-256: %s\nVersion code: %s\n' "$GITHUB_SHA" "$actual" "$((10000 + GITHUB_RUN_NUMBER))" > release/BUILD.txt
+      - name: Publish signed test release (never overwrite)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v1.0.$GITHUB_RUN_NUMBER"
+          # Abort if a newer release already exists, or if the tag was already used.
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name')"
+          latest="$(printf '%s\n' "$tags" | awk -F. '/^v1\.0\.[0-9]+$/ {print $3}' | sort -n | tail -1)"
+          if [[ -n "$latest" ]]; then test "$GITHUB_RUN_NUMBER" -gt "$latest"; fi
+          gh release create "$tag" release/AgentSetu.apk release/SHA256SUMS.txt release/BUILD.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "AgentSetu $tag" --notes "Signed experimental test release. Live provider, accessibility and deployment acceptance remain owner-operated. See BUILD.txt and SHA256SUMS.txt." --prerelease
