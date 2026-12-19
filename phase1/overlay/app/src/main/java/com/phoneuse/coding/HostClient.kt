@@ -25,7 +25,11 @@ internal data class HostJob(val id: String, val repository: String, val branch: 
     val goalHash: String, val state: String, val attempt: Int, val reason: String, val paths: List<String>,
     val digest: String, val testExit: Int?, val codexExit: Int?, val commit: String,
     val automatic: Boolean = false, val loopPhase: String = "", val taskNumber: Int = 0,
-    val modelCalls: Int = 0, val maxTasks: Int = 0, val checkpoints: List<HostCheckpoint> = emptyList()) {
+    val modelCalls: Int = 0, val maxTasks: Int = 0, val checkpoints: List<HostCheckpoint> = emptyList(),
+    val pauseRequested: Boolean = false, val paused: Boolean = false, val relayId: String = "",
+    val plannerMode: String = "HOST", val tokenBudget: Long = 500000, val inputTokens: Long = 0,
+    val outputTokens: Long = 0, val usageUnknown: Boolean = false,
+    val estimatedBudgetMicros: Long = 0, val estimatedMicros: Long = 0) {
     fun validate(scope: HostScope) {
         require(repository == scope.repository && branch == scope.branch && id.matches(Regex("[a-f0-9-]{36}")))
         require(base.matches(Regex("[a-f0-9]{40,64}")) && goalHash.matches(Regex("[a-f0-9]{64}")))
@@ -38,6 +42,14 @@ internal data class HostJob(val id: String, val repository: String, val branch: 
         if (state == "PUSHED") require(commit.isNotEmpty())
         if (automatic) {
             require(maxTasks in 1..3 && modelCalls in 0..17 && taskNumber in 0..(maxTasks + 1))
+            require(plannerMode in setOf("HOST","PROJECT_RELAY") && tokenBudget in 1L..10000000L)
+            require(inputTokens in 0L..1700000000L && outputTokens in 0L..1700000000L)
+            require(estimatedBudgetMicros in 0L..1000000000L && estimatedMicros >= 0)
+            require(relayId.isEmpty() || (plannerMode == "PROJECT_RELAY" && relayId.matches(Regex("[a-f0-9-]{36}"))))
+            if (state in setOf("READY_FOR_REVIEW","PUBLISHING","PUSHED"))
+                require(!paused && !pauseRequested && relayId.isEmpty() && !usageUnknown &&
+                    inputTokens + outputTokens <= tokenBudget &&
+                    (estimatedBudgetMicros == 0L || estimatedMicros <= estimatedBudgetMicros))
             require(loopPhase in setOf("PRECHECK", "PLANNER", "DEVELOPER", "TESTING", "REVIEWER",
                 "CHECKPOINT", "FINAL_REVIEW", "COMPLETE", "STOPPED", "BLOCKED"))
             require(checkpoints.size <= maxTasks && checkpoints.map { it.task } == (1..checkpoints.size).toList())
@@ -54,6 +66,9 @@ internal data class HostStatus(val scope: HostScope, val job: HostJob?) {
 }
 
 @Serializable
+internal data class HostRelay(val id: String, val relayId: String, val prompt: String)
+
+@Serializable
 internal data class HostReview(val id: String, val digest: String, val patch: String, val truncated: Boolean)
 
 /** HTTPS with platform trust, no redirects, no auth retry and bounded response. Session bearer never persisted. */
@@ -66,8 +81,18 @@ internal class HostClient(base: String, private val token: String) {
         .callTimeout(35, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = false }
     fun request(action: String, payload: JsonObject? = null): HostStatus {
-        require(action in setOf("status","task","correct","stop","publish","auto"))
+        require(action in setOf("status","task","correct","stop","publish","auto","pause","resume","relay-reply"))
         return json.decodeFromString(HostStatus.serializer(), execute(action,payload)).validate()
+    }
+    fun relay(job: HostJob): HostRelay {
+        require(job.relayId.isNotEmpty())
+        val payload = kotlinx.serialization.json.buildJsonObject {
+            put("id", kotlinx.serialization.json.JsonPrimitive(job.id))
+            put("relayId", kotlinx.serialization.json.JsonPrimitive(job.relayId))
+        }
+        return json.decodeFromString(HostRelay.serializer(),execute("relay",payload)).also {
+            require(it.id == job.id && it.relayId == job.relayId && it.prompt.length in 1..36000)
+        }
     }
     fun review(job: HostJob): HostReview {
         val payload = kotlinx.serialization.json.buildJsonObject {
@@ -92,4 +117,5 @@ internal class HostClient(base: String, private val token: String) {
         }
     }
 }
+
 
