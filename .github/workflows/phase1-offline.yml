@@ -44,6 +44,9 @@ jobs:
           packages: 'platform-tools platforms;android-37.0'
       - name: Materialize offline preview
         run: bash scripts/phase1/materialize.sh baseline
+      - name: Resolve pinned Gradle plugins (bounded retry)
+        working-directory: baseline
+        run: bash "$GITHUB_WORKSPACE/scripts/phase1/gradle_plugin_preflight.sh"
       - name: Build and test
         working-directory: baseline
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain

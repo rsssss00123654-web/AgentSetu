@@ -6,6 +6,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -29,6 +35,17 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
     var review by remember { mutableStateOf<HostReview?>(null) }
     var goal by remember { mutableStateOf("") }
     var automatic by remember { mutableStateOf(false) }
+    var projectRelay by remember { mutableStateOf(false) }
+    var projectUrl by remember { mutableStateOf("") }
+    var relay by remember { mutableStateOf<HostRelay?>(null) }
+    var relayReply by remember { mutableStateOf("") }
+    var relayApproved by remember { mutableStateOf(false) }
+    var tokenBudget by remember { mutableStateOf("500000") }
+    var strictMoney by remember { mutableStateOf(false) }
+    var estimatedBudget by remember { mutableStateOf("") }
+    var inputRate by remember { mutableStateOf("") }
+    var outputRate by remember { mutableStateOf("") }
+    val context = LocalContext.current
     var criteria by remember { mutableStateOf("") }
     var allowedPaths by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
@@ -41,6 +58,9 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
         val old = status
         require(old == null || old.scope == next.scope) { "Host scope changed" }
         status = next; uncertain = false
+        if (old?.job?.relayId != next.job?.relayId || old?.job?.id != next.job?.id) {
+            relay = null; relayReply = ""; relayApproved = false
+        }
         if (old?.job?.digest != next.job?.digest || old?.job?.id != next.job?.id) {
             publishConsent = false; review = null
         }
@@ -86,7 +106,7 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
             }) { Text("Connect and read scope") }
         } else {
             OutlinedButton(enabled = !busy, onClick = { call("status") }) { Text("Refresh host status") }
-            OutlinedButton(enabled = !busy, onClick = { client = null; status = null; review = null; consent = false; publishConsent = false; uncertain = false; notice = "" }) { Text("Disconnect (does not stop host)") }
+            OutlinedButton(enabled = !busy, onClick = { client = null; status = null; review = null; relay = null; relayReply = ""; relayApproved = false; consent = false; publishConsent = false; uncertain = false; notice = "" }) { Text("Disconnect (does not stop host)") }
             status?.let { current ->
                 Text(current.scope.repository + " · " + current.scope.branch)
                 Text("Codex model: " + current.scope.model)
@@ -99,6 +119,57 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                         Text("Automatic loop: " + it.loopPhase + " · Task " + it.taskNumber)
                         Text("Accepted checkpoints: " + it.checkpoints.size + " / " + it.maxTasks)
                         Text("Model calls reserved: " + it.modelCalls + " / 17")
+                        Text("Host-reported tokens: " + (it.inputTokens + it.outputTokens) + " / " + it.tokenBudget)
+                        if (it.usageUnknown) Text("Current or unconfirmed turn usage is not yet accounted for.")
+                        if (it.estimatedBudgetMicros > 0) Text("Estimated cost (USD microdollars): " + it.estimatedMicros + " / " + it.estimatedBudgetMicros)
+                        if (it.plannerMode == "PROJECT_RELAY") Text("Project chat usage is separate and not measured by the host.")
+                        if (it.state == "RUNNING") {
+                            if (it.pauseRequested || it.paused) {
+                                Text(if (it.paused) "Paused at a safe boundary" else "Pause requested; current operation may finish")
+                                OutlinedButton(enabled = !busy && !uncertain, onClick = {
+                                    call("resume",buildJsonObject { put("id",it.id) })
+                                }) { Text("Resume") }
+                            } else {
+                                OutlinedButton(enabled = !busy && !uncertain, onClick = {
+                                    call("pause",buildJsonObject { put("id",it.id) })
+                                }) { Text("Pause after current operation") }
+                            }
+                        }
+                        if (it.state == "RUNNING" && it.relayId.isNotEmpty()) {
+                            Text("Existing ChatGPT Project: manually transfer the prompt and paste only the final JSON. No automatic chat access.")
+                            OutlinedButton(enabled = !busy && !uncertain, onClick = {
+                                val connected = client ?: return@OutlinedButton
+                                busy = true
+                                scope.launch {
+                                    try { relay = withContext(Dispatchers.IO) { connected.relay(it) } }
+                                    catch (e: CancellationException) { throw e }
+                                    catch (_: Exception) { uncertain = true; notice = "Relay unavailable; refresh status." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("Load pending project prompt") }
+                            relay?.takeIf { r -> r.relayId == it.relayId }?.let { r ->
+                                Text("Inspect for private data before copying. The prompt includes project goal and bounded diff.")
+                                Text(r.prompt, style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("AgentSetu project prompt",r.prompt))
+                                }) { Text("Copy prompt") }
+                                OutlinedTextField(projectUrl,{ projectUrl = it.take(500) },label={ Text("Existing chatgpt.com conversation URL") },singleLine=true)
+                                OutlinedButton(enabled = validProjectConversation(projectUrl), onClick = {
+                                    try { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(projectUrl.trim()))) }
+                                    catch (_: Exception) { notice = "Could not open chat. Open your existing project manually." }
+                                }) { Text("Open existing conversation") }
+                                OutlinedTextField(relayReply,{ relayReply = it.take(8000); relayApproved = false },
+                                    label={ Text("Paste final JSON reply") },minLines=4,modifier=Modifier.fillMaxWidth())
+                                Row { Checkbox(relayApproved,{ relayApproved = it }); Text("This is the final reply from my selected conversation.") }
+                                Button(enabled = !busy && !uncertain && !it.paused && !it.pauseRequested && relayApproved && relayReply.isNotBlank(), onClick = {
+                                    call("relay-reply",buildJsonObject {
+                                        put("id",it.id); put("relayId",it.relayId); put("response",relayReply); put("approved",true)
+                                    })
+                                    relayApproved = false
+                                }) { Text("Accept reply and continue") }
+                            }
+                        }
                         it.checkpoints.forEach { checkpoint ->
                             Text("Task " + checkpoint.task + " · evidence " + checkpoint.digest.take(12))
                         }
@@ -139,13 +210,31 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                                 label = { Text("Project completion criteria") }, minLines = 3, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(allowedPaths, { allowedPaths = it.take(1800); consent = false },
                                 label = { Text("Allowed files/directories (one per line)") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                            Text("Up to 3 tasks, one correction each, 17 model calls and 30 minutes. Runs on host even if you leave this screen. No automatic commit, push or merge.")
+                            Row { Checkbox(projectRelay,{ projectRelay = it; consent = false }); Text("Use existing ChatGPT Project for planner/reviewer (manual relay)") }
+                            OutlinedTextField(tokenBudget,{ tokenBudget = it.filter(Char::isDigit).take(8); consent = false },
+                                label={ Text("Host reported token budget") },singleLine=true)
+                            OutlinedTextField(estimatedBudget,{ estimatedBudget = it.filter(Char::isDigit).take(10); consent=false },
+                                label={ Text("Optional estimated USD cap (microdollars)") },singleLine=true)
+                            if (estimatedBudget.isNotBlank()) {
+                                OutlinedTextField(inputRate,{ inputRate=it.filter(Char::isDigit).take(10); consent=false },label={ Text("Input rate (microdollars / million tokens)") })
+                                OutlinedTextField(outputRate,{ outputRate=it.filter(Char::isDigit).take(10); consent=false },label={ Text("Output rate (microdollars / million tokens)") })
+                            }
+                            Row { Checkbox(strictMoney,{ strictMoney = it; consent = false }); Text("Require provider-enforced hard monetary cap") }
+                            if (strictMoney) Text("Hard monetary cap is not supported by this host route. Execution is blocked.",color=MaterialTheme.colorScheme.error)
+                            Text("Limits stop further calls after reported usage reaches the cap; one call may overshoot. Estimates are not billing limits; use provider spending controls for a hard monetary cap.")
+                            Text("Up to 3 tasks, one correction each, 17 turns and 30 minutes including pauses. No automatic commit, push or merge.")
                         }
                     }
                     val prefixes = allowedPaths.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
                     val auto = automatic && !correction
+                    val tokens = tokenBudget.toLongOrNull()
+                    val estimated = estimatedBudget.toLongOrNull() ?: 0L
+                    val inRate = inputRate.toLongOrNull() ?: 0L
+                    val outRate = outputRate.toLongOrNull() ?: 0L
+                    val validBudget = !strictMoney && tokens != null && tokens in 1L..10000000L && estimated in 0L..1000000000L &&
+                        (estimated == 0L || (inRate in 1L..1000000000L && outRate in 1L..1000000000L))
                     Row { Checkbox(consent,{ consent = it }); Text("Approve bounded execution and potential model usage on this feature branch.") }
-                    Button(enabled = !busy && !uncertain && consent && goal.isNotBlank() && (!auto || (criteria.isNotBlank() && prefixes.size in 1..12)), onClick = {
+                    Button(enabled = !busy && !uncertain && consent && goal.isNotBlank() && (!auto || (criteria.isNotBlank() && prefixes.size in 1..12 && validBudget)), onClick = {
                         val id = UUID.randomUUID().toString()
                         call(if (correction) "correct" else if (auto) "auto" else "task", buildJsonObject {
                             put("id",id); put("repository",current.scope.repository); put("branch",current.scope.branch); put("goal",goal)
@@ -153,6 +242,10 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                             if (auto) {
                                 put("criteria",criteria); put("allowedPaths",JsonArray(prefixes.map { JsonPrimitive(it) }))
                                 put("maxTasks",3); put("approved",true)
+                                put("plannerMode",if (projectRelay) "PROJECT_RELAY" else "HOST")
+                                put("tokenBudget",requireNotNull(tokens))
+                                put("estimatedBudgetMicros",estimated); put("inputRateMicros",if (estimated > 0) inRate else 0L)
+                                put("outputRateMicros",if (estimated > 0) outRate else 0L)
                             }
                         })
                         consent = false
@@ -172,3 +265,11 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
     }
 }
 
+
+
+internal fun validProjectConversation(raw: String): Boolean = try {
+    val uri = java.net.URI(raw.trim())
+    uri.scheme == "https" && uri.host == "chatgpt.com" && uri.rawUserInfo == null &&
+        uri.port == -1 && uri.rawQuery == null && uri.rawFragment == null &&
+        uri.rawPath.orEmpty().matches(Regex("(/g/[A-Za-z0-9_-]+)?/c/[A-Za-z0-9_-]+"))
+} catch (_: java.net.URISyntaxException) { false }

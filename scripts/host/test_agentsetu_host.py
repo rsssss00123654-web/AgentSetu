@@ -32,6 +32,8 @@ class HostTest(unittest.TestCase):
         self.block = False
         self.auto_mode = None
         self.auto_develops = 0
+        self.auto_hold = threading.Event()
+        self.auto_release = threading.Event()
         self.host = self.create_host()
     def git(self,*args):
         return subprocess.check_output(["git","-C",str(self.work),*args],stderr=subprocess.DEVNULL)
@@ -72,10 +74,14 @@ class HostTest(unittest.TestCase):
             while not stop(): time.sleep(.01)
             raise InterruptedError()
         if "workspace-write" in args:
+            if self.auto_mode == "pause":
+                self.auto_hold.set()
+                while not self.auto_release.wait(.01):
+                    if stop(): raise InterruptedError()
             self.auto_develops += 1
             path = "outside.txt" if self.auto_mode == "scope" else "main.txt"
             (self.work/path).write_text("change "+str(self.auto_develops))
-            return 0,b'{"type":"turn.completed"}\n'
+            return 0,b'{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":10,"cached_input_tokens":5}}\n'
         self.assertIn("read-only",args)
         if "Propose one small" in instructions:
             task = ctx["task"]
@@ -91,7 +97,7 @@ class HostTest(unittest.TestCase):
             if self.auto_mode == "digest": result["evidence"]="wrong"
         if self.auto_mode == "readonly":
             (self.work/"main.txt").write_text("unexpected change")
-        return 0,(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(result)}})+"\n"+'{"type":"turn.completed"}\n').encode()
+        return 0,(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(result)}})+"\n"+('{"type":"turn.completed"}\n' if self.auto_mode == "unknown-usage" else '{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":10,"cached_input_tokens":5}}\n')).encode()
     def auto_request(self):
         return {**self.submit(),"criteria":"Two verified tasks","allowedPaths":["main.txt"],"maxTasks":3,"approved":True}
     def test_auto_two_tasks_and_final_review(self):
@@ -158,6 +164,101 @@ class HostTest(unittest.TestCase):
         self.host.request_stop(req["id"])
         self.assertEqual(self.finish()["state"],"STOPPED")
         self.assertEqual(self.auto_develops,0)
+    def wait_until(self,predicate):
+        deadline=time.monotonic()+5
+        while time.monotonic()<deadline:
+            row=self.host.status()
+            if predicate(row): return row
+            time.sleep(.02)
+        self.fail("timed out waiting for fixture state")
+    def test_pause_at_safe_boundary_and_resume(self):
+        self.auto_mode="pause"; req=self.auto_request()
+        self.host.submit(req,automatic=True)
+        self.assertTrue(self.auto_hold.wait(5))
+        self.host.pause_control({"id":req["id"]},True)
+        self.auto_release.set()
+        row=self.wait_until(lambda r:r.get("paused"))
+        self.assertEqual(row["modelCalls"],2)
+        self.assertEqual(self.auto_develops,1)
+        time.sleep(.1)
+        self.assertEqual(self.host.status()["modelCalls"],2)
+        self.host.pause_control({"id":req["id"]},False)
+        self.assertEqual(self.finish()["state"],"READY_FOR_REVIEW")
+    def test_paused_workspace_tamper_blocks_resume(self):
+        self.auto_mode="pause"; req=self.auto_request()
+        self.host.submit(req,automatic=True); self.assertTrue(self.auto_hold.wait(5))
+        self.host.pause_control({"id":req["id"]},True); self.auto_release.set()
+        self.wait_until(lambda r:r.get("paused"))
+        (self.work/"main.txt").write_text("tampered")
+        self.host.pause_control({"id":req["id"]},False)
+        self.assertEqual(self.finish()["state"],"UNKNOWN")
+    def test_stop_while_paused(self):
+        self.auto_mode="pause"; req=self.auto_request()
+        self.host.submit(req,automatic=True); self.assertTrue(self.auto_hold.wait(5))
+        self.host.pause_control({"id":req["id"]},True); self.auto_release.set()
+        self.wait_until(lambda r:r.get("paused"))
+        self.host.request_stop(req["id"])
+        self.assertEqual(self.finish()["state"],"STOPPED")
+    def test_paused_restart_is_unknown_and_not_resumable(self):
+        identifier=str(uuid.uuid4())
+        self.host.update({"id":identifier,"state":"RUNNING","automatic":True,"pauseRequested":True,
+                          "paused":True,"relayId":"stale"})
+        self.host.close(); self.host=self.create_host()
+        row=self.host.status()
+        self.assertEqual(row["state"],"UNKNOWN")
+        self.assertFalse(row["paused"]); self.assertEqual(row["relayId"],"")
+        with self.assertRaises(ValueError): self.host.pause_control({"id":identifier},False)
+        self.assertEqual(self.invocations,0)
+    def test_token_budget_limits_new_calls(self):
+        self.auto_mode="happy"
+        self.host.submit({**self.auto_request(),"tokenBudget":30},automatic=True)
+        row=self.finish()
+        self.assertEqual(row["state"],"UNKNOWN")
+        self.assertEqual(row["inputTokens"],20); self.assertEqual(row["outputTokens"],10)
+        self.assertEqual(self.invocations,1)
+    def test_estimated_cost_and_strict_money(self):
+        self.auto_mode="happy"
+        with self.assertRaises(ValueError):
+            self.host.submit({**self.auto_request(),"strictMoney":True},automatic=True)
+        self.assertEqual(self.invocations,0)
+        self.host.submit({**self.auto_request(),"estimatedBudgetMicros":50,
+                          "inputRateMicros":1000000,"outputRateMicros":3000000},automatic=True)
+        row=self.finish()
+        self.assertEqual(row["estimatedMicros"],50)
+        self.assertEqual(self.invocations,1)
+        self.assertEqual(row["state"],"UNKNOWN")
+    def test_unknown_usage_blocks(self):
+        self.auto_mode="unknown-usage"
+        self.host.submit(self.auto_request(),automatic=True)
+        row=self.finish()
+        self.assertTrue(row["usageUnknown"])
+        self.assertEqual(row["state"],"UNKNOWN")
+        self.assertEqual(self.invocations,1)
+    def test_existing_project_relay_uses_only_developer_cli_and_binds_reply(self):
+        self.auto_mode="happy"
+        req={**self.auto_request(),"plannerMode":"PROJECT_RELAY"}
+        self.host.submit(req,automatic=True)
+        for phase in ("PLANNER","REVIEWER","PLANNER","FINAL_REVIEW"):
+            row=self.wait_until(lambda r:r.get("relayId") and r["loopPhase"]==phase)
+            key={"id":req["id"],"relayId":row["relayId"]}
+            prompt=self.host.relay(key)["prompt"]
+            self.assertIn(req["id"],prompt)
+            if phase in ("REVIEWER","FINAL_REVIEW"):
+                self.assertIn("change 1",prompt)
+                answer={"action":"ACCEPT","correction":"","evidence":row["digest"]}
+            else:
+                answer={"action":"TASK","objective":"one fixture","acceptance":"change","testPlan":"fixture"} if row["taskNumber"]==1 else {"action":"COMPLETE","objective":"","acceptance":"","testPlan":""}
+            answer.update(runId=req["id"],task=row["taskNumber"],attempt=row["attempt"])
+            with self.assertRaises(ValueError):
+                self.host.relay({**key,"relayId":"stale","response":json.dumps(answer),"approved":True},reply=True)
+            self.host.relay({**key,"response":json.dumps(answer),"approved":True},reply=True)
+            with self.assertRaises(ValueError):
+                self.host.relay({**key,"response":json.dumps(answer),"approved":True},reply=True)
+        row=self.finish()
+        self.assertEqual(row["state"],"READY_FOR_REVIEW")
+        self.assertEqual(self.invocations,1)
+        self.assertEqual(row["inputTokens"],20)
+        self.assertEqual(row["relayId"],"")
     def test_auto_limits_and_consent(self):
         for changes in ({"approved":False},{"maxTasks":4},{"allowedPaths":[".."]},{"allowedPaths":[".github"]}):
             with self.assertRaises(ValueError): self.host.submit({**self.auto_request(),**changes},automatic=True)
@@ -269,4 +370,5 @@ class HostTest(unittest.TestCase):
             bounded_command([sys.executable,"-c","import time;time.sleep(10)"],self.work,{},10,stop=lambda:True)
 
 if __name__ == "__main__": unittest.main()
+
 
