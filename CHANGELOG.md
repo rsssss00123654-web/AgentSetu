@@ -10,3 +10,6 @@
 
 - Verify pinned upstream build, lint and regression tests in CI; record licensing and authentication blockers.
 - Add bounded mock planner/developer/reviewer, scoped policy, durable evidence checkpoints, coroutine controller and configurable operation/time limits with negative tests.
+
+- Add gated model/App Server read-only adapters, fixture-only scope and evidence checks, one-time approvals, durable STOP and observed usage limits.
+- Add Phase 4 offline preflight, dependency drift/metadata reporting, source credential pattern scan, APK digest evidence and owner-operated device/signature checks. No live integration or public distribution.
