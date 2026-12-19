@@ -28,6 +28,7 @@ internal fun ProviderSettingsScreen(
     onBack: () -> Unit,
 ) {
     var settings by remember { mutableStateOf(ProviderSettings()) }
+    var backupOpen by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -99,6 +100,19 @@ internal fun ProviderSettingsScreen(
         } catch (_: Exception) { message = "Route full or uses parallel/combined. Edit the role manually." }
     }
 
+    if (backupOpen) {
+        ProviderBackupScreen(store) { restored ->
+            if (restored != null) {
+                settings = restored; maxCalls = restored.maxCalls.toString(); maxTokens = restored.maxObservedTokens.toString()
+                testIds = emptyList(); testConfirmed = false; health = emptyMap(); discovered = null
+                apiKey = ""; model = ""; endpoint = ""; resetDraftCatalog()
+                message = "Restored provider settings."
+            }
+            backupOpen = false
+        }
+        return
+    }
+
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -108,6 +122,7 @@ internal fun ProviderSettingsScreen(
             }
             Text(if (authorizedPlan == null && catalogFactory == null) "Offline configuration. No provider requests or paid usage. Configure all three role routes; Codex execution is separate." else "Authorized provider setup. Model discovery and account operations may contact the selected provider. Codex execution is separate.")
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            OutlinedButton(enabled = !loading, onClick = { apiKey = ""; resetDraftCatalog(); backupOpen = true }) { Text("Settings backup / restore") }
             if (!loading && !failed) {
                 // These controls are absent in the current offline launcher. A later reviewed
                 // composition must inject both an authorized session and browser callback.
