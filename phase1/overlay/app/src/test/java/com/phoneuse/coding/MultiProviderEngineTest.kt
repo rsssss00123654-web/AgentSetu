@@ -36,7 +36,8 @@ class MultiProviderEngineTest {
         MultiProviderEngine(cfg, ProviderPermit("run", allowed), ProviderResolver { resolve(it) })
 
     @Test fun catalogSupportsAllRequestedFamilies() {
-        assertEquals(17, ProviderKind.entries.size)
+        assertEquals(18, ProviderKind.entries.size)
+        assertEquals("https://freemodel.in/v1/", ProviderProfile("fm", ProviderKind.FREEMODEL, "grok-4.7").endpoint())
         for (kind in ProviderKind.entries) {
             val url = when (kind) {
                 ProviderKind.CLOUDFLARE -> "https://api.cloudflare.com/client/v4/accounts/" + "a".repeat(32) + "/ai/v1/"
@@ -68,6 +69,27 @@ class MultiProviderEngineTest {
         assertThrows(IllegalArgumentException::class.java) { settings(ProviderMode.PARALLEL, listOf("a","a")).validate() }
         assertThrows(IllegalArgumentException::class.java) { settings(ProviderMode.COMBINED, listOf("a")).validate() }
         assertThrows(IllegalArgumentException::class.java) { ProviderProfile("p", ProviderKind.OPENROUTER, "openrouter/auto").validate() }
+    }
+
+    @Test fun disabledProfileCannotBeSelectedByAnyRole() {
+        val cfg = settings(ProviderMode.SINGLE).copy(profiles = listOf(a.copy(enabled = false), b, c),
+            planner = ProviderRoute(), reviewer = ProviderRoute(), developer = ProviderRoute(profileIds = listOf("a")))
+        assertThrows(IllegalArgumentException::class.java) { cfg.validate() }
+    }
+
+    @Test fun developerSmartAutoRoutesApprovedTextOnly() = runBlocking {
+        val cfg = settings(ProviderMode.SINGLE).copy(developer = ProviderRoute(ProviderMode.SMART_AUTO, listOf("b", "c")))
+        val result = engine(cfg) { p -> if (p.id == "b") null else lease { turn("Fixture advice") } }
+            .advise(ProviderRole.DEVELOPER, "Fixture task")
+        assertEquals("Fixture advice", result.selected)
+        assertEquals(listOf("b", "c"), result.attempts.map { it.profileId })
+    }
+
+    @Test fun roleAdviceUnknownUsageWithholdsSelection() = runBlocking {
+        val result = engine(settings(ProviderMode.SINGLE)) { lease { turn("Fixture advice", null) } }
+            .advise(ProviderRole.PLANNER, "Fixture task")
+        assertNull(result.selected)
+        assertTrue(result.usage.getValue("a").unknownUsage)
     }
 
     @Test fun singleProviderAndObservedUsage() = runBlocking {

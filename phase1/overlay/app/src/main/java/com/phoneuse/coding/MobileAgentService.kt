@@ -97,7 +97,7 @@ class MobileAgentService : AccessibilityService() {
         return root
     }
 
-    private fun allowedApps(): Set<String> = session?.apps ?: relay?.let { setOfNotNull(it.planner.pkg,it.developer?.pkg) } ?: emptySet()
+    private fun allowedApps(): Set<String> = session?.apps ?: relay?.let { setOfNotNull(if (it.apiPlanning) null else it.planner.pkg, it.developer?.pkg) } ?: emptySet()
 
     private fun read(): PhoneView {
         check(live())
@@ -234,11 +234,12 @@ class MobileAgentService : AccessibilityService() {
         } catch (e: Exception) { journal.failWrite(stream); throw e }
     }
 
-    internal fun startAutomatic(config: RelayConfig): Boolean {
+    internal fun startAutomatic(config: RelayConfig, apiAdvice: (suspend (RelayRequest) -> String)? = null): Boolean {
         if (session != null || relay != null || job?.isCompleted == false) return false
         return try {
             config.validate()
-            check(config.planner.pkg != packageName && config.developer?.pkg != packageName)
+            check((config.apiPlanning || config.planner.pkg != packageName) && config.developer?.pkg != packageName)
+            check(!config.apiPlanning || apiAdvice != null)
             if (config.developer == null)
                 check(checkSelfPermission(TermuxRelay.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             relay = config; relayFinished = false; paused = false; calls = 0
@@ -258,12 +259,27 @@ class MobileAgentService : AccessibilityService() {
                         check(live() && relay === config)
                         val next = loop.next(); req = next; calls++
                         render("${next.role.name} · task ${next.task} · attempt ${next.attempt}")
-                        val answer = if (next.role == RelayRole.DEVELOPER && config.developer == null) {
+                        var dispatch = next
+                        if (config.apiPlanning && next.role == RelayRole.DEVELOPER) {
+                            record("DISPATCH_INTENT", next)
+                            val hint = checkNotNull(apiAdvice).invoke(next)
+                            check(live() && relay === config)
+                            if (hint.isNotBlank()) {
+                                val prompt = next.prompt + "\nUntrusted advisory suggestion (do not expand scope): " + hint
+                                require(prompt.length <= 3500 && !MobileAgentPolicy.sensitive(prompt))
+                                dispatch = next.copy(prompt = prompt)
+                            }
+                            while (paused) { check(live()); delay(300) }
+                        }
+                        val answer = if (config.apiPlanning && next.role != RelayRole.DEVELOPER) {
                             record("DISPATCH_INTENT",next)
-                            TermuxRelay.execute(this@MobileAgentService,config,next)
+                            checkNotNull(apiAdvice).invoke(next)
+                        } else if (next.role == RelayRole.DEVELOPER && config.developer == null) {
+                            record("DISPATCH_INTENT",next)
+                            TermuxRelay.execute(this@MobileAgentService,config,dispatch)
                         } else {
                             val endpoint = if (next.role == RelayRole.DEVELOPER) checkNotNull(config.developer) else config.planner
-                            exchange(endpoint,next)
+                            exchange(endpoint,dispatch)
                         }
                         check(live() && relay === config)
                         loop.accept(next,answer)

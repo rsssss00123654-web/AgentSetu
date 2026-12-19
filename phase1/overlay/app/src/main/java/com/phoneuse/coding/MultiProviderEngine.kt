@@ -55,7 +55,8 @@ internal class MultiProviderEngine(
 ) {
     private val settings = settings.copy(
         profiles = settings.profiles.toList(), planner = settings.planner.copy(profileIds = settings.planner.profileIds.toList()),
-        reviewer = settings.reviewer.copy(profileIds = settings.reviewer.profileIds.toList()), keys = emptyMap())
+        reviewer = settings.reviewer.copy(profileIds = settings.reviewer.profileIds.toList()),
+        developer = settings.developer.copy(profileIds = settings.developer.profileIds.toList()), keys = emptyMap())
     private val permit = permit.copy(allowedProfileIds = permit.allowedProfileIds.toSet())
     private val profiles = this.settings.profiles.associateBy { it.id }
     private val lock = Mutex()
@@ -68,6 +69,14 @@ internal class MultiProviderEngine(
         settings.validate()
         require(resolver !is ProviderAdapterFactory || journal != null) { "Live provider routing requires durable usage journal" }
         require(permit.runId.isNotBlank() && permit.allowedProfileIds.all { it in profiles })
+    }
+
+    /** Text-only role advice. No code execution, tools or cross-provider history. */
+    suspend fun advise(role: ProviderRole, prompt: String): ProviderResult<String> {
+        require(prompt.isNotBlank() && prompt.length <= 3800)
+        val result = run(settings.route(role)) { it.chat("Role: ${role.name}. Advisory only.\n$prompt", emptyList()) }
+        // Do not automatically consume a reply when delivery/usage is uncertain.
+        return if (result.usage.values.any { it.unknownUsage }) result.copy(selected = null) else result
     }
 
     suspend fun plan(s: WorkflowSnapshot): ProviderResult<TaskProposal> {
@@ -144,7 +153,7 @@ internal class MultiProviderEngine(
         var budgetBlocked = false
         try {
             when (route.mode) {
-                ProviderMode.SINGLE, ProviderMode.FALLBACK -> {
+                ProviderMode.SINGLE, ProviderMode.FALLBACK, ProviderMode.SMART_AUTO -> {
                     for (id in route.profileIds) {
                         if (!reserve(listOf(id))) {
                             budgetBlocked = true

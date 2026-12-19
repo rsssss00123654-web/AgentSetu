@@ -19,6 +19,7 @@ enum class ProviderKind(val label: String, val fixedBase: String? = null, val ke
     NVIDIA("NVIDIA NIM"),
     CEREBRAS("Cerebras", "https://api.cerebras.ai/v1/"),
     CLOUDFLARE("Cloudflare Workers AI"),
+    FREEMODEL("FreeModel", "https://freemodel.in/v1/"),
     BLUESMINDS("BluesMinds", "https://api.bluesminds.com/v1/"),
     OLLAMA("Ollama (HTTPS gateway)", keyRequired = false),
     LM_STUDIO("LM Studio (HTTPS gateway)", keyRequired = false),
@@ -34,6 +35,7 @@ data class ProviderProfile(
     val kind: ProviderKind,
     val model: String,
     val baseUrl: String = "",
+    val enabled: Boolean = true,
 ) {
     fun validate() {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
@@ -64,7 +66,10 @@ data class ProviderProfile(
 }
 
 @Serializable
-enum class ProviderMode { SINGLE, FALLBACK, PARALLEL, COMBINED }
+enum class ProviderMode { SINGLE, FALLBACK, PARALLEL, COMBINED, SMART_AUTO }
+
+@Serializable
+enum class ProviderRole { PLANNER, DEVELOPER, REVIEWER }
 
 @Serializable
 data class ProviderRoute(val mode: ProviderMode = ProviderMode.SINGLE, val profileIds: List<String> = emptyList()) {
@@ -86,7 +91,14 @@ data class ProviderSettings(
     val keys: Map<String, String> = emptyMap(),
     val maxCalls: Int = 8,
     val maxObservedTokens: Long = 8192,
+    val developer: ProviderRoute = ProviderRoute(),
 ) {
+    fun route(role: ProviderRole): ProviderRoute = when (role) {
+        ProviderRole.PLANNER -> planner
+        ProviderRole.DEVELOPER -> developer
+        ProviderRole.REVIEWER -> reviewer
+    }
+
     fun validate() {
         require(schema == 1 && profiles.size <= 20 && profiles.map { it.id }.distinct().size == profiles.size)
         profiles.forEach { it.validate() }
@@ -97,8 +109,10 @@ data class ProviderSettings(
             require(key.length <= 4096 && key.none { it.isWhitespace() || it.isISOControl() })
             if (p.kind == ProviderKind.CHATGPT) require(key.isEmpty())
         }
-        planner.validate(ids)
-        reviewer.validate(ids)
+        val enabledIds = profiles.filter { it.enabled }.map { it.id }.toSet()
+        planner.validate(enabledIds)
+        developer.validate(enabledIds)
+        reviewer.validate(enabledIds)
         require(maxCalls in 1..40 && maxObservedTokens in 1..1_000_000)
     }
     override fun toString() = "ProviderSettings(profiles=${profiles.size}, credentials=redacted)"

@@ -53,13 +53,21 @@ internal fun ProviderSettingsScreen(
         finally { loading = false }
     }
 
-    fun remove(id: String) {
-        fun without(r: ProviderRoute): ProviderRoute {
+    fun without(r: ProviderRoute, id: String): ProviderRoute {
             val ids = r.profileIds.filterNot { it == id }
             return if (ids.size < 2) ProviderRoute(ProviderMode.SINGLE, ids) else r.copy(profileIds = ids)
-        }
+    }
+    fun remove(id: String) {
         settings = settings.copy(profiles = settings.profiles.filterNot { it.id == id },
-            keys = settings.keys - id, planner = without(settings.planner), reviewer = without(settings.reviewer))
+            keys = settings.keys - id, planner = without(settings.planner, id), reviewer = without(settings.reviewer, id),
+            developer = without(settings.developer, id))
+    }
+    fun toggle(p: ProviderProfile) {
+        settings = settings.copy(profiles = settings.profiles.map { if (it.id == p.id) it.copy(enabled = !p.enabled) else it },
+            planner = if (p.enabled) without(settings.planner, p.id) else settings.planner,
+            developer = if (p.enabled) without(settings.developer, p.id) else settings.developer,
+            reviewer = if (p.enabled) without(settings.reviewer, p.id) else settings.reviewer)
+        message = "Profile status changed in draft. Save to apply."
     }
 
     Surface(Modifier.fillMaxSize()) {
@@ -69,7 +77,7 @@ internal fun ProviderSettingsScreen(
                 OutlinedButton(onClick = { apiKey = ""; onBack() }, enabled = !loading) { Text("Back") }
                 Text("AI providers", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
             }
-            Text(if (authorizedPlan == null && catalogFactory == null) "Offline configuration. No provider requests or paid usage. Configure planner and reviewer; Codex execution is separate." else "Authorized provider setup. Model discovery and account operations may contact the selected provider. Codex execution is separate.")
+            Text(if (authorizedPlan == null && catalogFactory == null) "Offline configuration. No provider requests or paid usage. Configure all three role routes; Codex execution is separate." else "Authorized provider setup. Model discovery and account operations may contact the selected provider. Codex execution is separate.")
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!loading && !failed) {
                 // These controls are absent in the current offline launcher. A later reviewed
@@ -113,7 +121,8 @@ internal fun ProviderSettingsScreen(
                             Text(p.kind.label + " · " + p.model)
                             Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in: ${planState?.name ?: "not enabled"}"
                                 else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
-                            if (catalogFactory != null) OutlinedButton(onClick = {
+                            OutlinedButton(onClick = { toggle(p) }) { Text(if (p.enabled) "Disable model" else "Enable model") }
+                            if (catalogFactory != null && p.enabled) OutlinedButton(onClick = {
                                 loading = true
                                 scope.launch {
                                     try { discovered = p.id to catalogFactory(settings).discover(p) }
@@ -133,7 +142,7 @@ internal fun ProviderSettingsScreen(
                         ProviderChoice("Choose model for a new profile", models) { i ->
                             if (settings.profiles.size < 20) {
                                 val nextId = UUID.randomUUID().toString()
-                                val next = original.copy(id = nextId, model = models[i])
+                                val next = original.copy(id = nextId, model = models[i], enabled = true)
                                 next.validate()
                                 val key = settings.keys[id]
                                 settings = settings.copy(profiles = settings.profiles + next,
@@ -181,13 +190,15 @@ internal fun ProviderSettingsScreen(
                     } catch (_: Exception) { message = "Invalid model, HTTPS endpoint or API key." }
                 }) { Text("Add profile") }
 
-                RouteEditor("Planner", settings.planner, settings.profiles) { settings = settings.copy(planner = it) }
-                RouteEditor("Reviewer", settings.reviewer, settings.profiles) { settings = settings.copy(reviewer = it) }
+                val enabledProfiles = settings.profiles.filter { it.enabled }
+                RouteEditor("Planner", settings.planner, enabledProfiles) { settings = settings.copy(planner = it) }
+                RouteEditor("Developer (advice only)", settings.developer, enabledProfiles) { settings = settings.copy(developer = it) }
+                RouteEditor("Reviewer", settings.reviewer, enabledProfiles) { settings = settings.copy(reviewer = it) }
                 OutlinedTextField(maxCalls, { maxCalls = it }, label = { Text("Logical call limit (1–40)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(maxTokens, { maxTokens = it }, label = { Text("Observed token stop threshold") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                Text("Parallel sends the same bounded data to each approved destination. Combined requires exact agreement. Token monitoring is not a hard billing cap.")
+                Text("First selected model is the default. Smart auto uses the approved order and falls back only after definite rejection or unavailability. Parallel sends the same bounded data to each approved destination. Combined requires exact agreement. Token monitoring is not a hard billing cap.")
                 OutlinedButton(onClick = {
                     try {
                         val draft = settings.copy(maxCalls = maxCalls.toInt(), maxObservedTokens = maxTokens.toLong())
@@ -199,7 +210,7 @@ internal fun ProviderSettingsScreen(
                                 usage = withContext(Dispatchers.IO) { simulationUsage.summary() }
                             }
                             catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { message = "Configure valid planner and reviewer routes first." }
+                            catch (_: Exception) { message = "Configure valid planner and reviewer routes first. Developer advice is tested when configured." }
                             finally { loading = false }
                         }
                     } catch (_: Exception) { message = "Invalid limits or route." }
@@ -258,7 +269,12 @@ private fun RouteEditor(label: String, route: ProviderRoute, profiles: List<Prov
                 change(route.copy(profileIds = ids))
             })
             Text((if (index >= 0) "${index + 1}. " else "") + p.kind.label + " · " + p.model,
-                modifier = Modifier.padding(top = 12.dp))
+                modifier = Modifier.weight(1f).padding(top = 12.dp))
+            if (index > 0) TextButton(onClick = {
+                val ids = route.profileIds.toMutableList()
+                ids[index] = ids[index - 1]; ids[index - 1] = p.id
+                change(route.copy(profileIds = ids))
+            }) { Text("↑") }
         }
     }
 }

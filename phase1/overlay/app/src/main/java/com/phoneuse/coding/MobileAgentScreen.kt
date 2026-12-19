@@ -71,7 +71,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         catch (_: Exception) { message = "Settings or app list unavailable." }
         while (true) { ready = MobileAgentService.instance != null; delay(500) }
     }
-    if (automatic) { AutomaticRelayScreen { automatic = false }; return }
+    if (automatic) { AutomaticRelayScreen(settings, plan) { automatic = false }; return }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick = onBack) { Text("Back") }
@@ -94,7 +94,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
             } catch (_: Exception) { message = "Speech service unavailable; type the goal instead." }
         }) { Text("Speak in Hindi (system speech service)") }
         Text("Select AI provider")
-        settings?.profiles?.forEach { p -> Row {
+        settings?.profiles?.filter { it.enabled }?.forEach { p -> Row {
             RadioButton(profileId == p.id, onClick = { profileId = p.id; consent = false })
             Text(p.kind.label + " · " + p.model + if (p.kind.needsBase) " · " + p.endpoint() else "")
         } }
@@ -112,7 +112,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         }
         Button(enabled = ready && consent && selected.isNotEmpty() && profileId.isNotBlank() && goal.isNotBlank(), onClick = {
             val saved = settings ?: return@Button
-            val chosen = saved.profiles.singleOrNull { it.id == profileId } ?: return@Button
+            val chosen = saved.profiles.singleOrNull { it.id == profileId && it.enabled } ?: return@Button
             val run = UUID.randomUUID().toString()
             val limit = minOf(saved.maxCalls, MobileAgentPolicy.MAX_STEPS)
             val usage = ProviderUsageJournal(File(context.filesDir, "agentsetu-mobile-agent-usage"))

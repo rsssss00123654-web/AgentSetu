@@ -20,7 +20,7 @@ internal suspend fun sendMobileChat(settings: ProviderSettings, profile: Provide
     previous: List<MobileChatTurn>, resolver: ProviderResolver, usage: ProviderUsageJournal): MobileChatTurn =
     withContext(Dispatchers.IO) {
         settings.validate()
-        require(settings.profiles.singleOrNull { it.id == profile.id } == profile)
+        require(profile.enabled && settings.profiles.singleOrNull { it.id == profile.id } == profile)
         require(prompt.isNotBlank() && prompt.length <= 4000)
         val lease = checkNotNull(resolver.resolve(profile)) { "Provider unavailable" }
         try {
@@ -45,6 +45,9 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
     var settings by remember { mutableStateOf<ProviderSettings?>(null) }
     var turns by remember { mutableStateOf(emptyList<MobileChatTurn>()) }
     var selected by remember { mutableStateOf("") }
+    var routeRole by remember { mutableStateOf<ProviderRole?>(null) }
+    var routeOutput by remember { mutableStateOf("") }
+    var recordedUsage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var prompt by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
@@ -57,6 +60,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         try {
             val saved = withContext(Dispatchers.IO) { store.load() to history.load() }
             settings = saved.first; turns = saved.second
+            recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { message = "Encrypted chat/settings unavailable." }
         finally { busy = false }
@@ -65,36 +69,65 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(enabled = !busy, onClick = onBack) { Text("Back") }
         Text("Real AI chat · Mobile test", style = MaterialTheme.typography.headlineSmall)
-        Text("Requests may use paid quota. Select one provider. Up to 3 recent exchanges with that same profile may be sent as context. No coding tools, automatic retry or fallback.")
-        settings?.profiles?.forEach { p ->
+        Text("Requests may use paid quota. Single model chat sends up to 3 recent same-profile exchanges. Role tests use only the current message and approved route. No coding tools.")
+        Row { RadioButton(routeRole == null, enabled = !busy, onClick = { routeRole = null; consent = false; routeOutput = "" }); Text("Single model / connection test") }
+        ProviderRole.entries.forEach { role -> Row {
+            RadioButton(routeRole == role, enabled = !busy, onClick = { routeRole = role; consent = false; routeOutput = "" })
+            Text("Test ${role.name} route (advice only)")
+        } }
+        if (routeRole != null) {
+            val route = settings?.route(checkNotNull(routeRole))
+            Text("Mode: ${route?.mode ?: "not configured"}")
+            route?.profileIds?.forEach { id -> settings?.profiles?.firstOrNull { it.id == id }?.let { p ->
+                Text(p.kind.label + " · " + p.model + if (!p.kind.native) " · " + p.endpoint() else "")
+            } }
+        }
+        if (routeRole == null) settings?.profiles?.filter { it.enabled }?.forEach { p ->
             Row {
                 RadioButton(selected == p.id, enabled = !busy, onClick = { selected = p.id; consent = false })
                 Text(p.kind.label + " · " + p.model + if (p.kind.needsBase) " · " + p.endpoint() else "")
             }
         }
-        turns.filter { it.profileId == selected }.forEach { t ->
+        if (routeRole == null) turns.filter { it.profileId == selected }.forEach { t ->
             Text("You", style = MaterialTheme.typography.labelLarge); Text(t.prompt)
             Text("AI", style = MaterialTheme.typography.labelLarge); Text(t.answer)
         }
-        OutlinedTextField(prompt, { prompt = it.take(4000); consent = false }, enabled = !busy,
+        OutlinedTextField(prompt, { prompt = it.take(3800); consent = false }, enabled = !busy,
             label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
         Row { Checkbox(consent, { consent = it }, enabled = !busy)
-            Text("Send this message and recent same-profile context to the selected provider. Do not include secrets.") }
-        Button(enabled = !busy && consent && prompt.isNotBlank() && selected.isNotBlank() && settings != null, onClick = {
+            Text(if (routeRole == null) "Send this message and recent same-profile context to the selected provider. Do not include secrets." else "Authorize every listed destination and possible fallback/parallel charges. No chat history is sent. Do not include secrets.") }
+        Button(enabled = !busy && consent && prompt.isNotBlank() && settings != null && (if (routeRole == null) selected.isNotBlank() else settings?.route(checkNotNull(routeRole))?.profileIds?.isNotEmpty() == true), onClick = {
             val saved = checkNotNull(settings)
-            val profile = saved.profiles.single { it.id == selected }
+            val role = routeRole
+            val profile = saved.profiles.firstOrNull { it.id == selected && it.enabled }
             val input = prompt
-            consent = false; busy = true; message = ""; preview.value = ""
+            consent = false; busy = true; message = ""; routeOutput = ""; preview.value = ""
             scope.launch {
                 try {
-                    if (profile.kind == ProviderKind.CHATGPT)
+                    if (role != null) {
+                        val route = saved.route(role)
+                        val result = withContext(Dispatchers.IO) {
+                            MultiProviderEngine(saved, ProviderPermit(UUID.randomUUID().toString(), route.profileIds.toSet()),
+                                ProviderAdapterFactory(saved, plan.modelAuth(), true), usage).advise(role, input)
+                        }
+                        routeOutput = result.attempts.joinToString("\n") { attempt ->
+                            val label = saved.profiles.first { it.id == attempt.profileId }.model
+                            "$label: ${attempt.state.name}" + (attempt.value?.let { "\n$it" } ?: "")
+                        }
+                        message = if (result.selected == null) "No automatic selection (blocked, uncertain or no consensus)." else "Route selected an advisory response."
+                        prompt = ""
+                    } else {
+                    val chosen = checkNotNull(profile)
+                    if (chosen.kind == ProviderKind.CHATGPT)
                         check(plan.status() in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED))
                     val factory = ProviderAdapterFactory(saved, plan.modelAuth(), true, onStreamText = { id, delta ->
-                        if (id == profile.id) preview.value = delta
+                        if (id == chosen.id) preview.value = delta
                     })
-                    val answer = sendMobileChat(saved, profile, input, turns, factory, usage)
+                    val answer = sendMobileChat(saved, chosen, input, turns, factory, usage)
                     turns = withContext(Dispatchers.IO) { history.append(answer) }
                     prompt = ""; message = "Response saved locally."
+                    }
+                    recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { message = "Request or save failed. Delivery may be unknown; no automatic retry." }
                 finally { busy = false; preview.value = "" }
@@ -103,6 +136,12 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (streaming.isNotBlank()) { Text("Live preview"); Text(streaming) }
         if (message.isNotBlank()) Text(message)
+        if (routeOutput.isNotBlank()) Text(routeOutput)
+        Text("Recorded live chat / route-test usage")
+        recordedUsage.forEach { (id, count) ->
+            val label = settings?.profiles?.firstOrNull { it.id == id }?.let { it.kind.label + " · " + it.model } ?: "Removed profile"
+            Text("$label: ${count.attempts} attempts, ${count.observedTokens} observed tokens" + if (count.unknownUsage) " · unknown usage" else "")
+        }
         OutlinedButton(enabled = !busy && settings != null, onClick = { confirmClear = true }) { Text("Clear all local chat history") }
         if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Delete local chat history?") },
             text = { Text("Provider-side history and usage records are not deleted.") },
