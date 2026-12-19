@@ -1,0 +1,1 @@
+<resources><string name="agentsetu_mobile_accessibility_description">Experimental AgentSetu: observes only user-selected apps during a visible session and asks before each action. STOP ends the session. No credential extraction.</string></resources>
