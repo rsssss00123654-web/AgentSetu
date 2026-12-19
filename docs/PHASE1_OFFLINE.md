@@ -41,3 +41,17 @@ Do not materialize over a changed upstream working copy. Internal upstream packa
 ## Boundaries
 
 Every result and checkpoint is synthetic, not evidence of a real coding action. Operation budget counts mock invocations/reservations, not tokens or currency. Deadline is checked at phase boundaries; it is not a live transport timeout. Wall-clock rollback detected relative to start blocks advancement. Unknown submit is blocked rather than resent. Collection errors require explicit resume. Exhausted limits terminate the mock run; start another run explicitly. Runs are foreground and manually advanced, not background services. The snapshot keeps current run and up to 500 events, replacing a terminal run when another starts. Schema 2 is intentionally incompatible with earlier unreleased mock snapshots: older state fails closed and is not silently overwritten. No live approval, real authentication, provider spend, polling, remote cancel, device acceptance, complete license clearance or automatic distribution. Phase 2 live evidence is separately gated.
+
+### CI dependency resolution
+
+The pinned upstream Kotlin/Compose version remains 2.5.0. PR #14 had two
+Phase 1 jobs fail before compilation because the Compose plugin marker could
+not be resolved; the same revision's clean Mobile Test job succeeded.
+Both Android CI jobs first run `gradlew help` through the bounded plugin
+preflight. Only the exact reviewed Compose marker resolution error is retried
+(up to four attempts, refresh dependencies after the first, bounded backoff).
+An unrelated configuration failure or persistent missing marker fails closed.
+The full unit tests, lint, APK build, manifest check and dependency inventory
+remain unchanged and must pass independently. No plugin version, repository,
+upstream pin, test, or permission was changed. The retry behavior itself has
+four offline fake-Gradle fixture tests in Phase 4 preflight.
