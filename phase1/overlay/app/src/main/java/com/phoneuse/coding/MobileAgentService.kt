@@ -34,7 +34,7 @@ class MobileAgentService : AccessibilityService() {
     private var relay: RelayConfig? = null
     private var relayFinished = false
     private var relayJournal: AtomicFile? = null
-    private var overlay: LinearLayout? = null
+    private var agentPanel: LinearLayout? = null
     private var buffer: String? = null
     private var pending: Pair<PhoneView, PhoneStep>? = null
     private var previous = "none"
@@ -67,7 +67,7 @@ class MobileAgentService : AccessibilityService() {
     private fun live(): Boolean = (session != null || relay != null) && SystemClock.elapsedRealtime() < deadline &&
         getSystemService(PowerManager::class.java)?.isInteractive == true &&
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
-        overlay?.isAttachedToWindow == true && overlay?.isShown == true
+        agentPanel?.isAttachedToWindow == true && agentPanel?.isShown == true
 
     private fun open(pkg: String): Boolean {
         if (pkg !in allowedApps()) return false
@@ -123,13 +123,13 @@ class MobileAgentService : AccessibilityService() {
 
     private fun render(status: String, proposal: String? = null) {
         val wm = checkNotNull(getSystemService(WindowManager::class.java))
-        val panel = overlay ?: LinearLayout(this).apply {
+        val panel = agentPanel ?: LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(12, 8, 12, 8); setBackgroundColor(0xFFF8F5FC.toInt())
             wm.addView(this, WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM })
-            overlay = this
+            agentPanel = this
         }
         panel.removeAllViews()
         panel.addView(TextView(this).apply { text = "AgentSetu · $calls / ${if (relay != null) AutomaticUiRelay.MAX_MESSAGES else MobileAgentPolicy.MAX_STEPS}  $status"; setTextColor(0xFF191919.toInt()) })
@@ -365,8 +365,8 @@ class MobileAgentService : AccessibilityService() {
         if (relay != null && !relayFinished) runCatching { record("STOPPED_OUTCOME_UNCONFIRMED", null) }
         session = null; relay = null; relayFinished = false; relayJournal = null
         pending = null; buffer = null; paused = false; previous = "none"
-        overlay?.let { runCatching { getSystemService(WindowManager::class.java)?.removeView(it) } }
-        overlay = null
+        agentPanel?.let { runCatching { getSystemService(WindowManager::class.java)?.removeView(it) } }
+        agentPanel = null
     }
     companion object { internal var instance: MobileAgentService? = null; private set }
 }
