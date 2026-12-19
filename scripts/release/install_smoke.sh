@@ -25,7 +25,26 @@ for executable in "$adb_bin" "$emulator_bin"; do
     exit 1
   fi
 done
-"$emulator_bin" -version
+# The hosted runner may omit emulator runtime libraries even with -no-audio.
+# Install the Ubuntu 24.04 libraries before the QEMU executable is loaded.
+sudo apt-get -o Acquire::Retries=3 update
+sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+  libpulse0 libasound2t64 libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglu1-mesa \
+  libx11-xcb1 libxcb-cursor0 libxcb-keysyms1 libxcb-xinerama0 libxcb-xkb1 \
+  libxkbcommon-x11-0 libxkbfile1 libnss3 libdbus-1-3 libfontconfig1 \
+  libxcomposite1 libxcursor1 libxi6 libxrandr2 libxtst6 libxdamage1 \
+  libgbm1 libdrm2 libvulkan1 libpng16-16t64
+# QEMU may load bundled shared libraries through its launcher; ldd is diagnostic
+# only on failure, not a substitute for executing the SDK's own version check.
+if "$emulator_bin" -version; then
+  echo "Emulator runtime preflight passed"
+else
+  code=$?
+  echo "::error::Emulator runtime preflight failed (exit $code)"
+  ldd "$sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64" > "$evidence/qemu-ldd.log" 2>&1 || true
+  cat "$evidence/qemu-ldd.log"
+  exit "$code"
+fi
 if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
   echo "::error::KVM is unavailable or inaccessible"
   exit 1
