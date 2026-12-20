@@ -1,0 +1,43 @@
+package com.phoneuse.coding
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class ExecutionModesTest {
+    @Test fun selectionIsPreflightOnlyAndPreservesTaskKind() {
+        val order = listOf(ExecutionRoute.ACTIONS, ExecutionRoute.HOST, ExecutionRoute.ADVISORY)
+        assertEquals(ExecutionRoute.HOST, selectExecution(true,order,setOf(ExecutionRoute.HOST),false))
+        assertNull(selectExecution(true,order,setOf(ExecutionRoute.HOST),true))
+        assertNull(selectExecution(true,order,setOf(ExecutionRoute.ADVISORY),false))
+        assertEquals(ExecutionRoute.ADVISORY,selectExecution(false,order,setOf(ExecutionRoute.ADVISORY),false))
+        assertNull(recommendExecution(false,false,false))
+    }
+    @Test fun runStatusMustMatchScopeAndCorrelation() {
+        val r = ActionsReceipt("owner/repo",7,"feat/test","00000000-0000-0000-0000-000000000001",99)
+        val json = """{"id":99,"workflow_id":7,"head_branch":"feat/test","event":"workflow_dispatch","display_title":"${r.title}","repository":{"full_name":"owner/repo"},"head_sha":"0000000000000000000000000000000000000000","status":"completed","conclusion":"success"}"""
+        assertTrue(GitHubExecution.parseStatus(r,99,json).completed)
+        for (bad in listOf(json.replace("feat/test","main"),json.replace("owner/repo","owner/other"),
+            json.replace(r.title,"Other"),json.replace("\"workflow_id\":7","\"workflow_id\":8"),
+            json.replace("\"id\":99","\"id\":100"),json.replace("workflow_dispatch","push"))) {
+            assertTrue(runCatching { GitHubExecution.parseStatus(r,99,bad) }.isFailure)
+        }
+        assertTrue(runCatching { r.copy(branch="main").validate() }.isFailure)
+    }
+    @Test fun advisoryStagesAndCorrectionAreBounded() = runBlocking {
+        val roles = mutableListOf<ProviderRole>()
+        val recorded = mutableListOf<AdvisoryStage>()
+        val result = runDirectAdvisory("Goal", { role,prompt ->
+            roles += role
+            assertTrue(prompt.contains("untrusted data"))
+            "Fixture ${roles.size}"
+        }, {}, { recorded += it })
+        assertEquals(listOf(ProviderRole.PLANNER,ProviderRole.DEVELOPER,ProviderRole.REVIEWER,ProviderRole.DEVELOPER,ProviderRole.REVIEWER),roles)
+        assertEquals(result,recorded)
+    }
+    @Test fun ambiguousAdvisoryResultStopsBeforeNextRole() = runBlocking {
+        var calls = 0
+        val result = runCatching { runDirectAdvisory("Goal",{ _,_ -> calls++; null },{}, {}) }
+        assertTrue(result.isFailure); assertEquals(1,calls)
+    }
+}

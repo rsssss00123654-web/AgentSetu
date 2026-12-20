@@ -59,8 +59,15 @@ def read_turn(code, output, structured):
           "reported usage unavailable or invalid")
     if not structured:
         return None, usage
-    messages = [e["item"].get("text") for e in events if e.get("type") == "item.completed"
-                and isinstance(e.get("item"),dict) and e["item"].get("type") == "agent_message"]
+    items = [e["item"] for e in events if e.get("type") == "item.completed"
+             and isinstance(e.get("item"),dict) and e["item"].get("type") == "agent_message"]
+    # Older CLI emits one untagged message. Newer events can explicitly tag
+    # commentary and a final answer; never use commentary as a structured reply.
+    if any("phase" in item for item in items):
+        check(all(item.get("phase") in ("commentary", "final_answer") for item in items),
+              "ambiguous model message phase")
+        items = [item for item in items if item["phase"] == "final_answer"]
+    messages = [item.get("text") for item in items]
     check(len(messages) == 1 and valid_text(messages[0],8000),"ambiguous model response")
     return decode_object(messages[0]), usage
 
@@ -158,14 +165,7 @@ def run_loop(host, row, config):
         boundary(before,loopPhase=role,taskNumber=task,attempt=attempt,modelCalls=row["modelCalls"]+1,
              usageUnknown=not use_relay,
              reason=f"{role}: task {task}, attempt {attempt}")
-        command = [str(host.codex),"exec","--json","--ephemeral","--ignore-user-config",
-                   "--sandbox","workspace-write" if write else "read-only","--model",host.model,
-                   "--cd",str(host.workspace),"-c",'approval_policy="never"',
-                   "-c",'shell_environment_policy.inherit="none"']
-        if write:
-            command += ["-c","sandbox_workspace_write.network_access=false","-c","sandbox_workspace_write.writable_roots=[]",
-                        "-c","sandbox_workspace_write.exclude_tmpdir_env_var=true","-c","sandbox_workspace_write.exclude_slash_tmp=true"]
-        command += ["-"]
+        command = host.cli_command(cli_version, write)
         # Context is data, never authorization. Read-only agents independently inspect the actual workspace.
         context = {"runId":row["id"],"task":task,"attempt":attempt,"repository":host.repo,"branch":host.branch,
                    "goal":config["goal"],"criteria":config["criteria"],"allowedPaths":config["allowedPaths"],
@@ -206,8 +206,7 @@ def run_loop(host, row, config):
               (valid_text(result["correction"],1200) if action == "CORRECT" else result["correction"] == ""),"invalid review")
         return result
     try:
-        code, version = host.runner([str(host.codex),"--version"],host.workspace,host.env,10,host.stop.is_set)
-        check(code == 0 and version.decode().strip() == "codex-cli 0.172.0-alpha.2","CLI version unverified")
+        cli_version = host.verify_cli()
         ev = evidence()
         check(ev == ([],""),"dirty workspace")
         for task in range(1,config["maxTasks"]+2):
@@ -252,4 +251,5 @@ def run_loop(host, row, config):
             detail = str(error) if type(error) is LoopBlocked else "evidence or transport unconfirmed"
             host.update(host.status(),state="STOPPED" if stopped else "UNKNOWN",loopPhase="STOPPED" if stopped else "BLOCKED",paused=False,pauseRequested=False,relayId="",
                         reason=("Local stop requested" if stopped else "Loop blocked: "+detail)+". Inspect host; no retry.")
+
 

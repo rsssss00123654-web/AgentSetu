@@ -1,0 +1,42 @@
+name: AgentSetu runner dispatch fixture
+run-name: AgentSetu ${{ inputs.agentsetu_request_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      agentsetu_request_id:
+        description: AgentSetu unique request ID
+        required: true
+        type: string
+      goal:
+        description: Non-sensitive bounded goal (fixture does not execute input)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: agentsetu-fixture-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  fixture:
+    if: startsWith(github.ref, 'refs/heads/feat/') || startsWith(github.ref, 'refs/heads/test/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate receipt inputs
+        env:
+          REQUEST_ID: ${{ inputs.agentsetu_request_id }}
+          GOAL: ${{ inputs.goal }}
+        run: |
+          python3 - <<'PY'
+          import os, uuid
+          value = os.environ["REQUEST_ID"]
+          assert str(uuid.UUID(value)) == value
+          assert 0 < len(os.environ["GOAL"]) <= 1500
+          PY
+      - name: Run fixed tests (no model or goal execution)
+        run: |
+          python3 -m unittest discover -s scripts/host -v
+          python3 -m unittest discover -s scripts/mobileagent -v

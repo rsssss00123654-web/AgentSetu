@@ -150,3 +150,18 @@ Local validation: five offline fake-Codex/disposable-Git fixture tests passed
 (actual fake test exit overrides claims, duplicate nonce, wrong scope, wrong
 nonce and isolation denial); shell syntax and Python compilation passed.
 Kotlin tests and Android build/lint/device verification remain pending.
+
+
+### Termux CLI compatibility update
+
+The owner-installed wrapper recognizes exact CLI versions 0.172.0-alpha.2
+and experimental 0.177.4; unrecognized versions block before creating an
+intent. The wrapper uses workspace-write, no network and no approval
+escalation settings, with strict config for 0.177.4. Tagged commentary is
+not accepted as the final result, and duplicate or mixed response phases
+block. The local child process group is killed on timeout or completion.
+Update relay.py from the reviewed branch, not from an untrusted URL.
+Android/Termux native sandbox and actual CLI authentication still need
+disposable-device verification; if native enforcement fails, stop.
+STOP in the app cancels waiting, not independent remote provider execution.
+The existing Termux external-command permission remains Mobile Agent-only.

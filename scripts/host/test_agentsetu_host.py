@@ -7,6 +7,7 @@ import time
 import unittest
 import uuid
 from agentsetu_host import Host, bounded_command, json_object, make_handler
+from automatic_loop import read_turn
 from http.server import ThreadingHTTPServer
 from http.client import HTTPConnection
 import sys
@@ -27,6 +28,7 @@ class HostTest(unittest.TestCase):
         self.test_runner = self.root / "fixture-test"; self.test_runner.write_text("#!/bin/sh\nexit 1\n"); self.test_runner.chmod(0o700)
         self.state = self.root / "state"
         self.invocations = 0
+        self.cli_version = b"codex-cli 0.172.0-alpha.2\n"
         self.pushes = 0
         self.test_exit = 0
         self.block = False
@@ -43,8 +45,12 @@ class HostTest(unittest.TestCase):
     def run_fake(self,args,cwd,env,timeout,stop=lambda:False,stdin=None):
         if args[0] == str(self.cli):
             if args[1] == "--version":
-                return 0,b"codex-cli 0.172.0-alpha.2\n"
+                return 0,self.cli_version
             self.invocations += 1
+            if self.cli_version == b"codex-cli 0.177.4\n":
+                self.assertIn("--strict-config", args)
+            else:
+                self.assertNotIn("--strict-config", args)
             if self.auto_mode:
                 return self.fake_auto(args,stdin,stop)
             self.assertIn("--sandbox",args)
@@ -100,6 +106,40 @@ class HostTest(unittest.TestCase):
         return 0,(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(result)}})+"\n"+('{"type":"turn.completed"}\n' if self.auto_mode == "unknown-usage" else '{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":10,"cached_input_tokens":5}}\n')).encode()
     def auto_request(self):
         return {**self.submit(),"criteria":"Two verified tasks","allowedPaths":["main.txt"],"maxTasks":3,"approved":True}
+    def test_new_cli_manual(self):
+        self.cli_version = b"codex-cli 0.177.4\n"
+        self.host.submit(self.submit())
+        self.assertEqual(self.finish()["state"], "READY_FOR_REVIEW")
+
+    def test_new_cli_automatic(self):
+        self.cli_version = b"codex-cli 0.177.4\n"
+        self.auto_mode = "happy"
+        self.host.submit(self.auto_request(), automatic=True)
+        self.assertEqual(self.finish()["state"], "READY_FOR_REVIEW")
+
+    def test_unknown_cli_is_blocked(self):
+        self.cli_version = b"codex-cli 99.0.0\n"
+        self.host.submit(self.submit())
+        self.assertEqual(self.finish()["state"], "UNKNOWN")
+        self.assertEqual(self.invocations, 0)
+
+    def test_new_cli_tagged_completion(self):
+        def events(*items):
+            rows = [{"type":"thread.started","thread_id":"fixture"}, {"type":"turn.started"}]
+            rows += [{"type":"item.completed","item":item} for item in items]
+            rows.append({"type":"turn.completed","usage":{"input_tokens":12202,"cached_input_tokens":9472,
+                        "cache_write_input_tokens":0,"output_tokens":9,"reasoning_output_tokens":0}})
+            return ("\n".join(map(json.dumps,rows))+"\n").encode()
+        commentary = {"type":"agent_message","phase":"commentary","text":"Inspecting"}
+        final = {"type":"agent_message","phase":"final_answer","text":'{"action":"TASK"}'}
+        reply, usage = read_turn(0, events(commentary,final), True)
+        self.assertEqual(reply, {"action":"TASK"})
+        self.assertEqual(usage["input_tokens"], 12202)
+        for items in ((commentary,), (final,final), (final,{"type":"agent_message","text":"ambiguous"})):
+            with self.assertRaises(ValueError):
+                read_turn(0, events(*items), True)
+        self.assertEqual(read_turn(0, events(final), False)[1]["output_tokens"], 9)
+
     def test_auto_two_tasks_and_final_review(self):
         self.auto_mode = "happy"
         req = self.auto_request()
@@ -370,5 +410,6 @@ class HostTest(unittest.TestCase):
             bounded_command([sys.executable,"-c","import time;time.sleep(10)"],self.work,{},10,stop=lambda:True)
 
 if __name__ == "__main__": unittest.main()
+
 
 

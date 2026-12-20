@@ -34,6 +34,9 @@ class AgentSetuActivity : ComponentActivity() {
                 var providers by remember { mutableStateOf(false) }
                 var chat by remember { mutableStateOf(false) }
                 var host by remember { mutableStateOf(false) }
+                var executionModes by remember { mutableStateOf(false) }
+                var actions by remember { mutableStateOf(false) }
+                var advisory by remember { mutableStateOf(false) }
                 var phoneAgent by remember { mutableStateOf(false) }
                 var plan by remember { mutableStateOf<AuthorizedPlanSession?>(null) }
                 var activationError by remember { mutableStateOf(false) }
@@ -54,7 +57,19 @@ class AgentSetuActivity : ComponentActivity() {
                             startActivity(Intent(Intent.ACTION_VIEW, uri))
                         } }
                     ) { providers = false }
-                    host && mobileTest -> HostExecutionScreen { host = false }
+                    host && mobileTest -> HostExecutionScreen { host = false; executionModes = true }
+                    actions && mobileTest -> GitHubExecutionScreen { actions = false; executionModes = true }
+                    advisory && mobileTest && active != null -> DirectAdvisoryScreen(providerStore, active,
+                        remember { ProviderUsageJournal(File(filesDir, "agentsetu-direct-advisory-usage")) }) { advisory = false; executionModes = true }
+                    executionModes && mobileTest -> ExecutionModeScreen(
+                        liveAiEnabled = active != null, mobileAgent = mobileAgent,
+                        onBack = { executionModes = false },
+                        openChat = { executionModes = false; chat = true },
+                        openHost = { executionModes = false; host = true },
+                        openMobile = { executionModes = false; phoneAgent = true },
+                        openActions = { executionModes = false; actions = true },
+                        openAdvisory = { executionModes = false; advisory = true }
+                    )
                     phoneAgent && mobileAgent && active != null -> MobileAgentScreen(providerStore, active) { phoneAgent = false }
                     chat && active != null -> MobileTestChat(providerStore, active, remember { MobileChatHistory(this) },
                         remember { ProviderUsageJournal(File(filesDir, "agentsetu-real-chat-usage")) }) { chat = false }
@@ -72,7 +87,7 @@ class AgentSetuActivity : ComponentActivity() {
                                     }) { Text("Check for updates on GitHub") }
                                     if (releaseLinkError) Text("Browser unavailable. Open the GitHub Releases page manually.")
                                 }
-                                OutlinedButton(onClick = { host = true }) { Text("Codex / GitHub execution host") }
+                                OutlinedButton(onClick = { executionModes = true }) { Text("Execution mode (VM optional)") }
                                 if (active == null) {
                                     Text("Live AI is optional. Selected providers receive the prompts and project context you explicitly submit; requests may consume plan usage or API credits. Never include private records or credentials.")
                                     OutlinedButton(onClick = {
@@ -282,4 +297,5 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController,
         }
     }
 }
+
 

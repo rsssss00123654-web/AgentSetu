@@ -25,6 +25,7 @@ ID_RE = re.compile(r"[a-f0-9-]{36}")
 SHA_RE = re.compile(r"[0-9a-f]{40,64}")
 MAX_OUTPUT = 4 * 1024 * 1024
 MAX_REQUEST = 16_384
+SUPPORTED_CLI_VERSIONS = {"codex-cli 0.172.0-alpha.2", "codex-cli 0.177.4"}
 TERMINAL = {"READY_FOR_REVIEW", "FAILED", "STOPPED", "UNKNOWN", "PUSHED"}
 
 def require(condition, message):
@@ -235,23 +236,39 @@ class Host:
                 digest.update(b"DELETED")
             names.append(name)
         return names, digest.hexdigest()
+    def verify_cli(self):
+        code, version = self.runner([str(self.codex), "--version"], self.workspace, self.env, 10, self.stop.is_set)
+        version = version.decode().strip()
+        require(code == 0 and version in SUPPORTED_CLI_VERSIONS, "CLI version must be reviewed")
+        return version
+
+    def cli_command(self, version, write):
+        require(version in SUPPORTED_CLI_VERSIONS, "CLI version must be reviewed")
+        command = [str(self.codex), "exec", "--json", "--ephemeral", "--ignore-user-config",
+                   "--sandbox", "workspace-write" if write else "read-only", "--model", self.model,
+                   "--cd", str(self.workspace), "-c", 'approval_policy="never"',
+                   "-c", 'shell_environment_policy.inherit="none"']
+        # The newer CLI advertises strict config validation; fail rather than
+        # silently ignoring unknown legacy security settings.
+        if version == "codex-cli 0.177.4":
+            command += ["--strict-config"]
+        if write:
+            command += ["-c", "sandbox_workspace_write.network_access=false",
+                        "-c", "sandbox_workspace_write.writable_roots=[]",
+                        "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+                        "-c", "sandbox_workspace_write.exclude_slash_tmp=true"]
+        return command + ["-"]
+
     def execute(self, row, goal):
         try:
-            # Confirm reviewed local CLI version before sending real prompt.
-            code, version = self.runner([str(self.codex),"--version"], self.workspace, self.env, 10, self.stop.is_set)
-            require(code == 0 and version.decode().strip() == "codex-cli 0.172.0-alpha.2", "CLI version must be reviewed")
-            command = [str(self.codex),"exec","--json","--ephemeral","--ignore-user-config",
-                       "--sandbox","workspace-write","--model",self.model,"--cd",str(self.workspace),
-                       "-c",'approval_policy="never"',"-c","sandbox_workspace_write.network_access=false",
-                       "-c","sandbox_workspace_write.writable_roots=[]",
-                       "-c","sandbox_workspace_write.exclude_tmpdir_env_var=true",
-                       "-c","sandbox_workspace_write.exclude_slash_tmp=true",
-                       "-c",'shell_environment_policy.inherit="none"',"-"]
+            version = self.verify_cli()
+            command = self.cli_command(version, write=True)
             prompt = ("Implement only this bounded task in the current feature branch. Do not commit, push, change Git configuration, credentials or permissions. "
                       "No network or external actions. Leave changes for owner review. Task:\n" + goal)
             code, output = self.runner(command,self.workspace,self.env,self.timeout,self.stop.is_set,prompt.encode())
             events = [json_object(line) for line in output.splitlines() if line.strip()]
             require(code == 0 and sum(e.get("type") == "turn.completed" for e in events) == 1
+                    and events[-1].get("type") == "turn.completed"
                     and not any(e.get("type") in ("turn.failed","error") for e in events), "Codex completion unconfirmed")
             paths, digest = self.evidence(row["base"])
             test_code, _ = self.runner(self.tests,self.workspace,self.env,min(self.timeout,300),self.stop.is_set)
@@ -420,5 +437,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
