@@ -17,6 +17,8 @@ internal fun ExecutionModeScreen(
     openChat: () -> Unit,
     openHost: () -> Unit,
     openMobile: () -> Unit,
+    openActions: () -> Unit,
+    openAdvisory: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -28,6 +30,7 @@ internal fun ExecutionModeScreen(
         Text("Direct AI API / Chat", style = MaterialTheme.typography.titleMedium)
         Text("No coding host required. Use configured AI models for planning, draft code and review advice.")
         Button(enabled = liveAiEnabled, onClick = openChat) { Text("Open AI chat") }
+        Button(enabled = liveAiEnabled, onClick = openAdvisory) { Text("Automatic advisory loop") }
         if (!liveAiEnabled) Text("Enable live AI for this session on the home screen first.")
         HorizontalDivider()
         Text("Codex execution host", style = MaterialTheme.typography.titleMedium)
@@ -42,7 +45,26 @@ internal fun ExecutionModeScreen(
             Text("Local Termux relay is not available in this reduced-permission build.")
         }
         HorizontalDivider()
-        Text("Not available yet", style = MaterialTheme.typography.titleMedium)
-        Text("Direct GitHub Actions, Codex Cloud and automatic cross-engine fallback require additional integration. No tasks are automatically redirected.")
+        Text("GitHub Actions", style = MaterialTheme.typography.titleMedium)
+        Text("Dispatch an owner-configured workflow on GitHub's runner, verify its run ID and cancel if needed. No personal VM.")
+        Button(onClick = openActions) { Text("Open GitHub Actions runner") }
+        HorizontalDivider()
+        Text("Smart selection", style = MaterialTheme.typography.titleMedium)
+        Text("Recommend an available route without sending a request. Every actual destination still needs separate approval.")
+        var coding by remember { mutableStateOf(true) }
+        Row { RadioButton(coding,onClick={coding=true});Text("Run real code/test workflow") }
+        Row { RadioButton(!coding,onClick={coding=false});Text("Plan and review draft only") }
+        val selection = recommendExecution(coding,liveAiEnabled,mobileAgent)
+        Text("Recommended: " + (selection?.label ?: "Enable AI or choose an explicitly configured runner"))
+        OutlinedButton(enabled=selection!=null,onClick={
+            when(selection){
+                ExecutionRoute.ACTIONS -> openActions()
+                ExecutionRoute.HOST -> openHost()
+                ExecutionRoute.ADVISORY -> openAdvisory()
+                ExecutionRoute.TERMUX -> openMobile()
+                null -> Unit
+            }
+        }) { Text("Open recommended setup") }
+        Text("Codex Cloud: no verified direct Android task API. Use the official Codex Cloud interface separately. Never automatically reroute an in-flight or uncertain job.")
     }
 }

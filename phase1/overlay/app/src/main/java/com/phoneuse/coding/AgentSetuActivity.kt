@@ -35,6 +35,8 @@ class AgentSetuActivity : ComponentActivity() {
                 var chat by remember { mutableStateOf(false) }
                 var host by remember { mutableStateOf(false) }
                 var executionModes by remember { mutableStateOf(false) }
+                var actions by remember { mutableStateOf(false) }
+                var advisory by remember { mutableStateOf(false) }
                 var phoneAgent by remember { mutableStateOf(false) }
                 var plan by remember { mutableStateOf<AuthorizedPlanSession?>(null) }
                 var activationError by remember { mutableStateOf(false) }
@@ -56,12 +58,17 @@ class AgentSetuActivity : ComponentActivity() {
                         } }
                     ) { providers = false }
                     host && mobileTest -> HostExecutionScreen { host = false; executionModes = true }
+                    actions && mobileTest -> GitHubExecutionScreen { actions = false; executionModes = true }
+                    advisory && mobileTest && active != null -> DirectAdvisoryScreen(providerStore, active,
+                        remember { ProviderUsageJournal(File(filesDir, "agentsetu-direct-advisory-usage")) }) { advisory = false; executionModes = true }
                     executionModes && mobileTest -> ExecutionModeScreen(
                         liveAiEnabled = active != null, mobileAgent = mobileAgent,
                         onBack = { executionModes = false },
                         openChat = { executionModes = false; chat = true },
                         openHost = { executionModes = false; host = true },
-                        openMobile = { executionModes = false; phoneAgent = true }
+                        openMobile = { executionModes = false; phoneAgent = true },
+                        openActions = { executionModes = false; actions = true },
+                        openAdvisory = { executionModes = false; advisory = true }
                     )
                     phoneAgent && mobileAgent && active != null -> MobileAgentScreen(providerStore, active) { phoneAgent = false }
                     chat && active != null -> MobileTestChat(providerStore, active, remember { MobileChatHistory(this) },

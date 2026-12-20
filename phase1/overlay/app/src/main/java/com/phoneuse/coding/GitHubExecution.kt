@@ -1,0 +1,108 @@
+package com.phoneuse.coding
+
+import android.content.Context
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.UUID
+
+@Serializable
+internal data class ActionsReceipt(val repository: String, val workflow: Long, val branch: String,
+    val requestId: String = UUID.randomUUID().toString(), val runId: Long? = null) {
+    fun validate(): ActionsReceipt {
+        require(repository.length <= 150 && repository.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) &&
+            repository.split('/').none { it in setOf(".", "..") })
+        require(workflow > 0 && (runId == null || runId > 0))
+        require(branch.matches(Regex("(feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")) &&
+            ".." !in branch && !branch.endsWith("/") && !branch.endsWith(".lock"))
+        require(UUID.fromString(requestId).toString() == requestId)
+        return this
+    }
+    val title get() = "AgentSetu $requestId"
+}
+
+internal data class ActionsStatus(val id: Long, val status: String, val conclusion: String?, val sha: String) {
+    val completed get() = status == "completed"
+}
+
+/** Only receipt metadata, never token or goal. Pending intent survives app restart. */
+internal class ActionsReceiptStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("agentsetu_actions_receipt", Context.MODE_PRIVATE)
+    fun load(): ActionsReceipt? = prefs.getString("receipt", null)?.let {
+        require(it.length <= 1024)
+        Json.decodeFromString(ActionsReceipt.serializer(), it).validate()
+    }
+    fun save(r: ActionsReceipt) {
+        r.validate()
+        check(prefs.edit().putString("receipt", Json.encodeToString(ActionsReceipt.serializer(), r)).commit())
+    }
+    fun clear() { check(prefs.edit().remove("receipt").commit()) }
+}
+
+/** Fixed GitHub API origin and scoped numeric workflow/run IDs. No retry, redirect or remote-provided URLs. */
+internal class GitHubExecution(private val token: String) {
+    private val http = secureProviderHttp()
+    init { require(token.length in 16..512 && token.none { it.isWhitespace() || it.isISOControl() }) }
+
+    fun dispatch(receipt: ActionsReceipt, goal: String): Long {
+        receipt.validate(); require(receipt.runId == null)
+        require(goal.length in 1..1500 && goal.none { it == '\u0000' })
+        val body = buildJsonObject {
+            put("ref",receipt.branch)
+            put("return_run_details",true)
+            putJsonObject("inputs") { put("agentsetu_request_id",receipt.requestId); put("goal",goal) }
+        }
+        val (code, raw) = request(receipt,"workflows/${receipt.workflow}/dispatches",body)
+        // 204 or any unexpected response is ambiguous: do not retry.
+        check(code == 200)
+        return Json.parseToJsonElement(raw).jsonObject.getValue("workflow_run_id").jsonPrimitive.long.also { require(it > 0) }
+    }
+
+    fun status(receipt: ActionsReceipt, candidateId: Long = checkNotNull(receipt.runId)): ActionsStatus {
+        receipt.validate(); require(candidateId > 0 && (receipt.runId == null || receipt.runId == candidateId))
+        val (code, raw) = request(receipt,"runs/$candidateId")
+        check(code == 200)
+        return parseStatus(receipt,candidateId,raw)
+    }
+
+    fun cancel(receipt: ActionsReceipt) {
+        val current = status(receipt)
+        check(!current.completed)
+        val (code, _) = request(receipt,"runs/${current.id}/cancel",buildJsonObject {})
+        check(code == 202)
+    }
+
+    private fun request(r: ActionsReceipt, path: String, body: JsonObject? = null): Pair<Int,String> {
+        val url = "https://api.github.com/".toHttpUrl().newBuilder()
+            .addPathSegments("repos/${r.repository}/actions/$path").build()
+        val builder = Request.Builder().url(url).header("Authorization","Bearer $token")
+            .header("Accept","application/vnd.github+json").header("X-GitHub-Api-Version","2026-03-10")
+        if (body != null) builder.post(body.toString().toRequestBody("application/json".toMediaType()))
+        return http.newCall(builder.build()).execute().use { response ->
+            val source = response.body?.source()
+            check(source == null || !source.request(262_145))
+            response.code to (source?.readUtf8() ?: "")
+        }
+    }
+
+    companion object {
+        fun parseStatus(r: ActionsReceipt, id: Long, raw: String): ActionsStatus {
+            r.validate(); require(id > 0 && (r.runId == null || r.runId == id))
+            val o = Json.parseToJsonElement(raw).jsonObject
+            fun str(key: String) = o.getValue(key).jsonPrimitive.also { require(it.isString) }.content
+            fun num(key: String) = o.getValue(key).jsonPrimitive.also { require(!it.isString) }.long
+            require(num("id") == id && num("workflow_id") == r.workflow)
+            require(str("head_branch") == r.branch && str("event") == "workflow_dispatch" && str("display_title") == r.title)
+            require(o.getValue("repository").jsonObject.getValue("full_name").jsonPrimitive.content.equals(r.repository,ignoreCase=true))
+            val sha = str("head_sha").also { require(it.matches(Regex("[0-9a-f]{40}"))) }
+            val state = str("status").also { require(it in setOf("queued","in_progress","completed","waiting","requested","pending")) }
+            val conclusion = o["conclusion"]?.jsonPrimitive?.contentOrNull
+            require((state == "completed") == (conclusion != null))
+            require(conclusion == null || conclusion in setOf("success","failure","cancelled","skipped","neutral","timed_out","action_required","stale","startup_failure"))
+            return ActionsStatus(id,state,conclusion,sha)
+        }
+    }
+}

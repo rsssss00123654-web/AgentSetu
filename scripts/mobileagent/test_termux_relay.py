@@ -25,9 +25,18 @@ class TermuxRelayTests(unittest.TestCase):
                      ["remote","add","origin","https://github.com/demo/repo.git"]):
             subprocess.run(["git",*argv],cwd=self.work,env=self.env,check=True,capture_output=True)
         self.codex = self.home / "fake-codex"
-        self.codex.write_text(f"#!{sys.executable}\n"+'''import json,sys
+        self.codex.write_text(f"#!{sys.executable}\n"+'''import json,os,sys
+if sys.argv[1] == "--version":
+    print(os.environ.get("FIXTURE_CODEX_VERSION","codex-cli 0.177.4"))
+    raise SystemExit(0)
+assert "--sandbox" in sys.argv and "workspace-write" in sys.argv
+assert 'approval_policy="never"' in sys.argv
+assert "sandbox_workspace_write.network_access=false" in sys.argv
+if os.environ.get("FIXTURE_CODEX_VERSION","codex-cli 0.177.4") == "codex-cli 0.177.4":
+    assert "--strict-config" in sys.argv
 reply=json.loads(sys.stdin.read())
-print(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(reply)}}))
+print(json.dumps({"type":"item.completed","item":{"type":"agent_message","phase":"commentary","text":"fixture"}}))
+print(json.dumps({"type":"item.completed","item":{"type":"agent_message","phase":"final_answer","text":json.dumps(reply)}}))
 print(json.dumps({"type":"turn.completed"}))
 ''')
         self.codex.chmod(0o700)
@@ -49,6 +58,13 @@ print(json.dumps({"type":"turn.completed"}))
         self.reply["tests"]="PASSED"
         r=self.call(); self.assertEqual(r.returncode,0,r.stderr)
         self.assertEqual(json.loads(r.stdout)["tests"],"FAILED")
+    def test_unknown_cli_blocks_before_intent(self):
+        self.env["FIXTURE_CODEX_VERSION"]="codex-cli 99.0.0"
+        self.assertNotEqual(self.call().returncode,0)
+        self.assertFalse((self.root/"relay-intents").exists())
+    def test_old_cli_dispatched(self):
+        self.env["FIXTURE_CODEX_VERSION"]="codex-cli 0.172.0-alpha.2"
+        self.assertEqual(self.call().returncode,0)
     def test_wrong_scope_never_dispatches(self):
         self.assertNotEqual(self.call(repo="wrong/repo").returncode,0)
         self.assertFalse((self.root/"relay-intents").exists())
@@ -61,3 +77,4 @@ print(json.dumps({"type":"turn.completed"}))
 
 if __name__=="__main__":
     unittest.main()
+
