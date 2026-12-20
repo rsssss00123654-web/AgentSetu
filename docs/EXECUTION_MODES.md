@@ -6,11 +6,11 @@ Choosing a route does not submit a task. The offline preview is unchanged.
 | Route | Implementation | Host requirement |
 | --- | --- | --- |
 | Direct advisory | Five bounded Planner → Developer draft → Reviewer → revision → final review stages with the existing provider routes | No coding host |
-| GitHub Actions | Dispatch one approved workflow, durable receipt, reconcile status and cancel | GitHub runner, no personal VM |
+| GitHub Actions | Dispatch approved workflow, durable receipt, status/watch/cancel; bounded experimental coding runner included | GitHub runner, no personal VM |
 | HTTPS Codex host | Existing manual and automatic coding loop, two supported CLI version candidates | Compatible isolated Linux host, not necessarily VM |
 | Mobile relay / Termux | Existing Mobile Agent wrapper with version, JSONL and process guards | Compatible Termux/CLI; no personal VM |
 | Smart selection | Fixed priority among available setup screens; preflight fallback policy never downgrades actual execution to advice | Depends on chosen route |
-| Codex Cloud | Feasibility assessment; direct subscription-authenticated mobile task dispatch not verified | Official Codex UI separately |
+| Codex Cloud | Official UI handoff; direct subscription-authenticated mobile task dispatch not verified | Official Codex UI separately |
 
 No new package IDs, signing changes, Android permissions or automatic
 publication. Core does not expose local mobile relay controls. No automatic
@@ -65,21 +65,67 @@ inspect and reconcile any prior uncertain operation.
    Only a verified completed run can clear the receipt. If no run can be
    identified, the app remains blocked rather than silently retrying.
 5. Inspect the actual run's logs, artifacts and Git changes independently.
-   The provided fixture is test-only. For real coding, separately install
-   and authorize a trusted coding-agent workflow on a disposable branch,
-   with its own scoped credentials, environment isolation, bounded goal
-   handling and test/evidence policy. Never interpolate prompts into shell
-   source, expose secrets to repository scripts or auto-merge. AgentSetu
-   cannot certify arbitrary workflow behavior or enforce its billing cap.
+   The fixture is test-only. The separate experimental coding runner
+   described below proposes real constrained source patches and independently
+   runs existing tests. AgentSetu cannot certify arbitrary workflow behavior
+   or enforce its billing cap. The mobile screen offers an explicit five-second
+   status watcher and link to the exact run/artifacts. Watch pause does not
+   pause a remote GitHub job; STOP requests cancellation and status reconciliation.
 
-The Android dispatcher is not itself a hosted Codex execution engine. It
-does not install a workflow into another repository, download artifacts,
-apply patches or implement an automatic reviewer-driven runner loop.
-GitHub Actions does not support actual pause/resume of a running job via
-this adapter; STOP requests cancellation and status reconciliation.
+The Android dispatcher does not itself install workflows in another repo,
+apply candidate patches, automatically publish or grant credentials. This
+is a controlled runner implementation for AgentSetu's Python source fixtures,
+not an arbitrary Android or multi-repo coding engine.
 Official API documentation:
 https://docs.github.com/en/rest/actions/workflows?apiVersion=2026-03-10
 https://docs.github.com/en/rest/actions/workflow-runs?apiVersion=2026-03-10
+
+## Experimental coding runner (owner setup; no personal VM)
+
+The workflow agentsetu-coding-runner.yml and internal reusable
+agentsetu-coding-candidate.yml provide a real bounded plan → developer →
+independent tests → reviewer loop. The developer proposes a structured
+replacement of one to four existing tracked Python source files under
+scripts/host or scripts/mobileagent, excluding tests. The verifier validates
+exact base SHA and paths, rejects symlinks, duplicate keys/files, unchanged
+content, malformed or oversized output, and checks syntax. It applies
+candidate source and creates a Git patch/digest on a fresh runner. The tests
+run in a copy under the unprivileged nobody UID in a separate network
+namespace with only loopback enabled, no API key and a minimal environment.
+Failure or missing evidence cannot be accepted. Reviewer may request one
+correction; a second independent candidate/test/review round starts from
+the same base. Final success requires an evidence-bound ACCEPT and passing
+tests. The patch and evidence JSON are short-lived artifacts, not a commit.
+This is not proof of semantic correctness or a general defense against
+malicious code; inspect source and artifacts on a disposable repo only.
+
+Setup after review/merge:
+- First use a disposable repository with these exact reviewed workflows
+  and trusted fixture source. Dispatch a reviewed feat/ or test/ branch.
+  Only the repository owner (initial actor and triggering actor) is allowed.
+  Organization ownership currently requires adapting that guard explicitly.
+- Create the GitHub Actions environment named agentsetu-coding, restrict
+  deployment branches to reviewed feature/test branches and configure
+  appropriate required reviewers or explicit owner-only access. Add an
+  environment secret AGENTSETU_CODING_API_KEY, your own scoped OpenAI API key
+  with a provider-enforced budget. Never enter it in the phone, goal or Git.
+  This route uses API billing; a ChatGPT subscription is not that API key.
+- Model jobs use the pinned official openai/codex-action with drop-sudo
+  and the built-in read-only permission profile. Each model action is the
+  last step of its separate ephemeral job, with the API key scoped to the
+  action, no write/PR permissions, and no persisted checkout credentials.
+  The verifier and gate have no model secret. Third-party action and
+  native runner isolation must be confirmed during disposable acceptance.
+- Dispatch the numeric coding workflow ID from AgentSetu. Inspect each
+  candidate-attempt-N artifact and the workflow final gate. Failed or blocked
+  candidates may still have artifacts; do NOT use without review. No secret,
+  confidential task or private data in public run inputs, outputs or logs.
+- No auto-PR, force push, merge, deployment, shell input or arbitrary
+  test-command dispatch. Actual API billing and runner isolation are not
+  tested here. At most five model invocations and two candidates; job
+  deadlines apply. The action's own transport may make multiple requests.
+
+Reference: https://github.com/openai/codex-action/blob/72a8252ca7bc8723ad872daa57b92783c378dc11/README.md
 
 ## Codex CLI / Termux compatibility
 
@@ -110,7 +156,7 @@ python3 -m unittest discover -s scripts/mobileagent -v # 7 passed
 python3 -m py_compile scripts/host/*.py scripts/mobileagent/*.py
 ```
 
-39 offline Python fixtures passed locally. Added Android unit tests for
+39 existing offline Python fixtures and six new runner contract tests passed locally (45 total). Added Android unit tests for
 route selection, GitHub receipt identity, bounded advisory sequencing and
 ambiguous result rejection; Android SDK/Gradle unavailable locally, so
 compilation and these JVM tests require CI. No credentials or actual
@@ -119,5 +165,5 @@ provider/GitHub runner calls used in local tests. No APK or release made.
 Remaining gates: Android CI, real disposable GitHub workflow dispatch and
 cancel/recovery, actual model/advisory stage and token reporting test,
 real Termux/native CLI sandbox, live host, direct Codex Cloud integration
-if supported, and genuine end-to-end coding runner loop. Hard provider-side
+if supported, and live acceptance of the bounded coding runner loop. General-purpose coding runner scopes require separate design. Hard provider-side
 currency cap and safe remote cancellation are not claimed.

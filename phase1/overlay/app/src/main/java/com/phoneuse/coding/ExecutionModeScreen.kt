@@ -1,11 +1,14 @@
 package com.phoneuse.coding
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /** Explicit navigation only: choosing a mode does not send a task or authorize another destination. */
@@ -20,6 +23,8 @@ internal fun ExecutionModeScreen(
     openActions: () -> Unit,
     openAdvisory: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var cloudNotice by remember { mutableStateOf("") }
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -65,6 +70,11 @@ internal fun ExecutionModeScreen(
                 null -> Unit
             }
         }) { Text("Open recommended setup") }
-        Text("Codex Cloud: no verified direct Android task API. Use the official Codex Cloud interface separately. Never automatically reroute an in-flight or uncertain job.")
+        Text("Codex Cloud: no verified direct Android task API. Open the official interface and submit the goal yourself. Never automatically reroute an in-flight or uncertain job.")
+        OutlinedButton(onClick={
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/codex"))) }
+            catch (_: Exception) { cloudNotice="Open chatgpt.com/codex manually." }
+        }) { Text("Open Codex Cloud") }
+        if (cloudNotice.isNotBlank()) Text(cloudNotice)
     }
 }

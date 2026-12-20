@@ -1,0 +1,29 @@
+name: AgentSetu runner contract
+on:
+  pull_request:
+    paths:
+      - 'scripts/runner/**'
+      - '.github/workflows/agentsetu-coding-*.yml'
+      - '.github/workflows/runner-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/runner -v
+      - name: Exercise secret-free native runner isolation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, "scripts/runner")
+          from contract import isolated_tests
+          if isolated_tests(Path.cwd().resolve()) != 0:
+              raise SystemExit("Isolated fixture tests failed")
+          PY

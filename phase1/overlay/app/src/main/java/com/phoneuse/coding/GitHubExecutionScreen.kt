@@ -1,5 +1,7 @@
 package com.phoneuse.coding
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +13,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -30,6 +33,7 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<ActionsStatus?>(null) }
     var notice by remember { mutableStateOf("") }
+    var watch by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         try { receipt = withContext(Dispatchers.IO) { store.load() }; loaded = true }
@@ -47,12 +51,32 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
             finally { busy = false }
         }
     }
+    LaunchedEffect(watch, receipt?.runId, token) {
+        val bound = receipt ?: return@LaunchedEffect
+        if (!watch || bound.runId == null || token.isBlank()) return@LaunchedEffect
+        while (watch && status?.completed != true) {
+            delay(5000)
+            if (busy) continue
+            busy = true
+            try {
+                status = withContext(Dispatchers.IO) { GitHubExecution(token).status(bound) }
+                if (status?.completed == true) {
+                    watch = false
+                    notice = "Runner reached a verified terminal state."
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                watch = false; status = null
+                notice = "Automatic status unconfirmed; refresh manually before any further action."
+            } finally { busy = false }
+        }
+    }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(enabled = !busy, onClick = { token = ""; onBack() }) { Text("Back (does not cancel runner)") }
+        OutlinedButton(enabled = !busy, onClick = { watch = false; token = ""; onBack() }) { Text("Back (does not cancel runner)") }
         Text("GitHub Actions runner", style = MaterialTheme.typography.headlineSmall)
         Text("VM-free dispatch to an owner-reviewed workflow. The workflow must declare agentsetu_request_id and goal inputs, and use run-name: AgentSetu <request ID>. The workflow determines actual actions, tests and costs. No automatic commit or merge by AgentSetu.")
-        OutlinedTextField(token,{ token=it.take(512); consent=false },enabled=!busy,label={ Text("GitHub fine-grained token · session only") },
+        OutlinedTextField(token,{ watch=false; token=it.take(512); consent=false },enabled=!busy,label={ Text("GitHub fine-grained token · session only") },
             visualTransformation=PasswordVisualTransformation(),singleLine=true)
         val r = receipt
         if (r == null) {
@@ -91,18 +115,29 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
                     receipt=bound; status=verified; notice="Verified run identity."
                 }
             }) { Text("Refresh / reconcile run") }
+            if (r.runId != null) {
+                OutlinedButton(enabled=!busy && token.isNotBlank() && status?.completed != true,onClick={watch=!watch}) {
+                    Text(if(watch) "Pause status refresh" else "Watch run status")
+                }
+                OutlinedButton(onClick={
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/${r.repository}/actions/runs/${r.runId}"))) }
+                    catch (_: Exception) { notice="Open the verified run on GitHub manually." }
+                }) { Text("Open run / candidate artifacts on GitHub") }
+            }
             status?.let { s ->
                 Text("GitHub run: ${s.status} ${s.conclusion.orEmpty()}")
                 Text("Source commit: ${s.sha}")
                 Text("A workflow success is not proof that an AI task was implemented. Inspect its logs and artifacts on GitHub.")
                 if(!s.completed) OutlinedButton(enabled=!busy && token.isNotBlank(),onClick={
+                    watch=false
                     action { api ->
                         withContext(Dispatchers.IO) { api.cancel(r) }
                         status=null; notice="Cancel requested; refresh to verify completion. No automatic retry."
                     }
                 }) { Text("Request cancel / STOP") }
                 else OutlinedButton(enabled=!busy,onClick={
-                    busy=true
+                    watch=false; busy=true
                     scope.launch {
                         try { withContext(Dispatchers.IO) { store.clear() }; receipt=null; status=null; consent=false; notice="Receipt cleared after confirmed terminal run." }
                         catch(e: CancellationException){throw e}
