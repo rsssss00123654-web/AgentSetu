@@ -48,6 +48,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
     var selected by remember { mutableStateOf(emptyList<String>()) }
     var goal by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
+    var accessDisclosure by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var ready by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
@@ -76,10 +77,15 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick = onBack) { Text("Back") }
         Text("Mobile AI agent · Experimental", style = MaterialTheme.typography.headlineSmall)
-        OutlinedButton(onClick = { automatic = true }) { Text("Automatic ChatGPT / Codex / Termux loop") }
+        OutlinedButton(enabled = accessDisclosure, onClick = { automatic = true }) { Text("Automatic ChatGPT / Codex / Termux loop") }
         Text("Choose up to three apps, including ChatGPT or Termux if installed. Only visible accessible text is used; open the intended conversation/workspace yourself. Each model request and action requires a tap. No guaranteed access to all apps, no automatic merge or deployment.")
+        Text("Accessibility can read visible text and operate controls in selected apps. During an authorized task, bounded screen text can be sent to the selected AI or relayed to a selected conversation. Screenshots are used only to check OS capture restrictions and discarded; no pixels are sent. Never select banking, password or private court-record screens. Use STOP to end local operations; remote requests may continue.")
+        Row {
+            Checkbox(accessDisclosure, onCheckedChange = { accessDisclosure = it; consent = false })
+            Text("I understand the accessibility data access and sharing described above.")
+        }
         Text(if (ready) "Accessibility service connected" else "Accessibility service not connected")
-        OutlinedButton(onClick = {
+        OutlinedButton(enabled = accessDisclosure, onClick = {
             try { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             catch (_: Exception) { message = "Open Android accessibility settings manually." }
         }) { Text("Open Android Accessibility settings") }
@@ -110,7 +116,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
             Checkbox(consent, onCheckedChange = { consent = it })
             Text("I authorize sending bounded visible text from these apps and my goal to the selected AI. Usage may be billed; no hard billing cap. System speech may use its own service. Do not include secrets.")
         }
-        Button(enabled = ready && consent && selected.isNotEmpty() && profileId.isNotBlank() && goal.isNotBlank(), onClick = {
+        Button(enabled = accessDisclosure && ready && consent && selected.isNotEmpty() && profileId.isNotBlank() && goal.isNotBlank(), onClick = {
             val saved = settings ?: return@Button
             val chosen = saved.profiles.singleOrNull { it.id == profileId && it.enabled } ?: return@Button
             val run = UUID.randomUUID().toString()

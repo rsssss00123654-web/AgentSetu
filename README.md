@@ -5,9 +5,9 @@
 AgentSetu is an open-source, Android-first project for coordinating AI-assisted software development. Its goal is to connect a planning/review agent with a coding agent so that developers can delegate bounded tasks, inspect evidence and continue development without repeatedly copying prompts and results.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Status: offline preview](https://img.shields.io/badge/status-offline%20preview-orange)
+![Status: experimental](https://img.shields.io/badge/status-experimental-orange)
 
-> **Project status:** Phase 0 baseline and Phase 1 offline mock build verified in CI; Phase 2 gated adapters merged with passing CI. Phase 3 offline safety and guarded host probe merged; Phase 4 release preflight prepared. The Android preview simulates planning, submission, tests and review locally; it does not connect to Codex or ChatGPT, edit repositories or incur provider usage. Live integration and device gates remain open. See [offline core](docs/PHASE1_OFFLINE.md).
+> **Project status:** Offline preview, gated direct AI and coding host integrations, and experimental signed Mobile Agent releases are available. Physical-device and live integration acceptance remain open. A separate reduced-permission Core distribution is prepared in [Core release and security review](docs/CORE_RELEASE.md).
 
 ## Planned workflow
 
@@ -60,7 +60,7 @@ git clone https://github.com/rsssss00123654-web/AgentSetu.git
 cd AgentSetu
 ```
 
-To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OFFLINE.md): materialize the committed overlay on a fresh, pinned OpenPhoneUse checkout, then run Gradle using JDK 17 and Android SDK 37.0. No account or paid service is needed to simulate a workflow. No APK is currently published.
+To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OFFLINE.md): materialize the committed overlay on a fresh, pinned OpenPhoneUse checkout, then run Gradle using JDK 17 and Android SDK 37.0. No account or paid service is needed to simulate a workflow. Experimental signed Mobile Agent APKs are published under [Releases](https://github.com/rsssss00123654-web/AgentSetu/releases); Core availability depends on its separate release workflow and owner approval.
 
 ## Design and contributions
 

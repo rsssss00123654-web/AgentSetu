@@ -4,7 +4,9 @@ import sys
 import xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 a = '{http://schemas.android.com/apk/res/android}'
-app_id = 'io.github.rsssss00123654_web.agentsetu.mobiletest'
+assert len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] == '--core')
+app_id = ('io.github.rsssss00123654_web.agentsetu.core' if len(sys.argv) == 3
+          else 'io.github.rsssss00123654_web.agentsetu.mobiletest')
 assert root.get('package') == app_id
 required = {'android.permission.' + p for p in ('INTERNET','ACCESS_NETWORK_STATE','POST_NOTIFICATIONS','WAKE_LOCK','RECEIVE_BOOT_COMPLETED')}
 permissions = {n.get(a+'name') for n in root if n.tag.startswith('uses-permission')}
@@ -25,4 +27,4 @@ for key, exported in allowed.items():
 assert components[('service','androidx.work.impl.background.systemjob.SystemJobService')].get(a+'permission') == 'android.permission.BIND_JOB_SERVICE'
 provider = components[('provider','androidx.startup.InitializationProvider')]
 assert any(n.get(a+'name') == 'androidx.work.WorkManagerInitializer' for n in provider.findall('meta-data'))
-print('Mobile test manifest PASS (separate app, restricted components)')
+print('Core/live test manifest PASS (no accessibility or Termux service, restricted components)')

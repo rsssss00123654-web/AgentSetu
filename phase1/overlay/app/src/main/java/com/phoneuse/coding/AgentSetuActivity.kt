@@ -40,7 +40,8 @@ class AgentSetuActivity : ComponentActivity() {
                 var releaseLinkError by remember { mutableStateOf(false) }
                 val mobileAgent = packageName in setOf("io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent",
                     "io.github.rsssss00123654_web.agentsetu.mobileagent")
-                val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest" || mobileAgent
+                val core = packageName == "io.github.rsssss00123654_web.agentsetu.core"
+                val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest" || mobileAgent || core
                 val active = plan
                 when {
                     providers -> ProviderSettingsScreen(providerStore, simulationUsage,
@@ -60,8 +61,9 @@ class AgentSetuActivity : ComponentActivity() {
                     else -> WorkflowScreen(controller,
                         mobileTestControls = if (mobileTest) {
                             {
-                                if (packageName == "io.github.rsssss00123654_web.agentsetu.mobileagent") {
-                                    Text("AgentSetu " + com.phoneuse.BuildConfig.VERSION_NAME)
+                                if (core || packageName == "io.github.rsssss00123654_web.agentsetu.mobileagent") {
+                                    Text((if (core) "AgentSetu Core " else "AgentSetu ") + com.phoneuse.BuildConfig.VERSION_NAME)
+                                    if (core) Text("Core has no accessibility service or Termux command permission. Use the authorized Codex host or manual relay; no other app is read or controlled.")
                                     OutlinedButton(onClick = {
                                         try {
                                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/rsssss00123654-web/AgentSetu/releases")))
@@ -72,7 +74,7 @@ class AgentSetuActivity : ComponentActivity() {
                                 }
                                 OutlinedButton(onClick = { host = true }) { Text("Codex / GitHub execution host") }
                                 if (active == null) {
-                                    Text("Mobile test build. Live requests require your explicit consent.")
+                                    Text("Live AI is optional. Selected providers receive the prompts and project context you explicitly submit; requests may consume plan usage or API credits. Never include private records or credentials.")
                                     OutlinedButton(onClick = {
                                         try { plan = AuthorizedPlanSession.prepare(this, approved = true) }
                                         catch (_: Exception) { activationError = true }
