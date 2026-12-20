@@ -6,7 +6,11 @@ candidate="$(realpath "${2:?APK required}")"
 previous="${3:-}"
 [[ "$api" =~ ^(34|35|36)$ ]]
 if [[ -n "$previous" ]]; then previous="$(realpath "$previous")"; fi
-pkg=io.github.rsssss00123654_web.agentsetu.mobileagent
+pkg="${AGENTSETU_INSTALL_PACKAGE:-io.github.rsssss00123654_web.agentsetu.mobileagent}"
+case "$pkg" in
+  io.github.rsssss00123654_web.agentsetu.mobileagent|io.github.rsssss00123654_web.agentsetu.core) ;;
+  *) echo 'Unexpected release package'; exit 2 ;;
+esac
 component="$pkg/com.phoneuse.coding.AgentSetuActivity"
 serial=emulator-5554
 sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is required}}"
