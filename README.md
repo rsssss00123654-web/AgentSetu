@@ -68,6 +68,7 @@ To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OF
 - [Phase 0 baseline results](docs/audit/phase0-results.md) — verified CI and dependency evidence.
 - [Phase 2 adapters](docs/PHASE2_ADAPTERS.md) — gated integration code and live verification boundaries.
 - [Advanced reuse (AS-01–AS-08)](docs/ADVANCED_REUSE.md) — gated auth/catalog, durable usage, scoped tools, automatic mock run, history and streaming/background preparation.
+- [Execution modes (VM optional)](docs/EXECUTION_MODES.md) — explicit route selector and experimental CLI compatibility.
 - [Multi-provider AI engine](docs/MULTI_PROVIDER.md) — offline profile settings, four advisory routing modes and deferred live activation.
 - [Phase 4 release preflight](docs/PHASE4_RELEASE.md) — build evidence, dependency/secret checks and owner-operated device/release guidance.
 - [Privacy and usage](docs/PRIVACY_AND_USAGE.md) — current offline behavior and provider limitations.
@@ -87,3 +88,4 @@ Ideas and non-sensitive bugs are welcome in [GitHub Issues](https://github.com/r
 AgentSetu's original work is licensed under the [MIT License](LICENSE). The project plans to reuse relevant components from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse), licensed under MIT. Upstream source is fetched at a fixed commit by the materializer and its MIT license is preserved; see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 
 AgentSetu is an independent community project and is not affiliated with or endorsed by OpenAI or OpenPhoneUse.
+
