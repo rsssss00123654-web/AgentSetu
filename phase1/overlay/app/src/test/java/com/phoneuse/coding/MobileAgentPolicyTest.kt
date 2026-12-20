@@ -30,6 +30,25 @@ class MobileAgentPolicyTest {
         assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.OPEN, text="com.other.app"), view, setOf(app), null))
         assertFalse(MobileAgentPolicy.permittedPackage("com.android.settings"))
     }
+    @Test fun sensitiveSystemAppsAreDeniedWithoutBlockingCodingApps() {
+        listOf("com.google.android.gms", "com.android.vending", "com.miui.securitycenter",
+            "com.google.android.apps.authenticator2", "com.phonepe.app", "COM.ANDROID.SETTINGS").forEach {
+            assertFalse(it, MobileAgentPolicy.permittedPackage(it))
+        }
+        assertTrue(MobileAgentPolicy.permittedPackage("com.openai.chatgpt"))
+        assertTrue(MobileAgentPolicy.permittedPackage("com.termux"))
+    }
+    @Test fun manualPromptWithholdsEditableValuesAndRejectsDisabledControls() {
+        val changed = view.copy(nodes = view.nodes.mapIndexed { i, node ->
+            if (i == 1) node.copy(label = "private draft contents", rawText = "private draft contents") else node
+        })
+        val prompt = MobileAgentPolicy.prompt("Write a test", changed, setOf(app), false, "none")
+        assertFalse(prompt.contains("private draft contents"))
+        assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.COPY, 1), changed, setOf(app), null))
+        assertTrue(MobileAgentPolicy.validate(PhoneStep(PhoneAction.TYPE, 1, "Hello"), changed, setOf(app), null))
+        val disabled = view.copy(nodes = view.nodes.map { it.copy(enabled = false) })
+        assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.CLICK, 0), disabled, setOf(app), null))
+    }
     @Test fun changedOrSensitiveScreenNotEquivalent() {
         val changed = view.copy(window=4)
         assertNotEquals(view, changed)

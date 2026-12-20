@@ -79,9 +79,9 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         Text("Mobile AI agent · Experimental", style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(enabled = accessDisclosure, onClick = { automatic = true }) { Text("Automatic ChatGPT / Codex / Termux loop") }
         Text("Choose up to three apps, including ChatGPT or Termux if installed. Only visible accessible text is used; open the intended conversation/workspace yourself. Each model request and action requires a tap. No guaranteed access to all apps, no automatic merge or deployment.")
-        Text("Accessibility can read visible text and operate controls in selected apps. During an authorized task, bounded screen text can be sent to the selected AI or relayed to a selected conversation. Screenshots are used only to check OS capture restrictions and discarded; no pixels are sent. Never select banking, password or private court-record screens. Use STOP to end local operations; remote requests may continue.")
+        Text("Accessibility can read visible text and operate controls in selected apps. During an authorized task, bounded screen text can be sent to the selected AI or relayed to a selected conversation. Existing editable field contents are withheld from manual AI prompts. Screenshots are used only to check OS capture restrictions and discarded; no pixels are sent. Never select banking, password or private court-record screens. Use STOP to end local operations; remote requests may continue.")
         Row {
-            Checkbox(accessDisclosure, onCheckedChange = { accessDisclosure = it; consent = false })
+            Checkbox(accessDisclosure, onCheckedChange = { accessDisclosure = it; consent = false; if (!it) MobileAgentService.instance?.stop() })
             Text("I understand the accessibility data access and sharing described above.")
         }
         Text(if (ready) "Accessibility service connected" else "Accessibility service not connected")

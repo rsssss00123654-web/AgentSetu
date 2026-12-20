@@ -1,6 +1,7 @@
 package com.phoneuse.coding
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
 import android.content.Intent
 import android.net.Uri
@@ -43,7 +44,16 @@ class MobileAgentService : AccessibilityService() {
     private var deadline = 0L
 
     internal data class Session(val apps: Set<String>, val goal: String, val ask: suspend (String) -> String)
-    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
+    override fun onServiceConnected() { super.onServiceConnected(); if (runCatching { restrictEvents(emptySet()) }.isSuccess) instance = this else disableSelf() }
+
+    // This is an additional OS event-delivery filter, not an authorization boundary.
+    // The active-root package checks remain mandatory for every read/action.
+    private fun restrictEvents(apps: Set<String>) {
+        val info = serviceInfo ?: error("Accessibility service info unavailable")
+        info.packageNames = (apps.ifEmpty { setOf(packageName) }).sorted().toTypedArray()
+        info.flags = info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS.inv()
+        serviceInfo = info
+    }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* no background event collection */ }
     override fun onInterrupt() { stop() }
     override fun onUnbind(intent: Intent?): Boolean { stop(); if (instance === this) instance = null; return super.onUnbind(intent) }
@@ -55,6 +65,7 @@ class MobileAgentService : AccessibilityService() {
             s.goal.length !in 1..MobileAgentPolicy.MAX_GOAL || MobileAgentPolicy.sensitive(s.goal)) return false
         session = s; deadline = SystemClock.elapsedRealtime() + 5 * 60_000; calls = 0
         return try {
+            restrictEvents(s.apps)
             render("Open the intended conversation/workspace yourself, then ask AI. Every action requires approval.")
             check(open(first))
             watchdog = scope.launch {
@@ -93,7 +104,7 @@ class MobileAgentService : AccessibilityService() {
 
     private fun activeRoot(): AccessibilityNodeInfo {
         val root = checkNotNull(rootInActiveWindow)
-        check(checkNotNull(root.packageName).toString() in allowedApps())
+        check(checkNotNull(root.packageName).toString().let { it in allowedApps() && MobileAgentPolicy.permittedPackage(it) })
         return root
     }
 
@@ -197,7 +208,7 @@ class MobileAgentService : AccessibilityService() {
                     var n = activeRoot()
                     check(n.windowId == view.window)
                     for (i in spec.path) n = checkNotNull(n.getChild(i))
-                    check(n.isVisibleToUser && !n.isPassword && n.packageName?.toString() == view.app)
+                    check(n.isVisibleToUser && n.isEnabled && !n.isPassword && n.packageName?.toString() == view.app)
                     val liveLabel = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).distinct().joinToString(" · ")
                     val liveBounds = Rect(); n.getBoundsInScreen(liveBounds)
                     check(liveLabel == spec.label && liveBounds.flattenToString() == spec.bounds &&
@@ -246,6 +257,7 @@ class MobileAgentService : AccessibilityService() {
             deadline = SystemClock.elapsedRealtime() + 15 * 60_000
             relayJournal = AtomicFile(File(filesDir,"agentsetu-ui-relay-state"))
             record("STARTED",null)
+            restrictEvents(allowedApps())
             render("Automatic coding relay: starting approved, bounded session.")
             watchdog = scope.launch {
                 while (isActive) { delay(500); if (!live()) { stop(); break } }
@@ -381,6 +393,7 @@ class MobileAgentService : AccessibilityService() {
         if (relay != null && !relayFinished) runCatching { record("STOPPED_OUTCOME_UNCONFIRMED", null) }
         session = null; relay = null; relayFinished = false; relayJournal = null
         pending = null; buffer = null; paused = false; previous = "none"
+        runCatching { restrictEvents(emptySet()) }
         agentPanel?.let { runCatching { getSystemService(WindowManager::class.java)?.removeView(it) } }
         agentPanel = null
     }

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Experimental mobile agent: one OS-bound service and optional Termux command permission."""
 import sys
+from pathlib import Path
 import xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 a = '{http://schemas.android.com/apk/res/android}'
@@ -35,5 +36,15 @@ assert service.get(a+'permission') == 'android.permission.BIND_ACCESSIBILITY_SER
 assert {x.get(a+'name') for x in service.findall('intent-filter/action')} == {'android.accessibilityservice.AccessibilityService'}
 assert any(n.get(a+'name') == 'android.accessibilityservice' and
            n.get(a+'resource') == '@xml/agentsetu_mobile_accessibility' for n in service.findall('meta-data'))
+# Guard the declared capability profile as well as the merged manifest.
+profile_path = Path(__file__).resolve().parents[2] / 'phase1/overlay/app/src/main/res/xml/agentsetu_mobile_accessibility.xml'
+profile = ET.parse(profile_path).getroot()
+assert profile.tag == 'accessibility-service'
+assert profile.get(a+'accessibilityFlags') == 'flagReportViewIds'
+assert profile.get(a+'canRetrieveWindowContent') == 'true'
+assert profile.get(a+'canTakeScreenshot') == 'true'  # fail-closed secure-window check; pixels discarded
+assert profile.get(a+'canPerformGestures', 'false') == 'false'
+assert profile.get(a+'isAccessibilityTool', 'false') == 'false'
+assert profile.get(a+'accessibilityEventTypes') == 'typeWindowStateChanged|typeWindowsChanged'
 print('Mobile agent manifest PASS (separate app, OS-bound service, restricted components)')
 
