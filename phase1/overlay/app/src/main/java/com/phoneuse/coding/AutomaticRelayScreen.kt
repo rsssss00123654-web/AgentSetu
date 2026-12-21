@@ -84,6 +84,7 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                 permissionGranted=context.checkSelfPermission(TermuxRelay.PERMISSION)==android.content.pm.PackageManager.PERMISSION_GRANTED
             }) { Text(if (permissionGranted) "Permission granted · refresh" else "Refresh permission status") }
         } else RelayEndpointFields(developer) { developer=it; consent=false }
+        Text("Accessibility reads visible conversation text and operates the configured composer and Send controls. The relay shares bounded task messages and responses with your selected AI destinations. STOP ends local operations, not already dispatched work. Only use non-sensitive test projects and supported automation.")
         Text("Limits: 2 tasks, 2 attempts per task, 12 messages, 15 minutes. Subscription or provider usage may be charged. No hard cost cap.")
         Row {
             Checkbox(consent,onCheckedChange={consent=it})
