@@ -112,7 +112,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                         }
                         routeOutput = result.attempts.joinToString("\n") { attempt ->
                             val label = saved.profiles.first { it.id == attempt.profileId }.model
-                            "$label: ${attempt.state.name}" + (attempt.value?.let { "\n$it" } ?: "")
+                            "$label: ${attempt.state.name}" + (if (attempt.timedOut) " · Request timed out; delivery and usage may be unknown. Check provider usage before another request." else "") + (attempt.value?.let { "\n$it" } ?: "")
                         }
                         message = if (result.selected == null) "No automatic selection (blocked, uncertain or no consensus)." else "Route selected an advisory response."
                         prompt = ""
@@ -133,7 +133,16 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                     message = if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) "Provider spend or plan limit reached. Review provider usage before starting another run." else "Provider rejected the request."
                     recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
                 }
-                catch (_: Exception) { message = "Request or save failed. Delivery may be unknown; no automatic retry." }
+                catch (_: ProviderRequestTimedOut) {
+                    message = "Request timed out. Delivery and usage may be unknown; check provider usage before another request. No automatic retry."
+                    recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
+                }
+                catch (_: Exception) {
+                    message = "Request or save failed. Delivery may be unknown; no automatic retry."
+                    try { recordedUsage = withContext(Dispatchers.IO) { usage.summary() } }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { /* Preserve the original sanitized request error. */ }
+                }
                 finally { busy = false; preview.value = "" }
             }
         }) { Text("Send to selected AI") }
