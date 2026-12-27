@@ -7,7 +7,7 @@ AgentSetu is an open-source, Android-first project for coordinating AI-assisted 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Status: experimental](https://img.shields.io/badge/status-experimental-orange)
 
-> **Project status:** Offline preview, gated direct AI and coding host integrations, and experimental signed Mobile Agent releases are available. Physical-device and live integration acceptance remain open. A separate reduced-permission Core distribution is prepared in [Core release and security review](docs/CORE_RELEASE.md).
+> **Project status:** Offline preview, gated direct AI and coding host integrations, and experimental signed Mobile Agent releases are available. Physical-device and live integration acceptance remain open. A separate reduced-permission Core test APK has also been published; see [Core release and security review](docs/CORE_RELEASE.md).
 
 ## Planned workflow
 
@@ -48,7 +48,7 @@ AgentSetu will not bypass provider quotas, ingest credentials from other applica
 | 1 | Minimal Android core, independent branding, local workflow and mock bridges | Offline core merged and CI verified |
 | 2 | Implement and validate one real coding integration | Gated adapter code merged; live acceptance deferred |
 | 3 | Safety, recovery, approvals and limits | Offline approval, STOP and guarded host probe merged; real routing deferred |
-| 4 | Android tests, CI, documentation and signed release | Offline release preflight; device, signing and security review pending |
+| 4 | Android tests, CI, documentation and signed release | Experimental signed APKs and emulator install/update CI verified; physical-device, live and final security acceptance pending |
 | 5 | Additional integrations and features after a working MVP | Future |
 
 ## Getting started
@@ -60,7 +60,17 @@ git clone https://github.com/rsssss00123654-web/AgentSetu.git
 cd AgentSetu
 ```
 
-To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OFFLINE.md): materialize the committed overlay on a fresh, pinned OpenPhoneUse checkout, then run Gradle using JDK 17 and Android SDK 37.0. No account or paid service is needed to simulate a workflow. Experimental signed Mobile Agent APKs are published under [Releases](https://github.com/rsssss00123654-web/AgentSetu/releases); Core availability depends on its separate release workflow and owner approval.
+To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OFFLINE.md): materialize the committed overlay on a fresh, pinned OpenPhoneUse checkout, then run Gradle using JDK 17 and Android SDK 37.0. No account or paid service is needed to simulate a workflow. Experimental signed Mobile Agent APKs are published under [Releases](https://github.com/rsssss00123654-web/AgentSetu/releases); The separately signed [Core test release](https://github.com/rsssss00123654-web/AgentSetu/releases/tag/core-v1.0.3) is also available. These are experimental prereleases, not evidence of live integration or physical-device acceptance. This repository is an overlay, not a standalone Gradle project.
+
+Run the local Python regression suites without Android SDK or Gradle:
+
+```sh
+for suite in host mobileagent phase1 phase2 phase4 release runner; do
+  python3 -m unittest discover -s "scripts/$suite" -v || exit 1
+done
+```
+
+The Phase 1 Python tests use synthetic JUnit reports; actual Android unit tests still require a materialized Gradle build.
 
 ## Design and contributions
 

@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/release/**'
       - 'scripts/mobileagent/**'
+      - 'scripts/mobiletest/**'
       - 'scripts/phase1/**'
       - '.github/workflows/stable-release.yml'
       - 'phase1/overlay/**'

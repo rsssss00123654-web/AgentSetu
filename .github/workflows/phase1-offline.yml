@@ -19,6 +19,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  summary-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test JUnit summary gate without Android SDK
+        run: python3 -m unittest discover -s scripts/phase1 -v
   offline:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -63,6 +72,7 @@ jobs:
           python3 scripts/phase4/release_checks.py dependencies docs/audit/evidence/resolved-dependencies.tsv release-evidence/resolved.tsv docs/audit/evidence/pom-license-inventory.json docs/audit/evidence/missing-pom-crosscheck.json | tee release-evidence/dependencies.json
       - name: Record offline test totals and artifact checksum
         run: |
+          set -o pipefail
           python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest | tee -a "$GITHUB_STEP_SUMMARY"
           shopt -s nullglob
           apks=(baseline/app/build/outputs/apk/debug/*.apk)

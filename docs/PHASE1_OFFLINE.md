@@ -36,6 +36,20 @@ cd baseline
 ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 ```
 
+Run the report-gate fixtures without the Android toolchain (from the AgentSetu repository root):
+
+```bash
+python3 -m unittest discover -s scripts/phase1 -v
+```
+
+These synthetic XML fixtures test the report validator. To verify actual Gradle test results after building, run from the AgentSetu root:
+
+```bash
+python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest
+```
+
+Missing reports, incomplete executed suites or failed tests remain a hard failure. Fixtures do not substitute for real reports.
+
 Do not materialize over a changed upstream working copy. Internal upstream package namespace is retained for reuse. The app does not distribute APKs in CI.
 
 ## Boundaries
