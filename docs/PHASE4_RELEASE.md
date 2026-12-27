@@ -62,7 +62,7 @@ python3 scripts/phase4/dependency_vulnerabilities.py release-evidence/resolved.t
   --allow-online-osv-query
 ```
 
-This opt-in query transmits only public Maven coordinates and versions to the [OSV batch API](https://google.github.io/osv.dev/post-v1-querybatch/). It returns advisory IDs and the affected build configurations; incomplete/malformed/paginated-over-limit responses fail closed, and advisory matches return a nonzero exit code. A zero-match result is not security clearance: Google Maven repository coverage, native binaries, Gradle plugins, assets and undisclosed issues still need independent review. The Phase 4 CI also queries the historical inventory for triage; a historical finding is expected and not candidate clearance. Phase 1 CI queries the actual resolved candidate inventory, retains the report alongside build evidence even when the scan fails, and fails on findings or incomplete results. The [historical CI scan](https://github.com/rsssss00123654-web/AgentSetu/actions/runs/52057467312/job/160962495850) queried 180 unique Maven coordinates and returned 17 advisory IDs across 3 coordinates: jackson-core 2.19.4 (4), jackson-databind 2.19.4 (12), and opentelemetry-api 1.62.0 (1). This is historical evidence, not the current candidate result.
+This opt-in query transmits only public Maven coordinates and versions to the [OSV batch API](https://google.github.io/osv.dev/post-v1-querybatch/). It returns advisory IDs and the affected build configurations; incomplete/malformed/paginated-over-limit responses fail closed, and advisory matches return a nonzero exit code. A zero-match result is not security clearance: Google Maven repository coverage, native binaries, other Gradle/SDK configurations, assets and undisclosed issues still need independent review. The Phase 4 CI also queries the historical inventory for triage; a historical finding is expected and not candidate clearance. Phase 1 CI queries the actual resolved candidate inventory, retains the report alongside build evidence even when the scan fails, and fails on findings or incomplete results. The [historical CI scan](https://github.com/rsssss00123654-web/AgentSetu/actions/runs/52057467312/job/160962495850) queried 180 unique Maven coordinates and returned 17 advisory IDs across 3 coordinates: jackson-core 2.19.4 (4), jackson-databind 2.19.4 (12), and opentelemetry-api 1.62.0 (1). This is historical evidence, not the current candidate result.
 
 The historical `jackson-databind:2.19.4` is in the affected range of [GHSA-cxp5-3px4-pw24](https://github.com/advisories/GHSA-cxp5-3px4-pw24) and [GHSA-wv8q-qhhj-9h54](https://github.com/advisories/GHSA-wv8q-qhhj-9h54). Candidate builds request the [Jackson 2.21.10 LTS BOM](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21) to align the SDK's transitive Jackson dependencies; the upstream BOM uses annotations 2.21. The drift gate permits only these explicit exact replacements; the actual build and online scan must confirm the upgrade, and new-version license metadata still requires verification. The [OpenTelemetry upstream advisory GHSA-ccrj-gw8r-854m](https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m) identifies 1.67.0 as the patched version. The generated build aligns API, common and context at 1.67.0 with exact drift checks. No claim is made that every advisory is addressed until actual candidate scan and build are obtained. The historical inventory contains 180 unique modules, 173 in release runtime; the direct-POM Hamcrest 1.3 gap is test-only and Maven Central reports inherited New BSD License. This is recorded metadata, not legal clearance or a change to the audited baseline.
 
@@ -70,3 +70,18 @@ The historical `jackson-databind:2.19.4` is in the affected range of [GHSA-cxp5-
 ## Current dependency license evidence
 
 Phase 1 CI collects exact-version direct and literal-parent POM license declarations from the resolved Gradle cache, with SHA-256 digests for each descriptor, and retains generated AboutLibraries JSON when present. It explicitly lists missing, conflicting and unresolved metadata, including release-runtime coordinates. No network request or credentials are used by this collector. The report does not treat POM declarations as license-text or distribution approval. The historical audit remains unchanged; release artifact notices and asset provenance still require review. The four Google Play Services coordinates are deliberately removed rather than treating their Android SDK licenses as open-source licenses.
+
+
+## Build tool dependency audit
+
+Phase 1 separately inventories the actual resolved root Gradle buildscript
+classpath (the four Android build plugins are declared there), records
+exact cached POM metadata and queries OSV with a distinct build-plugin scope.
+The build tool report is not an APK runtime dependency report and a finding
+must not be dismissed because it is build-only. No build plugin audit result
+is asserted until CI produces the report. Gradle itself and SDK binaries still
+need separate review. The generated wrapper is fingerprinted against the
+official Gradle 9.9.4 checksums before execution; a fresh ZIP download must match
+its published SHA-256. Gradle artifact checksum verification metadata must be
+independently reviewed before enabling it; do not treat blindly bootstrapped
+checksums as trusted.

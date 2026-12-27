@@ -24,7 +24,7 @@ internal fun interface ProviderResolver {
 /** Owner must approve each selected destination, not merely enable a provider kind or paid fallback. */
 internal data class ProviderPermit(val runId: String, val allowedProfileIds: Set<String>, val allowSingleRateRetry: Boolean = false)
 
-enum class ProviderAttemptState { SUCCESS, UNAVAILABLE, REJECTED, UNKNOWN, BUDGET_BLOCKED }
+enum class ProviderAttemptState { SUCCESS, UNAVAILABLE, REJECTED, UNKNOWN, LIMIT_REACHED, BUDGET_BLOCKED }
 
 data class ProviderAttempt<T>(
     val profileId: String,
@@ -34,7 +34,7 @@ data class ProviderAttempt<T>(
     val retryDelayMs: Long? = null,
 )
 
-data class ProviderUsageSummary(val attempts: Int, val observedTokens: Long, val unknownUsage: Boolean)
+data class ProviderUsageSummary(val attempts: Int, val observedTokens: Long, val unknownUsage: Boolean, val limitReached: Boolean = false)
 data class ProviderResult<T>(
     val selected: T?,
     val attempts: List<ProviderAttempt<T>>,
@@ -63,6 +63,7 @@ internal class MultiProviderEngine(
     private val ledger = linkedMapOf<String, ProviderUsageSummary>()
     private var reservations = 0
     private var uncertain = false
+    private var providerLimitReached = false
     private var pending: UsageBatch? = null
 
     init {
@@ -76,7 +77,7 @@ internal class MultiProviderEngine(
         require(prompt.isNotBlank() && prompt.length <= 3800)
         val result = run(settings.route(role)) { it.chat("Role: ${role.name}. Advisory only.\n$prompt", emptyList()) }
         // Do not automatically consume a reply when delivery/usage is uncertain.
-        return if (result.usage.values.any { it.unknownUsage }) result.copy(selected = null) else result
+        return if (result.usage.values.any { it.unknownUsage || it.limitReached }) result.copy(selected = null) else result
     }
 
     suspend fun plan(s: WorkflowSnapshot): ProviderResult<TaskProposal> {
@@ -95,7 +96,7 @@ internal class MultiProviderEngine(
         return result.copy(selected = selected)
     }
 
-    private fun blocked(): Boolean = uncertain || reservations >= settings.maxCalls ||
+    private fun blocked(): Boolean = uncertain || providerLimitReached || reservations >= settings.maxCalls ||
         ledger.values.sumOf { it.observedTokens } >= settings.maxObservedTokens
 
     private fun reserve(ids: List<String>): Boolean {
@@ -125,7 +126,9 @@ internal class MultiProviderEngine(
             (a.state == ProviderAttemptState.SUCCESS && a.usage == null)
         val tokens = a.usage?.let { it.inputTokens.toLong() + it.outputTokens.toLong() } ?: 0
         ledger[a.profileId] = old.copy(observedTokens = old.observedTokens + tokens,
-            unknownUsage = old.unknownUsage || unknown)
+            unknownUsage = old.unknownUsage || unknown,
+            limitReached = old.limitReached || a.state == ProviderAttemptState.LIMIT_REACHED)
+        if (a.state == ProviderAttemptState.LIMIT_REACHED) providerLimitReached = true
         if (unknown) uncertain = true
     }
 
@@ -138,7 +141,10 @@ internal class MultiProviderEngine(
             val r = call(lease.adapter)
             ProviderAttempt(id, ProviderAttemptState.SUCCESS, r.value, r.usage)
         } catch (e: CancellationException) { throw e }
-        catch (e: ProviderRejected) { ProviderAttempt(id, ProviderAttemptState.REJECTED, retryDelayMs = e.retryDelayMs) }
+        catch (e: ProviderRejected) {
+            if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttempt(id, ProviderAttemptState.LIMIT_REACHED)
+            else ProviderAttempt(id, ProviderAttemptState.REJECTED, retryDelayMs = e.retryDelayMs)
+        }
         catch (_: Exception) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN) }
         finally { runCatching { lease.close() } }
     }
@@ -214,6 +220,7 @@ internal class MultiProviderEngine(
             }
             else -> successes.firstOrNull()
         }
-        ProviderResult(selected, attempts.toList(), journal?.summary(permit.runId) ?: ledger.toMap(), budgetBlocked)
+        ProviderResult(if (providerLimitReached) null else selected, attempts.toList(),
+            journal?.summary(permit.runId) ?: ledger.toMap(), budgetBlocked || providerLimitReached)
     }
 }

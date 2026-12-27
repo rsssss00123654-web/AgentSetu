@@ -194,3 +194,18 @@ For the ordinary OpenAI API-key text route, AgentSetu divides the configured obs
 
 
 The ordinary Claude API-key text route uses the same conservative per-call allocation, calls the [official token count endpoint](https://platform.claude.com/docs/en/build-with-claude/token-counting) on the same model/system/messages, and sets provider `max_tokens` to at most 4096 after reserving estimated input plus the greater of 64 tokens and 10% headroom. Counting is explicitly estimated by Anthropic, so actual input can differ; this is an output ceiling, not an exact total-token or dollar ceiling. No caching/search/tools, automatic continuation, adaptive option retry, or SDK retry is enabled on this bounded route. Failed preflight blocks generation. Fixtures are not live provider acceptance.
+
+
+### Provider-side monthly spend stops
+
+The official [OpenAI API spend-limit controls](https://developers.openai.com/api/docs/guides/spend-limits)
+can enforce monthly organization, project or key limits when available, with a
+short propagation delay and possible overshoot. [Claude spend limits](https://platform.claude.com/docs/en/api/rate-limits)
+can stop requests at configured monthly organization/workspace limits.
+AgentSetu links to the owner-managed dashboards, never handles an Admin API
+key or changes billing. The normal inference credential cannot prove the
+owner's configured cap or actual invoice. Known explicit provider spend/plan
+limit responses stop the current routing run, persist a terminal usage-ledger
+entry, and never trigger automatic retry or fallback to another paid provider.
+A parallel batch may have already sent other requests; no undo is claimed.
+A new explicitly authorized run is possible after the owner reviews billing.

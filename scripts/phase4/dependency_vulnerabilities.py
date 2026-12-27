@@ -10,7 +10,7 @@ import sys
 import urllib.error
 import urllib.request
 
-from release_checks import read_inventory
+from release_checks import BUILD_CONFIGS, CONFIGS, read_inventory
 
 ENDPOINT = "https://api.osv.dev/v1/querybatch"
 BATCH = 50
@@ -90,7 +90,7 @@ def scan_inventory(rows, request):
                           "advisoryIds": sorted(ids)} for c, ids in sorted(findings.items())],
             "status": "ADVISORIES_FOUND" if findings else "NO_OSV_MATCHES",
             "securityClearance": False,
-            "limitations": "Maven OSV advisory matches only; source repository coverage, other ecosystems, build plugins, native binaries, and undisclosed vulnerabilities are not exhaustively checked."}
+            "limitations": "Maven OSV advisory matches only; source repository coverage, other ecosystems, other build configurations, native binaries, and undisclosed vulnerabilities are not exhaustively checked."}
 
 
 def main():
@@ -98,13 +98,15 @@ def main():
     parser.add_argument("inventory", type=Path, help="Exact resolved TSV from current variant build")
     parser.add_argument("--allow-online-osv-query", action="store_true", required=True,
                         help="Send public dependency coordinates only to api.osv.dev")
+    parser.add_argument("--build-plugin-inventory", action="store_true", help="Require the separate root buildscript classpath schema")
     args = parser.parse_args()
     try:
         raw = args.inventory.read_bytes()
         require(len(raw) <= 2 * 1024 * 1024, "Inventory exceeds bound")
-        rows = read_inventory(args.inventory)
+        rows = read_inventory(args.inventory, BUILD_CONFIGS if args.build_plugin_inventory else CONFIGS)
         require(args.inventory.read_bytes() == raw, "Inventory changed during read")
         report = scan_inventory(rows, osv_request)
+        report["inventoryScope"] = "root buildscript classpath" if args.build_plugin_inventory else "app runtime configurations"
         report["inventorySha256"] = hashlib.sha256(raw).hexdigest()
         report["queriedAt"] = datetime.now(timezone.utc).isoformat()
         print(json.dumps(report, indent=2))

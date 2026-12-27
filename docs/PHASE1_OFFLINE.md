@@ -75,3 +75,11 @@ Repeated CI Compose plugin marker resolution failures motivated an exact Gradle
 No version or repository is changed, and the narrowly scoped preflight retry still
 fails closed when the implementation cannot resolve. This mapping uses the
 [documented Gradle plugin resolution mechanism](https://docs.gradle.org/current/userguide/publishing_gradle_plugins.html).
+
+
+Generated builds verify the pinned 9.9.4 wrapper JAR SHA-256 against
+[Gradle's independent release checksum list](https://gradle.org/release-checksums/)
+and set the official distribution ZIP SHA-256 in wrapper properties. This
+protects fresh downloads; Gradle does not reverify an already unpacked
+distribution. Use an isolated trusted Gradle home. The historical vendor tree
+remains byte-identical.

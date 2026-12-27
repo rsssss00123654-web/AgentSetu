@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from release_checks import apk_evidence, dependency_report, scan_file, scan_tracked, read_inventory
+from release_checks import BUILD_CONFIGS, apk_evidence, dependency_report, scan_file, scan_tracked, read_inventory
 
 
 class ReleaseChecksTests(unittest.TestCase):
@@ -96,6 +96,16 @@ class ReleaseChecksTests(unittest.TestCase):
         self.assertEqual(len(report["planned_upgrades"]), 9)
         actual.write_text(actual.read_text().replace("opentelemetry-common\t1.67.0", "opentelemetry-common\t1.62.0"))
         self.assertTrue(dependency_report(baseline, actual, pom, cross)["added"])
+
+    def test_buildscript_scope_requires_explicit_schema(self):
+        inv = self.write("plugins", "configuration\tgroup\tmodule\tversion\n"
+                         "rootBuildscriptClasspath\torg.example\tplugin\t1.0\n")
+        with self.assertRaises(ValueError):
+            read_inventory(inv)
+        self.assertEqual(read_inventory(inv, BUILD_CONFIGS),
+                         {("rootBuildscriptClasspath", "org.example", "plugin", "1.0")})
+        with self.assertRaises(ValueError):
+            read_inventory(self.inventory("runtime"), BUILD_CONFIGS)
 
     def test_missing_configuration_fails(self):
         with self.assertRaises(ValueError):

@@ -44,6 +44,16 @@ class LicenseEvidenceTests(unittest.TestCase):
         self.assertEqual(pom_licenses(self.cache, self.parent)[2], "POM_NOT_CACHED")
         self.assertEqual(pom_licenses(self.cache, ("..", "a", "1"))[2], "INVALID_POM")
 
+    def test_buildscript_metadata_is_separate_from_release(self):
+        from release_checks import BUILD_CONFIGS
+        inv = self.home / "plugins.tsv"
+        inv.write_text("configuration\tgroup\tmodule\tversion\n"
+                       "rootBuildscriptClasspath\torg.example\tlibrary\t1.0\n")
+        result = report(inv, self.home, BUILD_CONFIGS)
+        self.assertEqual(result["coordinatesWithoutPomLicense"], ["org.example:library:1.0"])
+        self.assertEqual(result["releaseCoordinatesWithoutPomLicense"], [])
+        self.assertEqual(result["entries"][0]["configurations"], ["rootBuildscriptClasspath"])
+
     def test_inventory_preserves_scopes_and_never_claims_clearance(self):
         inv = self.home / "resolved.tsv"
         inv.write_text("configuration\tgroup\tmodule\tversion\n" + "".join(

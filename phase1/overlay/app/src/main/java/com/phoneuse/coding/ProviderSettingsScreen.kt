@@ -161,6 +161,18 @@ internal fun ProviderSettingsScreen(
                         catch (_: Exception) { message = "Open ChatGPT usage settings manually." }
                     }) { Text("Manage ChatGPT plan usage and limits") }
                     Text("OpenAI API key: input pre-count and capped output. Claude API key: estimated input count with headroom and capped output. ChatGPT plan and other routes use reported usage; no guaranteed dollar ceiling.")
+                    Text("Provider spend controls: Configure a dedicated project/key or workspace in the official console. Enforcement can lag; AgentSetu cannot verify dashboard limits or set billing rules with an ordinary inference key.")
+                    OutlinedButton(onClick = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://platform.openai.com/settings/organization/limits"))) }
+                        catch (_: Exception) { message = "Open OpenAI API limits manually." }
+                    }) { Text("OpenAI API spend limits") }
+                    OutlinedButton(onClick = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://platform.claude.com/spending/spend-limits"))) }
+                        catch (_: Exception) { message = "Open Claude spend limits manually." }
+                    }) { Text("Claude API spend limits") }
+
                     if (planState != PlanStatus.SIGNED_OUT) OutlinedButton(onClick = {
                         loading = true
                         scope.launch {
@@ -207,7 +219,7 @@ internal fun ProviderSettingsScreen(
                                     }
                                 }
                                 healthUsage[p.id]?.let { count -> Text("Probe history: ${count.attempts} attempts, ${count.observedTokens} tokens" +
-                                    if (count.unknownUsage) " · unknown usage" else "") }
+                                    (if (count.unknownUsage) " · unknown usage" else "") + (if (count.limitReached) " · provider limit reached" else "")) }
                             }
                             OutlinedButton(onClick = { toggle(p) }) { Text(if (p.enabled) "Disable model" else "Enable model") }
                             if (catalogFactory != null && p.enabled) OutlinedButton(onClick = {

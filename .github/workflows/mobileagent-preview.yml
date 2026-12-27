@@ -16,7 +16,8 @@ permissions:
 
 concurrency:
   group: mobileagent-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep an in-flight build as evidence; GitHub can coalesce queued revisions.
+  cancel-in-progress: false
 
 jobs:
   mobileagent:

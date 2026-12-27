@@ -32,10 +32,19 @@ internal object AgentSetuTokenCap {
         auth.headers().forEach { (name, value) -> builder.header(name, value) }
         val input = withContext(Dispatchers.IO) {
             http.newCall(builder.build()).execute().use { response ->
-                check(response.isSuccessful) { "Input token count unavailable; no generation sent" }
                 val source = checkNotNull(response.body).source()
                 check(!source.request(65_537)) { "Input token response too large" }
-                val result = Json.parseToJsonElement(source.readUtf8()).jsonObject
+                val raw = source.readUtf8()
+                if (!response.isSuccessful) {
+                    // Preserve a bounded structured error code, not provider text.
+                    val code = runCatching {
+                        val error = Json.parseToJsonElement(raw).jsonObject["error"]?.jsonObject
+                        (error?.get("code") as? JsonPrimitive)?.content?.takeIf { it.length <= 128 }
+                    }.getOrNull()
+                    throw ModelException(response.code, "Input token count unavailable; no generation sent",
+                        code = code, retryable = false)
+                }
+                val result = Json.parseToJsonElement(raw).jsonObject
                 check(result["object"]?.jsonPrimitive?.content == "response.input_tokens")
                 val value = result["input_tokens"] as? JsonPrimitive ?: error("Invalid input count")
                 check(!value.isString)

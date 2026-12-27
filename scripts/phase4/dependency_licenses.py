@@ -7,7 +7,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-from release_checks import read_inventory
+from release_checks import BUILD_CONFIGS, CONFIGS, read_inventory
 
 MAX_POM = 2 * 1024 * 1024
 MAX_PARENTS = 8
@@ -68,9 +68,11 @@ def pom_licenses(cache, coord, ancestors=()):
     return found, evidence + chain, "INHERITED_POM" if found else status
 
 
-def report(inventory, gradle_home):
+def report(inventory, gradle_home, expected_configs=CONFIGS):
     raw = inventory.read_bytes()
-    rows = read_inventory(inventory)
+    if len(raw) > MAX_POM:
+        raise ValueError("Inventory exceeds bound")
+    rows = read_inventory(inventory, expected_configs)
     if inventory.read_bytes() != raw:
         raise ValueError("Inventory changed during read")
     cache = gradle_home / "caches/modules-2/files-2.1"
@@ -97,9 +99,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path)
     parser.add_argument("gradle_home", type=Path)
+    parser.add_argument("--build-plugin-inventory", action="store_true", help="Require the separate root buildscript classpath schema")
     args = parser.parse_args()
     try:
-        result = report(args.inventory, args.gradle_home)
+        result = report(args.inventory, args.gradle_home, BUILD_CONFIGS if args.build_plugin_inventory else CONFIGS)
         print(json.dumps(result, indent=2))
         # Missing metadata is explicit in the retained report; legal approval is
         # always separate. Invalid inventory/cache itself must fail the job.

@@ -91,7 +91,7 @@ internal fun DirectAdvisoryScreen(store: ProviderSettingsStore, plan: Authorized
             }
         }
         outputs.forEach { s -> Text(s.role.name,style=MaterialTheme.typography.titleMedium);Text(s.text) }
-        usage.forEach { (id,s) -> Text("$id: ${s.attempts} attempts · ${s.observedTokens} observed tokens"+if(s.unknownUsage) " · unknown" else "") }
+        usage.forEach { (id,s) -> Text("$id: ${s.attempts} attempts · ${s.observedTokens} observed tokens"+(if(s.unknownUsage) " · unknown" else "") + (if(s.limitReached) " · provider limit reached" else "")) }
         if(notice.isNotBlank())Text(notice)
     }
 }

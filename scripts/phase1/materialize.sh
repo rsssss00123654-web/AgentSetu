@@ -16,8 +16,19 @@ fi
 cp -a "$root/phase1/overlay/." "$baseline/"
 python3 - "$baseline" <<'PY'
 from pathlib import Path
+import hashlib
 import sys
 r=Path(sys.argv[1])
+# Gradle's independently published release fingerprints. Verify the wrapper
+# before execution and pin the ZIP checksum for fresh distribution downloads.
+wrapper=r/'gradle/wrapper/gradle-wrapper.jar'
+if hashlib.sha256(wrapper.read_bytes()).hexdigest() != '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8':
+ raise ValueError('Gradle 9.9.4 wrapper SHA-256 mismatch')
+props=r/'gradle/wrapper/gradle-wrapper.properties'
+s=props.read_text()
+if 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip\n' not in s or 'distributionSha256Sum=' in s:
+ raise ValueError('Unexpected Gradle wrapper distribution configuration')
+props.write_text(s+'distributionSha256Sum=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b\n')
 p=r/'app/build.gradle.kts'; s=p.read_text()
 for a,b in [('applicationId = "com.phoneuse"','applicationId = "io.github.rsssss00123654_web.agentsetu"'),('versionCode = 10','versionCode = 1'),('versionName = "0.0.10"','versionName = "0.1.0-dev"'),('.openphoneuse/keystore.properties','.agentsetu/keystore.properties')]:
  assert a in s,a
@@ -67,12 +78,22 @@ s=s.replace(old,'''        val messages = messages(input)
         options.strictTurnTokens?.let { allocation ->
             require(tools.isEmpty() && !options.webSearch && input.all { (it is InputItem.UserText && it.images.isEmpty()) || it is InputItem.AssistantText })
             val typed = messages.map { mapper.readValue(it.toString(), MessageParam::class.java) }
-            val capped = AgentSetuClaudeCap.params(client, options.model, instructions, typed, allocation)
+            val capped = try { AgentSetuClaudeCap.params(client, options.model, instructions, typed, allocation) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { throw toModelException(e) }
             val (part, paused) = stream(capped, onTextDelta, onSearch)
             require(!paused) { "Bounded Claude request cannot continue automatically" }
             return finish(part.turn, part.content)
         }
         var turn: ModelTurn? = null''')
+old='                    ModelException(status, errorMessage(cause))'
+assert s.count(old)==1
+s=s.replace(old,'''                    val code = runCatching {
+                        val body = json.parseToJsonElement(mapper.writeValueAsString(cause.body())).jsonObject
+                        val error = body["error"] as? JsonObject
+                        (error?.get("details") as? JsonObject)?.string("error_code")
+                    }.getOrNull()
+                    ModelException(status, errorMessage(cause), code = code)''')
 p.write_text(s)
 # Prune a discrete unused embedded map SDK from all generated AgentSetu variants.
 # Keep exact historical vendored baseline intact; retain only text fallbacks.

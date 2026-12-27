@@ -55,7 +55,7 @@ internal class ProviderUsageJournal(private val directory: File) {
         val all = read()
         val rows = all.filter { it.run == run }
         if (rows.any { it.maxCalls != maxCalls || it.maxTokens != maxTokens }) return@locked null
-        if (rows.any { it.state in setOf("PENDING", "UNKNOWN") || (it.state == "SUCCESS" && it.tokens == null) } ||
+        if (rows.any { it.state in setOf("PENDING", "UNKNOWN", "LIMIT_REACHED") || (it.state == "SUCCESS" && it.tokens == null) } ||
             rows.size + profiles.size > maxCalls || rows.sumOf { it.tokens ?: 0L } >= maxTokens || all.size + profiles.size > 1000)
             return@locked null
         val add = profiles.map { UsageEntry(UUID.randomUUID().toString(), run, it, maxCalls, maxTokens) }
@@ -78,12 +78,13 @@ internal class ProviderUsageJournal(private val directory: File) {
     fun summary(run: String? = null): Map<String, ProviderUsageSummary> = locked {
         read().filter { run == null || it.run == run }.groupBy { it.profile }.mapValues { (_, rows) ->
             ProviderUsageSummary(rows.size, rows.sumOf { it.tokens ?: 0L },
-                rows.any { it.state in setOf("PENDING", "UNKNOWN") || (it.state == "SUCCESS" && it.tokens == null) })
+                rows.any { it.state in setOf("PENDING", "UNKNOWN") || (it.state == "SUCCESS" && it.tokens == null) },
+                rows.any { it.state == "LIMIT_REACHED" })
         }
     }
     private companion object {
         val processLock = Any()
-        val STATES = setOf("PENDING", "SUCCESS", "UNAVAILABLE", "REJECTED", "UNKNOWN")
+        val STATES = setOf("PENDING", "SUCCESS", "UNAVAILABLE", "REJECTED", "UNKNOWN", "LIMIT_REACHED")
         fun valid(value: String) = value.matches(Regex("[A-Za-z0-9_-]{1,100}"))
     }
 }

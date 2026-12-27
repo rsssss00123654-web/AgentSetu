@@ -31,7 +31,7 @@ internal suspend fun sendMobileChat(settings: ProviderSettings, profile: Provide
                 outcome = ProviderAttempt(profile.id, ProviderAttemptState.SUCCESS, result.value, result.usage)
                 MobileChatTurn(profile.id, prompt, result.value)
             } catch (e: ProviderRejected) {
-                outcome = ProviderAttempt(profile.id, ProviderAttemptState.REJECTED)
+                outcome = ProviderAttempt(profile.id, if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttemptState.LIMIT_REACHED else ProviderAttemptState.REJECTED)
                 throw e
             } finally {
                 withContext(NonCancellable) { usage.finish(batch, listOf(outcome)) }
@@ -129,6 +129,10 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                     }
                     recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
                 } catch (e: CancellationException) { throw e }
+                catch (e: ProviderRejected) {
+                    message = if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) "Provider spend or plan limit reached. Review provider usage before starting another run." else "Provider rejected the request."
+                    recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
+                }
                 catch (_: Exception) { message = "Request or save failed. Delivery may be unknown; no automatic retry." }
                 finally { busy = false; preview.value = "" }
             }
@@ -140,7 +144,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         Text("Recorded live chat / route-test usage")
         recordedUsage.forEach { (id, count) ->
             val label = settings?.profiles?.firstOrNull { it.id == id }?.let { it.kind.label + " · " + it.model } ?: "Removed profile"
-            Text("$label: ${count.attempts} attempts, ${count.observedTokens} observed tokens" + if (count.unknownUsage) " · unknown usage" else "")
+            Text("$label: ${count.attempts} attempts, ${count.observedTokens} observed tokens" + (if (count.unknownUsage) " · unknown usage" else "") + (if (count.limitReached) " · provider limit reached" else ""))
         }
         OutlinedButton(enabled = !busy && settings != null, onClick = { confirmClear = true }) { Text("Clear all local chat history") }
         if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Delete local chat history?") },

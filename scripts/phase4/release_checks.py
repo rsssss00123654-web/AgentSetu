@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 CONFIGS = {"debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath"}
+BUILD_CONFIGS = {"rootBuildscriptClasspath"}
 COORD = re.compile(r"[A-Za-z0-9_.+\-]+")
 # Conservative detection only; never print matched material.
 SECRET_PATTERNS = (
@@ -22,18 +23,18 @@ FORBIDDEN_NAMES = {".env", "keystore.properties", "credentials.json", "auth.json
 FORBIDDEN_SUFFIXES = {".jks", ".keystore", ".p12", ".pfx", ".pem", ".key"}
 
 
-def read_inventory(path):
+def read_inventory(path, expected_configs=CONFIGS):
     with Path(path).open(newline="", encoding="utf-8") as f:
         reader = csv.reader(f, delimiter="\t")
         if next(reader, None) != ["configuration", "group", "module", "version"]:
             raise ValueError("Unexpected dependency inventory header")
         rows = set()
         for row in reader:
-            if (len(row) != 4 or row[0] not in CONFIGS or
+            if (len(row) != 4 or row[0] not in expected_configs or
                     any(not COORD.fullmatch(v) for v in row[1:]) or tuple(row) in rows):
                 raise ValueError("Malformed or duplicate dependency row")
             rows.add(tuple(row))
-        if {r[0] for r in rows} != CONFIGS:
+        if {r[0] for r in rows} != expected_configs:
             raise ValueError("Missing dependency configuration")
         return rows
 
