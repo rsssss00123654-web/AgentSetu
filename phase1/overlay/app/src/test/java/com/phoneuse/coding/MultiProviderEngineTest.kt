@@ -295,6 +295,15 @@ class MultiProviderEngineTest {
         assertNull(factory.resolve(a)) // missing key; no live request
     }
 
+    @Test fun manualRoleDeadlineIsBoundedAndRequiresApproval() {
+        val cfg = settings(ProviderMode.SINGLE)
+        assertEquals(30_000L, ProviderAdapterFactory(cfg, liveVerificationApproved = true).requestTimeoutMs)
+        assertThrows(IllegalStateException::class.java) { ProviderAdapterFactory.manualRoleTest(cfg, null, false) }
+        val roleFactory = ProviderAdapterFactory.manualRoleTest(cfg, null, true)
+        assertEquals(90_000L, roleFactory.requestTimeoutMs)
+        assertNull(roleFactory.resolve(a))
+    }
+
     @Test fun encryptedStoreRoundTripAndNoPlaintextFallback() {
         var persisted: String? = null
         var plain: String? = null
