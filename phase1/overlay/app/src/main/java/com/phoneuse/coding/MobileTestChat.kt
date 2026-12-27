@@ -108,7 +108,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                         val route = saved.route(role)
                         val result = withContext(Dispatchers.IO) {
                             MultiProviderEngine(saved, ProviderPermit(UUID.randomUUID().toString(), route.profileIds.toSet()),
-                                ProviderAdapterFactory(saved, plan.modelAuth(), true), usage).advise(role, input)
+                                ProviderAdapterFactory.manualRoleTest(saved, plan.modelAuth(), true), usage).advise(role, input)
                         }
                         routeOutput = result.attempts.joinToString("\n") { attempt ->
                             val label = saved.profiles.first { it.id == attempt.profileId }.model
@@ -146,7 +146,10 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                 finally { busy = false; preview.value = "" }
             }
         }) { Text("Send to selected AI") }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (routeRole != null) Text("Waiting for role response · up to 90 seconds per attempted destination. No automatic retry of an unknown outcome.")
+        }
         if (streaming.isNotBlank()) { Text("Live preview"); Text(streaming) }
         if (message.isNotBlank()) Text(message)
         if (routeOutput.isNotBlank()) Text(routeOutput)
