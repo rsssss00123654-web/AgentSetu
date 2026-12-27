@@ -10,10 +10,13 @@ import com.phoneuse.model.ModelOptions
 import com.phoneuse.model.ModelTurn
 import com.phoneuse.model.Usage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+
+/** The local deadline expired; remote delivery and usage are not known. */
+internal class ProviderRequestTimedOut : IllegalStateException("Model request timed out; outcome unknown")
 
 /** This adapter is not connected to the offline launcher. No tool calls, fallback or live UI. */
 class Phase2ModelAdapter internal constructor(
@@ -90,8 +93,10 @@ class Phase2ModelAdapter internal constructor(
     private suspend fun askItems(instructions: String, input: List<InputItem>): ModelTurn {
         val preview = ModelStreamPreview(streamProgress, streamText)
         val turn = try {
-            withTimeout(timeoutMs) { client.next(instructions, input, emptyList(), preview::delta) }
+            withTimeoutOrNull(timeoutMs) { client.next(instructions, input, emptyList(), preview::delta) }
+                ?: throw ProviderRequestTimedOut()
         } catch (e: CancellationException) { throw e }
+        catch (e: ProviderRequestTimedOut) { throw e }
         catch (e: ModelException) {
             // Do not repeat a partial/ambiguous request. Only definite HTTP rejection
             // before output is eligible for explicitly authorized cross-provider fallback.
