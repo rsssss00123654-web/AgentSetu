@@ -141,3 +141,32 @@ Fixture verification: python3 -m unittest discover -s scripts/host -v
   Provider account, rate, usage event shape, and device behavior remain
   acceptance gates; no actual account or external model calls in fixture tests.
 
+
+### Owner-run live acceptance receipt (no publish)
+
+After completing setup above on a disposable host with a fresh journal and push
+disabled, run from a separate trusted checkout of AgentSetu (not the disposable
+target worktree):
+
+```sh
+python3 scripts/host/live_acceptance.py \
+  --origin https://YOUR_TRUSTED_HOST --repo OWNER/DISPOSABLE_REPO \
+  --branch feat/mobile-acceptance --model EXACT_ELIGIBLE_MODEL \
+  --goal "Add a small owner-approved text document in notes/acceptance.txt" \
+  --criteria "Document exists and contains an explanation of the acceptance test" \
+  --allow-path notes/acceptance.txt --max-tasks 2 --token-budget 100000 \
+  --owner-authorized-live
+```
+
+The explicit flag authorizes provider calls that may consume paid usage. The
+pairing token is prompted privately; this replaces an existing phone session.
+The probe requires exact host scope, observes bounded automatic completion,
+known usage, successful tests, scoped checkpoints and a fresh matching review
+response. It never publishes or retries an ambiguous request; inspect the host
+journal and actual worktree if interrupted. It rotates and revokes its session.
+A HOST_EVIDENCE_VERIFIED receipt is not independent proof of provider identity
+or native sandbox enforcement: the owner must confirm the official installed
+CLI, owner account and sandbox, and manually review actual changed content.
+Correction is recorded only when observed; pause/STOP/reconnect and device
+permissions are separate acceptance scenarios. Fixture tests cannot establish
+live provider or device acceptance.
