@@ -5,6 +5,7 @@ import com.phoneuse.app.ModelBackend
 import com.phoneuse.app.ModelProviders
 import com.phoneuse.auth.ApiKeyAuth
 import com.phoneuse.auth.PlanAuth
+import com.phoneuse.model.AgentSetuChatOutputCap
 import com.phoneuse.model.ClaudeClient
 import com.phoneuse.model.ModelOptions
 import okhttp3.OkHttpClient
@@ -41,8 +42,12 @@ internal class ProviderAdapterFactory(
         val strictAllocation = if (profile.kind in setOf(ProviderKind.OPENAI, ProviderKind.CLAUDE)) {
             (settings.maxObservedTokens / settings.maxCalls).toInt().takeIf { it >= 16 } ?: return null
         } else null
+        val outputCap = if (profile.kind in setOf(ProviderKind.GROQ, ProviderKind.CEREBRAS, ProviderKind.DEEPSEEK, ProviderKind.OPENROUTER)) {
+            val allocation = (settings.maxObservedTokens / settings.maxCalls).toInt().takeIf { it >= 16 } ?: return null
+            AgentSetuChatOutputCap(profile.endpoint(), allocation.coerceAtMost(4096), profile.requireProviderSpendCap)
+        } else null
         val options = ModelOptions(profile.model, false, "low", webSearch = false,
-            strictTurnTokens = strictAllocation)
+            strictTurnTokens = strictAllocation, chatOutputCap = outputCap)
         val key = settings.keys[profile.id].orEmpty()
         if (profile.kind.keyRequired && key.isBlank()) return null
         val backend = when (profile.kind) {

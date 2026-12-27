@@ -28,6 +28,13 @@ class GeneratedPruningTest(unittest.TestCase):
                     main = app / "src/main"
                     java = main / "java/com/phoneuse"
                     gradle = (app / "build.gradle.kts").read_text()
+                    root_gradle = (dest / "build.gradle.kts").read_text()
+                    for pin in ("guava:33.7.2-jre", "commons-lang3:3.18.0", "jose4j:0.9.6",
+                                "bcpkix-jdk18on:1.85", "bcprov-jdk18on:1.85",
+                                "bcutil-jdk18on:1.85", "jdom2:2.0.6.1"):
+                        self.assertIn(pin, root_gradle)
+                        self.assertNotIn(pin, gradle)
+                    self.assertIn("options.chatOutputCap", (java / "model/ChatCompletionsClient.kt").read_text())
                     self.assertNotIn("libs.glance.", gradle)
                     self.assertIn("implementation(libs.work.runtime)", gradle)
                     self.assertNotIn("androidx.glance.", (main / "AndroidManifest.xml").read_text())

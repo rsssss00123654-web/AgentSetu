@@ -160,8 +160,8 @@ internal fun ProviderSettingsScreen(
                             Uri.parse("https://chatgpt.com/settings/usage"))) }
                         catch (_: Exception) { message = "Open ChatGPT usage settings manually." }
                     }) { Text("Manage ChatGPT plan usage and limits") }
-                    Text("OpenAI API key: input pre-count and capped output. Claude API key: estimated input count with headroom and capped output. ChatGPT plan and other routes use reported usage; no guaranteed dollar ceiling.")
-                    Text("Provider spend controls: Configure a dedicated project/key or workspace in the official console. Enforcement can lag; AgentSetu cannot verify dashboard limits or set billing rules with an ordinary inference key.")
+                    Text("OpenAI API key: input pre-count and capped output. Claude API key: estimated input count with headroom and capped output. Groq, Cerebras, DeepSeek and OpenRouter: capped output only; input is observed after the call. ChatGPT plan and other routes use reported usage. No guaranteed dollar ceiling.")
+                    Text("Provider spend controls: Configure a dedicated project/key or workspace in the official console. Enforcement can lag. OpenRouter can optionally verify its per-key cap before generation; AgentSetu never changes billing rules.")
                     OutlinedButton(onClick = {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://platform.openai.com/settings/organization/limits"))) }
@@ -201,6 +201,18 @@ internal fun ProviderSettingsScreen(
                             Text(p.kind.label + " · " + p.model)
                             Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in: ${planState?.name ?: "not enabled"}"
                                 else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
+                            if (p.kind == ProviderKind.OPENROUTER) {
+                                Row {
+                                    Checkbox(p.requireProviderSpendCap, onCheckedChange = { checked ->
+                                        settings = settings.copy(profiles = settings.profiles.map {
+                                            if (it.id == p.id) it.copy(requireProviderSpendCap = checked) else it
+                                        })
+                                        testConfirmed = false
+                                        message = "OpenRouter cap policy changed in draft. Save to apply."
+                                    })
+                                    Text("Require verified finite OpenRouter key cap (including BYOK); stop if unverified or exhausted")
+                                }
+                            }
                             if (healthJournal != null) {
                                 Row {
                                     Checkbox(p.id in testIds, enabled = p.enabled, onCheckedChange = { checked ->

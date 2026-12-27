@@ -34,6 +34,26 @@ for a,b in [('applicationId = "com.phoneuse"','applicationId = "io.github.rsssss
  assert a in s,a
  s=s.replace(a,b)
 p.write_text(s)
+# Remediate actual OSV matches in the root buildscript classpath, not the APK.
+# Resolve aligned Bouncy Castle modules together; keep exact versions until
+# the full Android build and plugin audit verify compatibility.
+p=r/'build.gradle.kts';s=p.read_text()
+assert s.startswith('plugins {\n')
+p.write_text('''buildscript {
+    configurations.named("classpath") {
+        resolutionStrategy.force(
+            "com.google.guava:guava:33.7.2-jre",
+            "org.apache.commons:commons-lang3:3.18.0",
+            "org.bitbucket.b_c:jose4j:0.9.6",
+            "org.bouncycastle:bcpkix-jdk18on:1.85",
+            "org.bouncycastle:bcprov-jdk18on:1.85",
+            "org.bouncycastle:bcutil-jdk18on:1.85",
+            "org.jdom:jdom2:2.0.6.1",
+        )
+    }
+}
+
+''' + s)
 p=r/'settings.gradle.kts';s=p.read_text().replace('rootProject.name = "PhoneUse"','rootProject.name = "AgentSetu"')
 # Resolve the already pinned Compose plugin implementation directly from its
 # official artifact instead of relying on a repeatedly unavailable marker.
@@ -73,7 +93,7 @@ for path,old,new in [('auth/PlanAuth.kt','const val AGENT_NAME = "OpenPhoneUse"'
 p=r/'app/src/main/java/com/phoneuse/model/ModelTypes.kt';s=p.read_text()
 old='    val verbosity: String? = null,\n)'
 assert s.count(old)==1
-p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n)'))
+p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n    val chatOutputCap: AgentSetuChatOutputCap? = null,\n)'))
 p=r/'app/src/main/java/com/phoneuse/model/OpenAiResponsesClient.kt';s=p.read_text()
 old='                val turn = send(body(instructions, input, tools, verbosity, carry, searchSources), onTextDelta, onSearch)'
 assert s.count(old)==1
@@ -109,6 +129,36 @@ s=s.replace(old,'''                    val code = runCatching {
                         (error?.get("details") as? JsonObject)?.string("error_code")
                     }.getOrNull()
                     ModelException(status, errorMessage(cause), code = code)''')
+p.write_text(s)
+# Exact fixed-provider output ceilings; don't retry by dropping parameters.
+p=r/'app/src/main/java/com/phoneuse/model/ChatCompletionsClient.kt';s=p.read_text()
+old='''        var effort = options.effort.takeIf { effortKey() !in noEffort }'''
+assert s.count(old)==1
+s=s.replace(old,'''        options.chatOutputCap?.let { cap ->
+            require(tools.isEmpty() && !options.webSearch && input.all { (it is InputItem.UserText && it.images.isEmpty()) || it is InputItem.AssistantText })
+            require(endpoint.baseUrl == cap.baseUrl)
+            if (cap.requireSpendCap) AgentSetuOpenRouterSpend.requireAvailable(apiKey, http)
+            return send(body(instructions, input, tools, null, true), onTextDelta)
+        }
+        var effort = options.effort.takeIf { effortKey() !in noEffort }''')
+old='            put("model", options.model)'
+assert s.count(old)==1
+s=s.replace(old,'''            put("model", options.model)
+            options.chatOutputCap?.let { cap ->
+                put(cap.parameter, cap.tokens)
+                if (cap.baseUrl == "https://openrouter.ai/api/v1/") {
+                    put("provider", buildJsonObject {
+                        put("require_parameters", true)
+                        put("allow_fallbacks", false)
+                    })
+                }
+            }''')
+old='''                val inTok = u.int("prompt_tokens")
+                val outTok = u.int("completion_tokens")
+                val cached = (u["prompt_tokens_details"] as? JsonObject)?.int("cached_tokens") ?: 0
+                if (inTok != null && outTok != null) usage = Usage(inTok, outTok, cached)'''
+assert s.count(old)==1
+s=s.replace(old,'''                if (u.isNotEmpty()) usage = AgentSetuChatOutputCap.reportedUsage(u)''')
 p.write_text(s)
 # Prune a discrete unused embedded map SDK from all generated AgentSetu variants.
 # Keep exact historical vendored baseline intact; retain only text fallbacks.

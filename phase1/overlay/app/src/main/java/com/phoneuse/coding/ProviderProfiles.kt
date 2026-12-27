@@ -36,8 +36,10 @@ data class ProviderProfile(
     val model: String,
     val baseUrl: String = "",
     val enabled: Boolean = true,
+    val requireProviderSpendCap: Boolean = false,
 ) {
     fun validate() {
+        require(!requireProviderSpendCap || kind == ProviderKind.OPENROUTER)
         require(id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
         require(model.matches(Regex("[A-Za-z0-9@][A-Za-z0-9_.:/@+-]{0,159}")))
         // Router-wide auto model selection is not an explicitly selected model.
