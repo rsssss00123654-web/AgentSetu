@@ -2,7 +2,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from dependency_licenses import pom_licenses, report
+from dependency_licenses import (BUILD_PLUGIN_CROSSCHECKS, pom_licenses, report,
+                                 reviewed_build_plugin_license)
 
 
 class LicenseEvidenceTests(unittest.TestCase):
@@ -53,6 +54,26 @@ class LicenseEvidenceTests(unittest.TestCase):
         self.assertEqual(result["coordinatesWithoutPomLicense"], ["org.example:library:1.0"])
         self.assertEqual(result["releaseCoordinatesWithoutPomLicense"], [])
         self.assertEqual(result["entries"][0]["configurations"], ["rootBuildscriptClasspath"])
+        self.assertEqual(result["buildPluginCoordinatesWithoutReviewedLicense"], ["org.example:library:1.0"])
+        self.assertEqual(result["reviewedBuildPluginLicenseCrossChecks"], [])
+
+    def test_reviewed_missing_plugin_metadata_matches_only_exact_pom(self):
+        for coord, digest in BUILD_PLUGIN_CROSSCHECKS.items():
+            entry = {"coordinate": coord, "configurations": ["rootBuildscriptClasspath"],
+                     "licenses": [], "status": "NO_LICENSE_DECLARATION",
+                     "pomEvidence": [{"coordinate": coord, "pomSha256": digest}]}
+            matched = reviewed_build_plugin_license(entry)
+            self.assertEqual(matched["licenseId"], "Apache-2.0")
+            self.assertEqual(matched["coordinate"], coord)
+            for change in (
+                {"coordinate": coord.replace("15.3.0", "15.3.1")},
+                {"pomEvidence": [{"coordinate": coord, "pomSha256": "0" * 64}]},
+                {"pomEvidence": []}, {"status": "CONFLICTING_POMS"},
+                {"configurations": ["releaseRuntimeClasspath"]},
+                {"licenses": [["MIT", "https://example.org"]]},
+            ):
+                self.assertIsNone(reviewed_build_plugin_license(dict(entry, **change)))
+
 
     def test_inventory_preserves_scopes_and_never_claims_clearance(self):
         inv = self.home / "resolved.tsv"

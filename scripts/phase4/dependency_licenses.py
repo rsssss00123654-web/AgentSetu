@@ -12,6 +12,30 @@ from release_checks import BUILD_CONFIGS, CONFIGS, read_inventory
 MAX_POM = 2 * 1024 * 1024
 MAX_PARENTS = 8
 SAFE_COMPONENT = re.compile(r"[A-Za-z0-9_+.-]+")
+# Source cross-check of the actual two exact missing build-only POMs observed
+# in CI. A changed coordinate, POM digest or status requires fresh review.
+ABOUTLIBRARIES_PLUGIN_SOURCE = "https://github.com/mikepenz/AboutLibraries/blob/3f28e8115d0a52cbb089830d5e2812ab00106db7/"
+BUILD_PLUGIN_CROSSCHECKS = {
+    "com.mikepenz.aboutlibraries.plugin:aboutlibraries-plugin:15.3.0":
+        "a5ea92876d65fe65fcc64b0aae485f13fbc201650c2dd3e7441c623fdea08b9c",
+    "com.mikepenz.aboutlibraries.plugin.android:com.mikepenz.aboutlibraries.plugin.android.gradle.plugin:15.3.0":
+        "68f0a938770fec3aa872090997eaacea956d69eea6671b8128261f749fcd664c",
+}
+
+
+def reviewed_build_plugin_license(entry):
+    coord = entry["coordinate"]
+    expected = BUILD_PLUGIN_CROSSCHECKS.get(coord)
+    if (expected is None or entry["configurations"] != ["rootBuildscriptClasspath"]
+            or entry["status"] != "NO_LICENSE_DECLARATION" or entry["licenses"]
+            or entry["pomEvidence"] != [{"coordinate": coord, "pomSha256": expected}]):
+        return None
+    return {"coordinate": coord, "pomSha256": expected, "licenseId": "Apache-2.0",
+            "sourceLicense": ABOUTLIBRARIES_PLUGIN_SOURCE + "LICENSE",
+            "sourceLicenseGitBlob": "044086cc30f1d9005ff8fab311cdfbe24269dfba",
+            "sourcePluginDefinition": ABOUTLIBRARIES_PLUGIN_SOURCE + "plugin-build/plugin/build.gradle.kts",
+            "sourcePluginDefinitionGitBlob": "4007b74c6fe9aa21dd1c3a94d8f5bb54581a96be"}
+
 
 
 def valid_coordinate(coord):
@@ -89,10 +113,18 @@ def report(inventory, gradle_home, expected_configs=CONFIGS):
     missing = [r["coordinate"] for r in entries if not r["licenses"]]
     release_missing = [r["coordinate"] for r in entries if not r["licenses"]
                        and "releaseRuntimeClasspath" in r["configurations"]]
-    return {"inventorySha256": hashlib.sha256(raw).hexdigest(), "uniqueCoordinates": len(entries),
+    result = {"inventorySha256": hashlib.sha256(raw).hexdigest(), "uniqueCoordinates": len(entries),
             "coordinatesWithoutPomLicense": missing, "releaseCoordinatesWithoutPomLicense": release_missing,
             "entries": entries, "licenseClearance": False,
             "limitations": "Exact cached POM and literal parent metadata only; missing, malformed or conflicting metadata requires review. No artifact, asset, notice or legal clearance."}
+
+
+    if expected_configs == BUILD_CONFIGS:
+        reviewed = [x for e in entries if (x := reviewed_build_plugin_license(e)) is not None]
+        reviewed_coordinates = {e["coordinate"] for e in reviewed}
+        result["reviewedBuildPluginLicenseCrossChecks"] = reviewed
+        result["buildPluginCoordinatesWithoutReviewedLicense"] = [c for c in missing if c not in reviewed_coordinates]
+    return result
 
 
 def main():
@@ -106,6 +138,8 @@ def main():
         print(json.dumps(result, indent=2))
         # Missing metadata is explicit in the retained report; legal approval is
         # always separate. Invalid inventory/cache itself must fail the job.
+        if args.build_plugin_inventory and result["buildPluginCoordinatesWithoutReviewedLicense"]:
+            return 2
         return 0
     except (OSError, ValueError):
         print(json.dumps({"status": "INCOMPLETE", "licenseClearance": False,

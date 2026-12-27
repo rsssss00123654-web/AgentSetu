@@ -106,8 +106,10 @@ jobs:
         if: ${{ !cancelled() && hashFiles('release-evidence/build-plugins.tsv') != '' }}
         run: |
           set -o pipefail
-          python3 scripts/phase4/dependency_licenses.py release-evidence/build-plugins.tsv "${GRADLE_USER_HOME:-$HOME/.gradle}" --build-plugin-inventory > release-evidence/build-plugin-licenses.json
-          python3 scripts/phase4/dependency_vulnerabilities.py release-evidence/build-plugins.tsv --build-plugin-inventory --allow-online-osv-query | tee release-evidence/build-plugin-osv.json
+          status=0
+          python3 scripts/phase4/dependency_licenses.py release-evidence/build-plugins.tsv "${GRADLE_USER_HOME:-$HOME/.gradle}" --build-plugin-inventory > release-evidence/build-plugin-licenses.json || status=1
+          python3 scripts/phase4/dependency_vulnerabilities.py release-evidence/build-plugins.tsv --build-plugin-inventory --allow-online-osv-query | tee release-evidence/build-plugin-osv.json || status=1
+          exit "$status"
       - name: Upload test reports (no APK distribution)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
