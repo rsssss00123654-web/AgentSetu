@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import difflib
-import hmac
 import json
 import os
 from pathlib import Path
@@ -18,6 +17,7 @@ import tempfile
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from session_auth import SessionAuth
 
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BRANCH_RE = re.compile(r"(?:feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")
@@ -165,13 +165,15 @@ class Host:
             self.db.commit()
             return row
     def submit(self, body, correction=False, automatic=False):
-        fields = {"id","repository","branch","goal"}
+        fields = {"id","repository","branch","goal","allowedPaths","approved"}
         if correction: fields |= {"previousId","digest"}
-        if automatic: fields |= {"criteria","allowedPaths","maxTasks","approved"}
+        if automatic: fields |= {"criteria","maxTasks"}
         optional = {"plannerMode","tokenBudget","estimatedBudgetMicros","inputRateMicros","outputRateMicros","strictMoney"} if automatic else set()
         require(fields <= set(body) <= fields | optional and not (automatic and correction), "wrong request fields")
+        from automatic_loop import validate_config, validate_paths
+        require(body["approved"] is True, "explicit execution approval required")
+        validate_paths(body["allowedPaths"])
         if automatic:
-            from automatic_loop import validate_config
             validate_config(body)
         identifier, goal = body["id"], body["goal"]
         require(isinstance(identifier, str) and ID_RE.fullmatch(identifier) and str(uuid.UUID(identifier)) == identifier, "invalid request ID")
@@ -189,6 +191,7 @@ class Host:
             if correction:
                 require(existing and not existing.get("automatic") and existing["state"] in ("READY_FOR_REVIEW", "FAILED") and existing["id"] == body["previousId"]
                         and existing["digest"] == body["digest"] and existing["digest"] and existing["attempt"] == 1
+                        and existing.get("allowedPaths") == body["allowedPaths"]
                         and existing["base"] == base and self.evidence(base) == (existing["paths"],existing["digest"]), "correction not authorized")
             else:
                 require(existing is None or existing["state"] == "PUSHED", "host already has an unresolved run; owner reconciliation required")
@@ -196,7 +199,7 @@ class Host:
             row = self.update({"id": identifier, "repository": self.repo, "branch": self.branch,
                                "base": base, "goalHash": hashlib.sha256(json.dumps(body,sort_keys=True).encode()).hexdigest(),
                                "state": "RUNNING", "attempt": 2 if correction else 1, "reason": "Codex task reserved", "paths": [], "digest": "",
-                               "testExit": None, "codexExit": None, "commit": "",
+                               "testExit": None, "codexExit": None, "commit": "", "allowedPaths": body["allowedPaths"],
                                **({"automatic":True,"loopPhase":"PRECHECK","taskNumber":0,
                                    "modelCalls":0,"checkpoints":[],"maxTasks":body["maxTasks"],
                                    "pauseRequested":False,"paused":False,"relayId":"",
@@ -262,17 +265,22 @@ class Host:
     def execute(self, row, goal):
         try:
             version = self.verify_cli()
+            from automatic_loop import in_scope
             command = self.cli_command(version, write=True)
             prompt = ("Implement only this bounded task in the current feature branch. Do not commit, push, change Git configuration, credentials or permissions. "
-                      "No network or external actions. Leave changes for owner review. Task:\n" + goal)
+                      "No network or external actions. Leave changes unstaged for owner review. "
+                      "Only approved paths: " + json.dumps(row["allowedPaths"]) + ". Task:\n" + goal)
             code, output = self.runner(command,self.workspace,self.env,self.timeout,self.stop.is_set,prompt.encode())
             events = [json_object(line) for line in output.splitlines() if line.strip()]
             require(code == 0 and sum(e.get("type") == "turn.completed" for e in events) == 1
                     and events[-1].get("type") == "turn.completed"
                     and not any(e.get("type") in ("turn.failed","error") for e in events), "Codex completion unconfirmed")
             paths, digest = self.evidence(row["base"])
+            require(all(in_scope(path, row["allowedPaths"]) for path in paths), "outside approved scope")
+            require(not self.git("diff","--cached","--name-only","-z"), "unexpected staged changes")
             test_code, _ = self.runner(self.tests,self.workspace,self.env,min(self.timeout,300),self.stop.is_set)
             require(self.evidence(row["base"]) == (paths,digest), "tests altered changed files")
+            require(not self.git("diff","--cached","--name-only","-z"), "tests staged changes")
             require(not self.stop.is_set(), "stop requested")
             with self.guard:
                 if self.stop.is_set():
@@ -365,7 +373,8 @@ class Host:
         except Exception:
             self.update(row,state="UNKNOWN",reason="Publication outcome unconfirmed; inspect local and remote; no retry")
 
-def make_handler(host, secret):
+def make_handler(host, secret, *, auth=None):
+    sessions = auth or SessionAuth(secret)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def response(self,status,body):
@@ -376,18 +385,40 @@ def make_handler(host, secret):
             self.send_header("Content-Length",str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+        def read_body(self):
+            lengths = self.headers.get_all("Content-Length") or []
+            types = self.headers.get_all("Content-Type") or []
+            require(self.headers.get("Transfer-Encoding") is None and len(lengths) == len(types) == 1
+                    and types[0].split(";")[0].strip() == "application/json", "invalid headers")
+            size = int(lengths[0])
+            require(0 < size <= MAX_REQUEST, "invalid request size")
+            raw = self.rfile.read(size)
+            require(len(raw) == size, "incomplete request body")
+            return json_object(raw)
+
         def dispatch(self,method):
-            if not hmac.compare_digest(self.headers.get("Authorization",""),"Bearer "+secret):
-                self.response(401,{"error":"Unauthorized"}); return
+            values = self.headers.get_all("Authorization") or []
+            authorization = values[0] if len(values) == 1 else ""
             try:
+                if method == "POST" and self.path in ("/v1/session", "/v1/session-renew", "/v1/session-revoke"):
+                    require(self.read_body() == {}, "invalid session request")
+                    if self.path == "/v1/session-revoke":
+                        if not sessions.revoke(authorization):
+                            self.response(401, {"error":"Unauthorized"}); return
+                        self.response(200, {"revoked":True}); return
+                    issued = sessions.pair(authorization) if self.path == "/v1/session" else sessions.renew(authorization)
+                    if issued is None:
+                        self.response(401, {"error":"Unauthorized"}); return
+                    self.response(200, {**issued, "scope":host.scope()}); return
+                if not sessions.valid(authorization):
+                    self.response(401,{"error":"Unauthorized"}); return
                 if method == "GET" and self.path == "/v1/status":
                     self.response(200,{"scope":host.scope(),"job":host.status()}); return
                 if method != "POST" or self.path not in ("/v1/task","/v1/correct","/v1/stop","/v1/publish","/v1/review","/v1/auto","/v1/pause","/v1/resume","/v1/relay","/v1/relay-reply"):
                     self.response(404,{"error":"Unknown route"}); return
-                require(self.headers.get("Transfer-Encoding") is None and self.headers.get("Content-Type","").split(";")[0].strip() == "application/json","invalid headers")
-                size = int(self.headers.get("Content-Length","0"))
-                require(0 < size <= MAX_REQUEST,"invalid request size")
-                data = json_object(self.rfile.read(size))
+                data = self.read_body()
+                if not sessions.valid(authorization):
+                    self.response(401,{"error":"Unauthorized"}); return
                 if self.path in ("/v1/task","/v1/correct","/v1/auto"): row = host.submit(data, correction=self.path == "/v1/correct", automatic=self.path == "/v1/auto")
                 elif self.path == "/v1/stop":
                     require(set(data) == {"id"},"invalid stop"); row = host.request_stop(data["id"])
@@ -430,7 +461,7 @@ def main():
         tls.load_cert_chain(a.cert,a.key)
         with ThreadingHTTPServer((a.bind,a.port),make_handler(host,secret)) as server:
             server.socket = tls.wrap_socket(server.socket,server_side=True)
-            print("AgentSetu host ready; TLS and bearer required",flush=True)
+            print("AgentSetu host ready; TLS and owner-paired sessions required",flush=True)
             server.serve_forever()
     finally:
         host.close()

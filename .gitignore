@@ -27,3 +27,7 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+
+# Generated Android working copies
+/baseline/
+/.agentsetu-build/

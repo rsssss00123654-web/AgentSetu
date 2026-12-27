@@ -31,11 +31,23 @@ def validate_config(body):
     rates = [body.get(key,0) for key in ("inputRateMicros","outputRateMicros")]
     check(type(money) is int and 0 <= money <= 1000000000 and all(type(rate) is int and 0 <= rate <= 1000000000 for rate in rates)
           and (money == 0 or all(rate > 0 for rate in rates)), "invalid estimated cost cap or rates")
-    paths = body["allowedPaths"]
-    check(isinstance(paths,list) and 1 <= len(paths) <= 12 and all(
-        isinstance(p,str) and len(p) <= 180 and PATH.fullmatch(p)
-        and not any(x in (".", "..", ".git", ".github", ".codex") for x in p.split("/"))
-        for p in paths) and len(set(paths)) == len(paths), "explicit safe file or directory prefixes required")
+    validate_paths(body["allowedPaths"])
+
+def safe_path(path):
+    denied = {".", "..", ".git", ".github", ".codex", ".ssh", ".gnupg", ".env",
+              "credentials.json", "auth.json", "keystore.properties", "local.properties"}
+    return (isinstance(path, str) and len(path) <= 240 and PATH.fullmatch(path)
+            and not any(part.lower() in denied or part.lower().startswith(".env.")
+                        or part.lower().endswith((".jks", ".keystore", ".p12", ".pfx", ".pem", ".key"))
+                        for part in path.split("/")))
+
+def validate_paths(paths):
+    check(isinstance(paths,list) and 1 <= len(paths) <= 12
+          and all(safe_path(p) and len(p) <= 180 for p in paths)
+          and len(set(paths)) == len(paths), "explicit safe file or directory prefixes required")
+
+def in_scope(path, roots):
+    return safe_path(path) and any(path == root or path.startswith(root + "/") for root in roots)
 
 def decode_object(raw):
     def unique(pairs):
@@ -95,7 +107,7 @@ def run_loop(host, row, config):
         if not host.git("status","--porcelain=v1","-z","--untracked-files=all"):
             return [], ""
         paths,digest = host.evidence(base)
-        check(all(any(p == root or p.startswith(root+"/") for root in config["allowedPaths"]) for p in paths),"outside approved scope")
+        check(all(in_scope(p,config["allowedPaths"]) for p in paths),"outside approved scope")
         return paths,digest
     def boundary(expected, **changes):
         """Pause only between side effects; validate exact evidence on resume and reserve atomically."""

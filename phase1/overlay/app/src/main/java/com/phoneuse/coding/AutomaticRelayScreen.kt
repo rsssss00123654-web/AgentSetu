@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -30,10 +31,20 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
     var goal by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    var permissionGranted by remember { mutableStateOf(context.checkSelfPermission(TermuxRelay.PERMISSION) ==
-        android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    fun readNativeState() = NativePermissionState(MobileAgentService.instance != null,
+        context.checkSelfPermission(TermuxRelay.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    var nativeState by remember { mutableStateOf(readNativeState()) }
+    val nativeRoute = if (termux) NativeRoute.TERMUX_RELAY else NativeRoute.UI_RELAY
+    val nativeBlock = NativePermissionRouter.blocked(nativeRoute, nativeState)
+    LaunchedEffect(Unit) {
+        while (true) {
+            val fresh = readNativeState()
+            if (fresh != nativeState) { nativeState = fresh; consent = false }
+            delay(500)
+        }
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        permissionGranted = it; consent = false
+        nativeState = readNativeState(); consent = false
     }
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
@@ -81,8 +92,8 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:${context.packageName}")))
             }) { Text("Open app permission settings") }
             OutlinedButton(onClick={
-                permissionGranted=context.checkSelfPermission(TermuxRelay.PERMISSION)==android.content.pm.PackageManager.PERMISSION_GRANTED
-            }) { Text(if (permissionGranted) "Permission granted · refresh" else "Refresh permission status") }
+                nativeState=readNativeState(); consent=false
+            }) { Text(if (nativeState.termuxCommandGranted) "Permission granted · refresh" else "Refresh permission status") }
         } else RelayEndpointFields(developer) { developer=it; consent=false }
         Text("Accessibility reads visible conversation text and operates the configured composer and Send controls. The relay shares bounded task messages and responses with your selected AI destinations. STOP ends local operations, not already dispatched work. Only use non-sensitive test projects and supported automation.")
         Text("Limits: 2 tasks, 2 attempts per task, 12 messages, 15 minutes. Subscription or provider usage may be charged. No hard cost cap.")
@@ -90,9 +101,14 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
             Checkbox(consent,onCheckedChange={consent=it})
             Text("I verified the account, exact conversations and permitted automation, authorized these sends and isolated repo/branch, and inspected any previous uncertain operation. No secrets or production data.")
         }
-        Button(enabled=consent && (if(termux) permissionGranted else true),onClick={
+        if (nativeBlock != null) Text(when (nativeBlock) {
+            NativeBlock.ACCESSIBILITY -> "Enable the disclosed accessibility service before starting."
+            NativeBlock.TERMUX_COMMAND -> "Grant Termux command permission explicitly before starting."
+        }, color = MaterialTheme.colorScheme.error)
+        Button(enabled=consent && nativeBlock == null,onClick={
             consent=false
             status = try {
+                check(NativePermissionRouter.blocked(nativeRoute, readNativeState()) == null)
                 val cfg=RelayConfig(planner,if(termux)null else developer,repo.trim(),branch.trim(),goal.trim(), apiPlanning = useApi)
                 cfg.validate()
                 val advice: (suspend (RelayRequest) -> String)? = if (useApi) {

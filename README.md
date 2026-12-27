@@ -60,7 +60,7 @@ git clone https://github.com/rsssss00123654-web/AgentSetu.git
 cd AgentSetu
 ```
 
-To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OFFLINE.md): materialize the committed overlay on a fresh, pinned OpenPhoneUse checkout, then run Gradle using JDK 17 and Android SDK 37.0. No account or paid service is needed to simulate a workflow. Experimental signed Mobile Agent APKs are published under [Releases](https://github.com/rsssss00123654-web/AgentSetu/releases); The separately signed [Core test release](https://github.com/rsssss00123654-web/AgentSetu/releases/tag/core-v1.0.3) is also available. These are experimental prereleases, not evidence of live integration or physical-device acceptance. This repository is an overlay, not a standalone Gradle project.
+To build the offline preview from this repository alone, use JDK 17 and Android SDK 37.0 and run `bash scripts/build_android.sh offline baseline`. For the experimental mobile agent, use `bash scripts/build_android.sh mobileagent baseline-mobile` instead. The launcher checks and copies the committed pinned Android source, applies the variant overlay, and runs its Gradle wrapper. Gradle/SDK dependencies may still need network access; no external source checkout is required. See [Phase 1 build instructions](docs/PHASE1_OFFLINE.md). No account or paid service is needed to simulate a workflow. Experimental signed Mobile Agent APKs are published under [Releases](https://github.com/rsssss00123654-web/AgentSetu/releases); The separately signed [Core test release](https://github.com/rsssss00123654-web/AgentSetu/releases/tag/core-v1.0.3) is also available. These are experimental prereleases, not evidence of live integration or physical-device acceptance. The full pinned Android build source and wrapper are committed under `vendor/openphoneuse/`; the variant-specific `app/` and `gradlew` are generated in the new build directory rather than duplicated at the repository root.
 
 Run the local Python regression suites without Android SDK or Gradle:
 
@@ -95,7 +95,7 @@ Ideas and non-sensitive bugs are welcome in [GitHub Issues](https://github.com/r
 
 ## License and attribution
 
-AgentSetu's original work is licensed under the [MIT License](LICENSE). The project plans to reuse relevant components from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse), licensed under MIT. Upstream source is fetched at a fixed commit by the materializer and its MIT license is preserved; see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+AgentSetu's original work is licensed under the [MIT License](LICENSE). The project plans to reuse relevant components from [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse), licensed under MIT. The build-required upstream source is vendored at a fixed commit and its MIT license is preserved; see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 
 AgentSetu is an independent community project and is not affiliated with or endorsed by OpenAI or OpenPhoneUse.
 

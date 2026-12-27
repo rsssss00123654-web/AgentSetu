@@ -7,7 +7,7 @@ AgentSetu reuses pinned Android infrastructure in a reproducible offline overlay
 - Tree: `668c8fa5916920a9b33db121fd27285771a4badc`
 - Upstream version: 0.0.10 (versionCode 10), from app/build.gradle.kts.
 - License: MIT, Copyright (c) 2026 joungminsung; [pinned LICENSE](https://github.com/joungminsung/OpenPhoneUse/blob/de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad/LICENSE), blob `b4fc963df9ead64facdeb719ee1823105290267d`.
-- Full 680-file snapshot inventoried; baseline source is materialized from the pin, not vendored in AgentSetu. See [offline build](docs/PHASE1_OFFLINE.md).
+- Full 680-file upstream snapshot inventoried. The exact 592 build-required files (app/, Gradle wrapper/catalog and root build/license files) are vendored under `vendor/openphoneuse/` from this pin; build subtree Git SHA-1 `b35b65ceef4e45d49ee158990a6109dc06945445`. Unrelated upstream docs/bench/workflows are not vendored. The build source is verified and copied into a disposable working directory before the AgentSetu overlay is applied. See [offline build](docs/PHASE1_OFFLINE.md).
 - Upstream CI [successful on pinned SHA](https://github.com/joungminsung/OpenPhoneUse/actions/runs/49727858819). Local build blocked before compile by Gradle distribution connectivity; local Android SDK absent. AgentSetu CI verified untouched baseline in run 50340414122 and initial offline overlay in run 50341046305.
 - Read [REUSE_AUDIT.md](REUSE_AUDIT.md) and its evidence before implementation.
 

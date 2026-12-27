@@ -59,8 +59,12 @@ class MobileAgentService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean { stop(); if (instance === this) instance = null; return super.onUnbind(intent) }
     override fun onDestroy() { stop(); scope.cancel(); if (instance === this) instance = null; super.onDestroy() }
 
+    private fun nativeState() = NativePermissionState(instance === this,
+        checkSelfPermission(TermuxRelay.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+
     internal fun start(s: Session, first: String): Boolean {
-        if (job?.isCompleted == false || session != null || relay != null || first !in s.apps || s.apps.size !in 1..3 ||
+        if (NativePermissionRouter.blocked(NativeRoute.SUPERVISED_MOBILE, nativeState()) != null ||
+            job?.isCompleted == false || session != null || relay != null || first !in s.apps || s.apps.size !in 1..3 ||
             s.apps.any { !MobileAgentPolicy.permittedPackage(it) || it == packageName } ||
             s.goal.length !in 1..MobileAgentPolicy.MAX_GOAL || MobileAgentPolicy.sensitive(s.goal)) return false
         session = s; deadline = SystemClock.elapsedRealtime() + 5 * 60_000; calls = 0
@@ -75,7 +79,10 @@ class MobileAgentService : AccessibilityService() {
         } catch (_: Exception) { stop(); false }
     }
 
-    private fun live(): Boolean = (session != null || relay != null) && SystemClock.elapsedRealtime() < deadline &&
+    private fun live(): Boolean = (session != null || relay != null) &&
+        NativePermissionRouter.blocked(if (relay?.developer == null && relay != null) NativeRoute.TERMUX_RELAY
+            else if (relay != null) NativeRoute.UI_RELAY else NativeRoute.SUPERVISED_MOBILE, nativeState()) == null &&
+        SystemClock.elapsedRealtime() < deadline &&
         getSystemService(PowerManager::class.java)?.isInteractive == true &&
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
         agentPanel?.isAttachedToWindow == true && agentPanel?.isShown == true
@@ -251,8 +258,8 @@ class MobileAgentService : AccessibilityService() {
             config.validate()
             check((config.apiPlanning || config.planner.pkg != packageName) && config.developer?.pkg != packageName)
             check(!config.apiPlanning || apiAdvice != null)
-            if (config.developer == null)
-                check(checkSelfPermission(TermuxRelay.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            val route = if (config.developer == null) NativeRoute.TERMUX_RELAY else NativeRoute.UI_RELAY
+            check(NativePermissionRouter.blocked(route, nativeState()) == null)
             relay = config; relayFinished = false; paused = false; calls = 0
             deadline = SystemClock.elapsedRealtime() + 15 * 60_000
             relayJournal = AtomicFile(File(filesDir,"agentsetu-ui-relay-state"))

@@ -21,6 +21,18 @@ bash scripts/phase4/device_smoke.sh --owner-authorized-disposable-device SERIAL 
 
 Record Android version, APK digest and actual result. Confirm launch, project creation, manual approval/deny, stale approval, pause/resume, STOP, app restart/recovery, scope/limits, no network or accessibility permission, screen lock/reboot behavior and no unexpected data access. Test at least one physical device if available. Do not treat the smoke script's launch as completed manual acceptance.
 
+## Physical ARM64 acceptance of signed artifacts
+
+After an owner-approved signed test candidate is published, manually install the exact APK through the stock Android Package Installer with Play Protect enabled. Do not disable security or overwrite private app data. On a trusted machine with Android platform/build tools and USB debugging explicitly authorized, run:
+
+```sh
+python3 scripts/phase4/device_acceptance.py --owner-authorized-device SERIAL \
+  --variant mobileagent --apk AgentSetu.apk --cert-sha256 EXPECTED_CERT_SHA256 \
+  --source-commit EXACT_SOURCE_COMMIT --record acceptance.json
+```
+
+Use `--variant core` with the distinct Core APK. The script checks the candidate signer against the independently supplied fingerprint, rejects emulators and non-ARM64 devices, and compares the actual installed base APK checksum to the candidate. It does not install, grant permissions, change Play Protect, open a provider session or collect account logs. The owner must exercise and truthfully attest each listed behavior; a failure or NOT_RUN produces INCOMPLETE. The resulting record distinguishes observed device facts from owner-attested outcomes and does not establish final security clearance. Keep it private or share only sanitized evidence.
+
 ## Signing and eventual release
 
 Do not sign, upload a GitHub release or distribute the APK until the owner authorizes it and the release gate is passed. Use the project's own protected signing key (outside source and CI logs); follow the pinned Android Gradle release configuration only on a trusted machine. Verify a candidate signed APK using Android SDK `aapt` and `apksigner`, with the expected certificate fingerprint obtained independently from the trusted key:

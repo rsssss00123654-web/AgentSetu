@@ -3,6 +3,7 @@ name: Mobile test preview
 on:
   pull_request:
     paths:
+      - 'vendor/openphoneuse/**'
       - 'phase1/**'
       - 'scripts/phase1/**'
       - 'scripts/mobiletest/**'
@@ -27,12 +28,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: joungminsung/OpenPhoneUse
-          ref: de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
-          path: baseline
-          persist-credentials: false
+      - name: Prepare verified vendored Android baseline
+        run: python3 scripts/phase1/vendored_baseline.py prepare baseline
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin

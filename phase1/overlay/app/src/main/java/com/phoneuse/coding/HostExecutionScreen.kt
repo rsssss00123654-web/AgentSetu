@@ -74,7 +74,38 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                 update(withContext(Dispatchers.IO) { connected.request(action,payload) })
                 if (action == "task" || action == "correct" || action == "auto") goal = ""
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { uncertain = true; notice = "Host result unconfirmed. Refresh status; do not resend blindly." }
+            catch (_: Exception) { uncertain = true; notice = "Host result unconfirmed. Refresh status or reconnect if expired; do not resend blindly." }
+            finally { busy = false; consent = false; publishConsent = false }
+        }
+    }
+    fun disconnect(back: Boolean = false) {
+        if (busy) return
+        val connected = client
+        busy = true
+        scope.launch {
+            try {
+                if (connected != null) withContext(Dispatchers.IO) { connected.revoke() }
+                notice = "Session disconnected; host task may still be running."
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { notice = "Session revocation unconfirmed; it expires or is replaced on reconnect." }
+            finally {
+                client = null; status = null; review = null; relay = null; relayReply = ""
+                relayApproved = false; consent = false; publishConsent = false; uncertain = false
+                bearer = ""; busy = false
+                if (back) onBack()
+            }
+        }
+    }
+    fun renewSession() {
+        val connected = client ?: return
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                update(withContext(Dispatchers.IO) { connected.renew(); connected.request("status") })
+                notice = "Host session renewed."
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { uncertain = true; notice = "Session renewal unconfirmed. Disconnect and pair again; do not resend tasks." }
             finally { busy = false; consent = false; publishConsent = false }
         }
     }
@@ -86,27 +117,28 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                 busy = true
                 try { update(withContext(Dispatchers.IO) { connected.request("status") }) }
                 catch (e: CancellationException) { throw e }
-                catch (_: Exception) { uncertain = true; notice = "Status unavailable; refresh before further actions." }
+                catch (_: Exception) { uncertain = true; notice = "Status unavailable; refresh or reconnect before further actions." }
                 finally { busy = false }
             }
         }
     }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(enabled = !busy, onClick = { bearer = ""; onBack() }) { Text("Back") }
+        OutlinedButton(enabled = !busy, onClick = { disconnect(back = true) }) { Text("Back") }
         Text("Codex execution host", style = MaterialTheme.typography.headlineSmall)
-        Text("Test-only. Connect only to an owner-configured HTTPS host with a trusted certificate. Tasks leave this phone; Codex usage may be billed. No automatic merge or deployment.")
+        Text("Test-only. Connect only to an owner-configured HTTPS host with a trusted certificate. Tasks leave this phone; Codex usage may be billed. Pairing creates one short-lived session; renewing rotates its credential. No automatic merge or deployment.")
         if (client == null) {
             OutlinedTextField(endpoint, { endpoint = it.take(500) }, label = { Text("HTTPS host origin") }, singleLine = true)
-            OutlinedTextField(bearer, { bearer = it.take(128) }, label = { Text("Host access token") },
+            OutlinedTextField(bearer, { bearer = it.take(128) }, label = { Text("Owner pairing token") },
                 singleLine = true, visualTransformation = PasswordVisualTransformation())
             OutlinedButton(enabled = !busy, onClick = {
                 try { client = HostClient(endpoint.trim(), bearer); bearer = ""; call("status") }
                 catch (_: Exception) { notice = "Invalid HTTPS host or access token." }
-            }) { Text("Connect and read scope") }
+            }) { Text("Pair and read scope") }
         } else {
             OutlinedButton(enabled = !busy, onClick = { call("status") }) { Text("Refresh host status") }
-            OutlinedButton(enabled = !busy, onClick = { client = null; status = null; review = null; relay = null; relayReply = ""; relayApproved = false; consent = false; publishConsent = false; uncertain = false; notice = "" }) { Text("Disconnect (does not stop host)") }
+            OutlinedButton(enabled = !busy, onClick = { renewSession() }) { Text("Renew host session") }
+            OutlinedButton(enabled = !busy, onClick = { disconnect() }) { Text("Revoke session and disconnect (does not stop host)") }
             status?.let { current ->
                 Text(current.scope.repository + " · " + current.scope.branch)
                 Text("Codex model: " + current.scope.model)
@@ -202,15 +234,16 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                 }
                 val correction = job != null && !job.automatic && job.state in setOf("READY_FOR_REVIEW","FAILED") && job.attempt == 1 && job.digest.isNotEmpty()
                 if (job == null || job.state == "PUSHED" || correction) {
+                    if (correction && job != null) Text("Correction is restricted to the prior approved paths: " + job.allowedPaths.joinToString(", "))
+                    else OutlinedTextField(allowedPaths, { allowedPaths = it.take(1800); consent = false },
+                        label = { Text("Allowed files/directories (one per line)") }, minLines = 3, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(goal, { goal = it.take(4000); consent = false }, label = { Text(if (correction) "Correction request" else "Coding task and acceptance criteria") }, minLines = 4, modifier = Modifier.fillMaxWidth())
                     if (!correction) {
                         Row { Checkbox(automatic, { automatic = it; consent = false }); Text("Automatic planner → developer → reviewer") }
                         if (automatic) {
                             OutlinedTextField(criteria, { criteria = it.take(1800); consent = false },
                                 label = { Text("Project completion criteria") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(allowedPaths, { allowedPaths = it.take(1800); consent = false },
-                                label = { Text("Allowed files/directories (one per line)") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                            Row { Checkbox(projectRelay,{ projectRelay = it; consent = false }); Text("Use existing ChatGPT Project for planner/reviewer (manual relay)") }
+                               Row { Checkbox(projectRelay,{ projectRelay = it; consent = false }); Text("Use existing ChatGPT Project for planner/reviewer (manual relay)") }
                             OutlinedTextField(tokenBudget,{ tokenBudget = it.filter(Char::isDigit).take(8); consent = false },
                                 label={ Text("Host reported token budget") },singleLine=true)
                             OutlinedTextField(estimatedBudget,{ estimatedBudget = it.filter(Char::isDigit).take(10); consent=false },
@@ -225,7 +258,8 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                             Text("Up to 3 tasks, one correction each, 17 turns and 30 minutes including pauses. No automatic commit, push or merge.")
                         }
                     }
-                    val prefixes = allowedPaths.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                    val prefixes = if (correction && job != null) job.allowedPaths
+                        else allowedPaths.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
                     val auto = automatic && !correction
                     val tokens = tokenBudget.toLongOrNull()
                     val estimated = estimatedBudget.toLongOrNull() ?: 0L
@@ -234,14 +268,16 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                     val validBudget = !strictMoney && tokens != null && tokens in 1L..10000000L && estimated in 0L..1000000000L &&
                         (estimated == 0L || (inRate in 1L..1000000000L && outRate in 1L..1000000000L))
                     Row { Checkbox(consent,{ consent = it }); Text("Approve bounded execution and potential model usage on this feature branch.") }
-                    Button(enabled = !busy && !uncertain && consent && goal.isNotBlank() && (!auto || (criteria.isNotBlank() && prefixes.size in 1..12 && validBudget)), onClick = {
+                    Button(enabled = !busy && !uncertain && consent && goal.isNotBlank() && HostPathPolicy.validRoots(prefixes) && (!auto || (criteria.isNotBlank() && validBudget)), onClick = {
                         val id = UUID.randomUUID().toString()
                         call(if (correction) "correct" else if (auto) "auto" else "task", buildJsonObject {
                             put("id",id); put("repository",current.scope.repository); put("branch",current.scope.branch); put("goal",goal)
+                            put("allowedPaths",JsonArray(prefixes.map { JsonPrimitive(it) }))
+                            put("approved",true)
                             if (correction && job != null) { put("previousId",job.id); put("digest",job.digest) }
                             if (auto) {
-                                put("criteria",criteria); put("allowedPaths",JsonArray(prefixes.map { JsonPrimitive(it) }))
-                                put("maxTasks",3); put("approved",true)
+                                put("criteria",criteria)
+                                put("maxTasks",3)
                                 put("plannerMode",if (projectRelay) "PROJECT_RELAY" else "HOST")
                                 put("tokenBudget",requireNotNull(tokens))
                                 put("estimatedBudgetMicros",estimated); put("inputRateMicros",if (estimated > 0) inRate else 0L)

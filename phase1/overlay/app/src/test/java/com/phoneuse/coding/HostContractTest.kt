@@ -47,6 +47,22 @@ class HostContractTest {
         assertThrows(IllegalArgumentException::class.java) { scope.copy(branch="main").validate() }
         assertThrows(IllegalArgumentException::class.java) { scope.copy(branch="feat/../main").validate() }
     }
+    @Test fun approvedPathsRejectReservedOrUnexpectedWrites() {
+        assertTrue(HostPathPolicy.validRoots(listOf("app", "README.md")))
+        assertFalse(HostPathPolicy.validRoots(listOf(".github")))
+        assertFalse(HostPathPolicy.contains("app/.env.local", listOf("app")))
+        assertFalse(HostPathPolicy.contains("app2/file.kt", listOf("app")))
+        assertTrue(HostPathPolicy.contains("app/file.kt", listOf("app")))
+    }
+
+    @Test fun hostSessionRejectsInvalidTokenAndTtl() {
+        val scope = HostScope("owner/repo", "feat/test", "model", false)
+        assertEquals(scope, HostSession("a".repeat(43), 900, scope).validate().scope)
+        assertThrows(IllegalArgumentException::class.java) { HostSession("bad", 900, scope).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostSession("a".repeat(43), 0, scope).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostSession("a".repeat(43), 3601, scope).validate() }
+    }
+
     @Test fun hostUrlRejectsCleartextCredentialsAndPath() {
         val token = "x".repeat(43)
         assertThrows(IllegalArgumentException::class.java) { HostClient("http://example.invalid",token) }

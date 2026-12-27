@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Owner-operated ARM64 acceptance record. No install, security bypass or provider calls."""
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+PACKAGES = {
+    "mobileagent": "io.github.rsssss00123654_web.agentsetu.mobileagent",
+    "core": "io.github.rsssss00123654_web.agentsetu.core",
+}
+CHECKS = {
+    "common": (
+        "normal_package_installer_play_protect_enabled",
+        "launch_and_settings",
+        "provider_sign_in_and_logout",
+        "host_pair_renew_revoke",
+        "bounded_real_coding_with_test_and_diff",
+        "one_correction_and_resume",
+        "stop_reconnect_and_no_duplicate",
+        "no_sensitive_data_or_unexpected_access",
+    ),
+    "mobileagent": ("accessibility_disclosure_and_revocation", "termux_permission_denial_and_revocation"),
+    "core": ("no_accessibility_or_termux_capability",),
+}
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL, timeout=60).strip()
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def file_hash(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def inspect_device(serial, apk, cert, variant):
+    pkg = PACKAGES[variant]
+    adb = ("adb", "-s", serial)
+    require(run(*adb, "get-state") == "device", "Authorized Android device unavailable")
+    require(not serial.startswith("emulator-"), "Emulator cannot satisfy this acceptance gate")
+    for name in ("ro.kernel.qemu", "ro.boot.qemu"):
+        require(run(*adb, "shell", "getprop", name) not in ("1", "true"), "Emulator detected")
+    abi = run(*adb, "shell", "getprop", "ro.product.cpu.abi")
+    sdk = run(*adb, "shell", "getprop", "ro.build.version.sdk")
+    require(abi == "arm64-v8a" and sdk.isdigit() and int(sdk) >= 30, "Expected physical ARM64 Android 11+")
+    require(f"package: name='{pkg}'" in run("aapt", "dump", "badging", str(apk)), "Unexpected APK identity")
+    signature = run("apksigner", "verify", "--verbose", "--print-certs", str(apk))
+    certs = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([a-fA-F0-9]{64})$", signature, re.M)
+    require(len(certs) == 1 and certs[0].lower() == cert, "Candidate certificate mismatch")
+    digest = file_hash(apk)
+    installed = run(*adb, "shell", "pm", "path", pkg).splitlines()
+    require(len(installed) == 1 and installed[0].startswith("package:/data/app/") and installed[0].endswith("/base.apk"),
+            "Expected exact installed single APK; install manually with Play Protect enabled")
+    with tempfile.TemporaryDirectory() as temp:
+        copy = Path(temp) / "base.apk"
+        run(*adb, "pull", installed[0][len("package:"):], str(copy))
+        require(file_hash(copy) == digest, "Installed APK does not exactly match candidate")
+    return {"package": pkg, "sdk": int(sdk), "abi": abi,
+            "apkSha256": digest, "certificateSha256": cert, "installedApkMatches": True}
+
+
+def record(variant, source, observed, answers):
+    required = CHECKS["common"] + CHECKS[variant]
+    require(set(answers) == set(required) and set(answers.values()) <= {"PASS", "FAIL", "NOT_RUN"},
+            "Acceptance answers incomplete")
+    device_verified = (observed.get("package") == PACKAGES[variant]
+                       and observed.get("abi") == "arm64-v8a"
+                       and type(observed.get("sdk")) is int and observed["sdk"] >= 30
+                       and observed.get("installedApkMatches") is True
+                       and isinstance(observed.get("apkSha256"), str)
+                       and bool(re.fullmatch(r"[0-9a-f]{64}", observed["apkSha256"]))
+                       and isinstance(observed.get("certificateSha256"), str)
+                       and bool(re.fullmatch(r"[0-9a-f]{64}", observed["certificateSha256"])))
+    return {"schema": 1, "variant": variant, "sourceCommitOwnerSupplied": source,
+            "recordedAt": datetime.now(timezone.utc).isoformat(),
+            "observedDeviceChecks": observed,
+            "ownerAttestations": answers,
+            "acceptance": "OWNER_ATTESTED_PASS" if device_verified and all(v == "PASS" for v in answers.values()) else "INCOMPLETE",
+            "limitations": "Owner attestation is not independent provider/security clearance or cryptographic source provenance."}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--owner-authorized-device", required=True, metavar="ADB_SERIAL")
+    parser.add_argument("--variant", choices=PACKAGES, required=True)
+    parser.add_argument("--apk", type=Path, required=True)
+    parser.add_argument("--cert-sha256", required=True)
+    parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--record", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        cert = args.cert_sha256.lower()
+        require(bool(re.fullmatch(r"[0-9a-f]{64}", cert)), "Expected certificate SHA-256")
+        require(bool(re.fullmatch(r"[0-9a-f]{40}", args.source_commit)), "Expected source commit")
+        require(args.apk.is_file() and not args.apk.is_symlink(), "Expected regular APK")
+        require(not args.record.exists() and not args.record.is_symlink(), "Choose a new evidence path")
+        observed = inspect_device(args.owner_authorized_device, args.apk, cert, args.variant)
+        print("Installed APK checksum and signer verified on ARM64 device. Manually exercise each item now.")
+        answers = {}
+        for item in CHECKS["common"] + CHECKS[args.variant]:
+            while True:
+                response = input(item + " (PASS/FAIL/NOT_RUN): ").strip().upper()
+                if response in ("PASS", "FAIL", "NOT_RUN"):
+                    answers[item] = response
+                    break
+        evidence = record(args.variant, args.source_commit, observed, answers)
+        with args.record.open("x", encoding="utf-8") as f:
+            json.dump(evidence, f, indent=2)
+            f.write("\n")
+        print("Acceptance:", evidence["acceptance"])
+        return 0 if evidence["acceptance"] == "OWNER_ATTESTED_PASS" else 1
+    except (ValueError, OSError, subprocess.SubprocessError, EOFError) as error:
+        # Do not reveal subprocess arguments or device serial in evidence/logs.
+        print("Acceptance could not be completed:", type(error).__name__)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

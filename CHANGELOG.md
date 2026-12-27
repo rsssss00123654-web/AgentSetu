@@ -7,6 +7,10 @@
 - Make the Phase 1 JUnit summary importable, cover the gate with offline fixtures, and run those fixtures independently in CI. Keep missing, failed and incomplete actual Android test reports fail-closed.
 - Reconcile repository and release documentation with published experimental APKs and five provider routing modes.
 
+- Vendor the pinned Android build subtree and verify its Git tree hash before local/CI materialization; no separate source checkout needed.
+- Use owner-paired expiring HTTPS host sessions, explicit renewal/revocation and approved paths for manual/automatic coding; no automatic permission escalation.
+- Recheck Android native permission state for mobile and Termux relay dispatch; add separate physical ARM64 acceptance recorder. Actual owner-device/provider acceptance still open.
+
 ## Published experimental prereleases
 
 All entries below are existing GitHub prereleases, not production releases. The published assets include `BUILD.txt` and `SHA256SUMS.txt`; live provider/host/permission acceptance and physical-device security acceptance remain separate gates.

@@ -21,7 +21,9 @@ internal object TermuxRelay {
 
     internal suspend fun execute(context: Context, config: RelayConfig, request: RelayRequest): String {
         check(request.role == RelayRole.DEVELOPER && config.developer == null)
-        check(context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED)
+        check(NativePermissionRouter.blocked(NativeRoute.TERMUX_RELAY,
+            NativePermissionState(MobileAgentService.instance != null,
+                context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED)) == null)
         require(request.prompt.length <= 3500)
         val id = UUID.randomUUID().toString()
         val result = CompletableDeferred<String>()

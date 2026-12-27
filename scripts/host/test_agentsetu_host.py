@@ -106,6 +106,17 @@ class HostTest(unittest.TestCase):
         return 0,(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(result)}})+"\n"+('{"type":"turn.completed"}\n' if self.auto_mode == "unknown-usage" else '{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":10,"cached_input_tokens":5}}\n')).encode()
     def auto_request(self):
         return {**self.submit(),"criteria":"Two verified tasks","allowedPaths":["main.txt"],"maxTasks":3,"approved":True}
+    def test_manual_scope_and_approval_required(self):
+        for changes in ({"approved":False}, {"allowedPaths":[]}, {"allowedPaths":[".github"]},
+                        {"allowedPaths":[".ssh"]}, {"allowedPaths":["credentials.json"]}):
+            with self.assertRaises(ValueError):
+                self.host.submit({**self.submit(), **changes})
+        self.assertEqual(self.invocations, 0)
+
+    def test_manual_outside_scope_blocks_review(self):
+        self.host.submit({**self.submit(),"allowedPaths":["main.txt"]})
+        self.assertEqual(self.finish()["state"], "UNKNOWN")
+
     def test_new_cli_manual(self):
         self.cli_version = b"codex-cli 0.177.4\n"
         self.host.submit(self.submit())
@@ -304,7 +315,8 @@ class HostTest(unittest.TestCase):
             with self.assertRaises(ValueError): self.host.submit({**self.auto_request(),**changes},automatic=True)
         self.assertEqual(self.invocations,0)
     def submit(self,goal="Implement fixture"):
-        return {"id":str(uuid.uuid4()),"repository":"owner/repo","branch":"feat/test","goal":goal}
+        return {"id":str(uuid.uuid4()),"repository":"owner/repo","branch":"feat/test","goal":goal,
+                "approved":True,"allowedPaths":["main.txt","new.txt"]}
     def finish(self):
         self.host.thread.join(timeout=10)
         self.assertFalse(self.host.thread.is_alive())
@@ -378,28 +390,38 @@ class HostTest(unittest.TestCase):
         self.git("remote","set-url","origin","https://github.com/other/repo.git")
         with self.assertRaises(ValueError): self.host.submit(self.submit())
     def test_http_handler_auth_and_scope(self):
-        bearer="fixture-only-not-a-real-secret"
+        bearer="a" * 43
         with ThreadingHTTPServer(("127.0.0.1",0),make_handler(self.host,bearer)) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
-            def call(method,path,body=None,authorized=True):
+            def call(method,path,body=None,token=None):
                 con=HTTPConnection("127.0.0.1",server.server_port,timeout=3)
                 try:
                     headers={"Content-Type":"application/json"}
-                    if authorized: headers["Authorization"]="Bearer "+bearer
+                    if token is not None: headers["Authorization"]="Bearer "+token
                     con.request(method,path,body=json.dumps(body) if body is not None else None,headers=headers)
                     res=con.getresponse()
                     return res.status,json.loads(res.read())
                 finally: con.close()
             try:
-                self.assertEqual(call("GET","/v1/status",authorized=False)[0],401)
-                code,data=call("GET","/v1/status")
+                self.assertEqual(call("GET","/v1/status")[0],401)
+                self.assertEqual(call("GET","/v1/status",token=bearer)[0],401)
+                self.assertEqual(call("POST","/v1/session",{},token="b"*43)[0],401)
+                code, data = call("POST","/v1/session",{},token=bearer)
                 self.assertEqual(code,200); self.assertEqual(data["scope"]["branch"],"feat/test")
-                self.assertEqual(call("POST","/v1/task",{"goal":"not scoped"})[0],409)
-                self.assertEqual(call("GET","/v1/arbitrary")[0],404)
+                token = data["token"]
+                self.assertEqual(call("GET","/v1/status",token=token)[0],200)
+                self.assertEqual(call("POST","/v1/task",{"goal":"not scoped"},token=token)[0],409)
+                self.assertEqual(call("GET","/v1/arbitrary",token=token)[0],404)
+                code, renewed = call("POST","/v1/session-renew",{},token=token)
+                self.assertEqual(code,200)
+                self.assertEqual(call("GET","/v1/status",token=token)[0],401)
+                token = renewed["token"]
                 req=self.submit()
-                self.assertEqual(call("POST","/v1/task",req)[0],200)
+                self.assertEqual(call("POST","/v1/task",req,token=token)[0],200)
                 row=self.finish()
-                self.assertEqual(call("POST","/v1/review",{"id":row["id"],"digest":row["digest"]})[0],200)
+                self.assertEqual(call("POST","/v1/review",{"id":row["id"],"digest":row["digest"]},token=token)[0],200)
+                self.assertEqual(call("POST","/v1/session-revoke",{},token=token)[0],200)
+                self.assertEqual(call("GET","/v1/status",token=token)[0],401)
             finally:
                 server.shutdown(); thread.join()
     def test_json_and_command_bounds(self):

@@ -9,13 +9,10 @@ intentionally does not initialize the unrestricted upstream AppGraph.
 
 ## Build and owner acceptance
 
-With a clean checkout of the already pinned OpenPhoneUse revision, JDK 17 and
-Android SDK 37:
+With JDK 17 and Android SDK 37, build from the committed pinned source:
 
 ```sh
-bash scripts/mobileagent/materialize.sh baseline
-cd baseline
-./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+bash scripts/build_android.sh mobileagent baseline
 ```
 
 The branch-specific CI workflow additionally checks the merged manifest and
@@ -165,3 +162,6 @@ Android/Termux native sandbox and actual CLI authentication still need
 disposable-device verification; if native enforcement fails, stop.
 STOP in the app cancels waiting, not independent remote provider execution.
 The existing Termux external-command permission remains Mobile Agent-only.
+
+
+Native permission routing samples the connected accessibility service and current Termux command permission again at the start/dispatch boundary; permission changes invalidate draft consent and the service watchdog prevents further actions. Android's permission dialog and settings remain owner-operated. Revocation or STOP cannot guarantee cancellation of an already-dispatched external process. Physical-device acceptance remains required.

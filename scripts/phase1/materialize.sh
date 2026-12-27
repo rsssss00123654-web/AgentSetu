@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-baseline="$(realpath "${1:?pass a pristine OpenPhoneUse checkout}")"
-test "$(git -C "$baseline" rev-parse HEAD)" = de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
-test -z "$(git -C "$baseline" status --porcelain)"
+baseline="$(realpath "${1:?pass a pristine prepared baseline directory}")"
+# Never mutate the vendored source or the AgentSetu repository in place.
+case "$baseline" in
+  "$root"|"$root/vendor/openphoneuse"|"$root/vendor/openphoneuse/"*) echo "Use a separate build directory" >&2; exit 1 ;;
+esac
+if [[ -e "$baseline/.git" ]]; then
+  test "$(git -C "$baseline" rev-parse HEAD)" = de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
+  test -z "$(git -C "$baseline" status --porcelain)"
+else
+  python3 "$root/scripts/phase1/vendored_baseline.py" verify "$baseline"
+fi
 # Explicitly modify only this disposable checkout; no upstream push.
 cp -a "$root/phase1/overlay/." "$baseline/"
 python3 - "$baseline" <<'PY'

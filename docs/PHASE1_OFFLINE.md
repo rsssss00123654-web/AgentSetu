@@ -4,7 +4,7 @@ Google Cloud VM and authenticated verification are deferred by the owner. This i
 
 ## Upstream reuse
 
-A reproducible overlay is committed rather than duplicating the full upstream tree. Materialization requires a clean checkout at the reviewed SHA, overlays AgentSetu source and changes app identity, launcher, manifest, credential key naming and upstream identity assertions. Upstream copyright/license remains intact; AgentSetu's license is copied separately. The checkout is disposable; no upstream push. Direct vendoring/history import remains a deliberate alternative, not completed here.
+The complete pinned Android build subtree is vendored under `vendor/openphoneuse/`. A local verifier hashes every Git tree entry and rejects tampered content, modes, or nonregular entries before copying to a new build directory. Materialization overlays AgentSetu source and changes app identity, launcher, manifest, credential key naming and upstream identity assertions. Upstream copyright/license remains intact; AgentSetu's license is copied separately. The generated checkout is disposable; no upstream push. A pristine external checkout at the historical exact pin remains supported for baseline audit.
 
 The independent Compose launcher does not initialize PhoneUseApp/AppGraph. It requests no network or accessibility permissions. Explicit manifest removals and a CI merged-manifest allowlist fail closed on unexpected permissions or components. Dormant upstream code/dependencies still compile; pruning and full dependency/asset/security review are required before distribution.
 
@@ -29,11 +29,9 @@ Review CI on the exact PR head before treating the gate as passed. The first sli
 In a fresh disposable checkout with JDK 17 / Android 37.0:
 
 ```bash
-git clone https://github.com/joungminsung/OpenPhoneUse.git baseline
-git -C baseline checkout de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
-bash scripts/phase1/materialize.sh baseline
-cd baseline
-./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+bash scripts/build_android.sh offline baseline
+# Or choose mobiletest or mobileagent instead of offline and a fresh build directory.
+# The generated Gradle project contains app/ and gradlew.
 ```
 
 Run the report-gate fixtures without the Android toolchain (from the AgentSetu repository root):
@@ -50,7 +48,7 @@ python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebug
 
 Missing reports, incomplete executed suites or failed tests remain a hard failure. Fixtures do not substitute for real reports.
 
-Do not materialize over a changed upstream working copy. Internal upstream package namespace is retained for reuse. The app does not distribute APKs in CI.
+Do not materialize over a changed upstream working copy, the vendored source, or an existing generated checkout. Gradle distribution, Android SDK and dependencies may still need downloading; self-contained source does not mean an offline dependency cache. Internal upstream package namespace is retained for reuse. The app does not distribute APKs in CI.
 
 ## Boundaries
 
