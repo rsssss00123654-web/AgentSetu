@@ -51,6 +51,24 @@ class ReleaseChecksTests(unittest.TestCase):
         unchanged = dependency_report(baseline, baseline, self.write("pom", "[]"), self.write("cross", "[]"))
         self.assertEqual(len(unchanged["added"]), 3)
 
+    def test_only_exact_jackson_upgrade_is_accepted(self):
+        configs = ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")
+        common = self.inventory("common").read_text()
+        baseline = self.write("baseline", common + "".join(
+            f"{c}\tcom.fasterxml.jackson.core\t{m}\t2.19.4\n"
+            for c in configs for m in ("jackson-databind", "jackson-annotations")))
+        actual = self.write("actual", baseline.read_text().replace("jackson-databind\t2.19.4", "jackson-databind\t2.21.10")
+                            .replace("jackson-annotations\t2.19.4", "jackson-annotations\t2.21"))
+        pom, cross = self.write("pom", "[]"), self.write("cross", "[]")
+        report = dependency_report(baseline, actual, pom, cross)
+        self.assertFalse(report["added"] or report["removed"])
+        self.assertEqual(len(report["planned_upgrades"]), 6)
+        self.assertIn(("com.fasterxml.jackson.core", "jackson-databind", "2.21.10"),
+                      report["coordinates_without_recorded_license"])
+        self.assertTrue(dependency_report(baseline, baseline, pom, cross)["added"])
+        actual.write_text(actual.read_text().replace("2.21.10", "2.21.11"))
+        self.assertTrue(dependency_report(baseline, actual, pom, cross)["added"])
+
     def test_missing_configuration_fails(self):
         with self.assertRaises(ValueError):
             read_inventory(self.write("bad", "configuration\tgroup\tmodule\tversion\n"))

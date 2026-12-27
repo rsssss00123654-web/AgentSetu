@@ -76,6 +76,12 @@ jobs:
           test "${#apks[@]}" -eq 1
           python3 scripts/phase4/release_checks.py apk "${apks[0]}" "$GITHUB_SHA" | tee release-evidence/apk.json
           sha256sum "${apks[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Query OSV for actual candidate dependencies
+        # Public Maven coordinates only, no credentials. Fail on findings or incomplete results.
+        if: ${{ !cancelled() && hashFiles('release-evidence/resolved.tsv') != '' }}
+        run: |
+          set -o pipefail
+          python3 scripts/phase4/dependency_vulnerabilities.py release-evidence/resolved.tsv --allow-online-osv-query | tee release-evidence/osv.json
       - name: Upload test reports (no APK distribution)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

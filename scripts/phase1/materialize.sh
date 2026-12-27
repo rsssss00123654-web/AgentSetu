@@ -48,7 +48,13 @@ p.write_text(s.replace(old,'                if (options.strictTurnTokens != null
 p=r/'app/build.gradle.kts';s=p.read_text()
 old='    implementation(libs.osmdroid)\n'
 assert s.count(old)==1
-p.write_text(s.replace(old,''))
+s=s.replace(old,'')
+# Upgrade the Anthropic SDK's old transitive Jackson family together using the
+# maintained LTS BOM. Exact resolved versions are checked in release_checks.
+old='    implementation(libs.anthropic.java)\n'
+assert s.count(old)==1
+s=s.replace(old,'    implementation(platform("com.fasterxml.jackson:jackson-bom:2.21.10"))\n'+old)
+p.write_text(s)
 p=r/'gradle/libs.versions.toml';s=p.read_text()
 for old in ('osmdroid = "6.1.20"\n', 'osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }\n'):
  assert s.count(old)==1

@@ -21,3 +21,28 @@ jobs:
           python3 -m unittest discover -s scripts/phase4 -v
       - name: Scan committed source and credential filenames
         run: python3 scripts/phase4/release_checks.py secrets .
+
+  historical-advisory-triage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Query historical Maven coordinates (not current candidate clearance)
+        run: |
+          mkdir -p release-evidence
+          set +e
+          python3 scripts/phase4/dependency_vulnerabilities.py docs/audit/evidence/resolved-dependencies.tsv --allow-online-osv-query > release-evidence/historical-osv.json
+          status=$?
+          set -e
+          cat release-evidence/historical-osv.json
+          # Known historical findings are expected; incomplete query is a failure.
+          test "$status" -eq 0 || test "$status" -eq 2
+      - name: Upload historical advisory report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: historical-osv-triage
+          path: release-evidence/historical-osv.json
+          if-no-files-found: error

@@ -42,7 +42,20 @@ def dependency_report(baseline, actual, pom, crosscheck):
     audited, resolved = read_inventory(baseline), read_inventory(actual)
     # Deliberate exact-coordinate pruning; do not rewrite historical evidence.
     planned = {row for row in audited if row[1:] == ("org.osmdroid", "osmdroid-android", "6.1.20")}
-    expected = audited - planned
+    # Exact planned Jackson LTS upgrade; unknown modules, additions, removals,
+    # or subsequent version changes still fail the drift gate.
+    jackson = {
+        ("com.fasterxml.jackson", "jackson-bom"),
+        ("com.fasterxml.jackson.core", "jackson-annotations"),
+        ("com.fasterxml.jackson.core", "jackson-core"),
+        ("com.fasterxml.jackson.core", "jackson-databind"),
+        ("com.fasterxml.jackson.datatype", "jackson-datatype-jdk8"),
+        ("com.fasterxml.jackson.datatype", "jackson-datatype-jsr310"),
+        ("com.fasterxml.jackson.module", "jackson-module-kotlin"),
+    }
+    upgraded = {row: (*row[:3], "2.21" if row[2] == "jackson-annotations" else "2.21.10")
+                for row in audited if row[1:3] in jackson and row[3] == "2.19.4"}
+    expected = (audited - planned - upgraded.keys()) | set(upgraded.values())
     names = {(g, m, v) for _, g, m, v in resolved}
     declarations = json.loads(Path(pom).read_text())
     covered = {(r["group"], r["module"], r["version"]) for r in declarations
@@ -52,6 +65,7 @@ def dependency_report(baseline, actual, pom, crosscheck):
                    if x.get("present_in_release_notices") is True and x.get("generated_release_license_ids"))
     return {"added": sorted(resolved - expected), "removed": sorted(expected - resolved),
             "planned_pruned_rows": sorted(planned),
+            "planned_upgrades": [{"from": before, "to": after} for before, after in sorted(upgraded.items())],
             "coordinates_without_recorded_license": sorted(names - covered),
             "resolved_count": len(resolved), "license_clearance": False,
             "note": "Inventory drift and missing metadata only; not license or vulnerability clearance."}
