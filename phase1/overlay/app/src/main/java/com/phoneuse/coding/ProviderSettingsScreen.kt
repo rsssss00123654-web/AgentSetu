@@ -219,7 +219,7 @@ internal fun ProviderSettingsScreen(
                             scope.launch {
                                 try {
                                     val results = withContext(Dispatchers.IO) {
-                                        ProviderHealthTest.run(draft, selected,
+                                        ProviderHealth.run(draft, selected,
                                             ProviderAdapterFactory(draft, authorizedPlan.modelAuth(), true), healthJournal)
                                     }
                                     health = health + results.associateBy { it.profileId }

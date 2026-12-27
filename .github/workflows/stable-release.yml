@@ -1,12 +1,12 @@
 name: Stable AgentSetu release
 
 on:
-  push:
-    branches: ['feat/stable-release-distribution', 'feat/release-install-gate']
   pull_request:
     branches: ['main']
     paths:
       - 'scripts/release/**'
+      - 'scripts/mobileagent/**'
+      - 'scripts/phase1/**'
       - '.github/workflows/stable-release.yml'
       - 'phase1/overlay/**'
   workflow_dispatch:

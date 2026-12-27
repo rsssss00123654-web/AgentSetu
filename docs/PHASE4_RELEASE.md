@@ -9,7 +9,7 @@ Phase 0 baseline and Phase 1 offline preview have passed CI. Phase 2/3 host and 
 - The separate Phase 4 preflight checks committed source blobs for common credential patterns, key file names, unexpected symlinks and oversized files. It prints rule names and paths, never matched credentials. It does not scan Git history, all binary contents, dependencies or every possible secret type; run a dedicated audited scanner and review before distribution.
 - Record APK filename, size, source commit and SHA-256 in the CI evidence artifact. This is a debug build, not a release-approved or device-tested APK. PR builds use the GitHub merge-ref SHA. No APK is published or uploaded by this workflow; only test/metadata evidence.
 - The fixture verifier now checks a bounded snapshot of all regular .git metadata before accepting the single expected fixture file. It invokes no Git commands after simulated execution. This is quiescent disposable-fixture evidence, not concurrent untrusted-host isolation or arbitrary repository test verification.
-- Local Python test command: `python3 -m unittest discover -s scripts/phase2 -v` (78 tests) and `python3 -m unittest discover -s scripts/phase4 -v` (7 tests).
+- Local Python test command: `python3 -m unittest discover -s scripts/phase2 -v` (78 tests), `python3 -m unittest discover -s scripts/phase4 -v` (11 tests) and `python3 -m unittest discover -s scripts/phase1 -v` (offline summary fixtures; no Gradle reports needed).
 
 ## Owner-operated device smoke check (not run by CI)
 

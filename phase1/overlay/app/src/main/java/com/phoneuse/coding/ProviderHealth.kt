@@ -38,7 +38,7 @@ internal class ProviderProbeUnknown(val status: ProviderHealthStatus) : IllegalS
 internal data class ProviderHealthResult(val profileId: String, val status: ProviderHealthStatus, val tokens: Long? = null)
 
 /** Sequential, user-selected text probes. No tools, history, project data, fallback or retries at this layer. */
-internal object ProviderHealthTest {
+internal object ProviderHealth {
     suspend fun run(settings: ProviderSettings, ids: List<String>, resolver: ProviderResolver,
                     journal: ProviderUsageJournal): List<ProviderHealthResult> {
         settings.validate()

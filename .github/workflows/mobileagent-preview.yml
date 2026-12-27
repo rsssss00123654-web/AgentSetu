@@ -1,8 +1,12 @@
 name: Experimental mobile AI agent
 
 on:
-  push:
-    branches: ['feat/mobile-ai-agent', 'feat/unified-ai-provider-engine']
+  pull_request:
+    paths:
+      - 'phase1/**'
+      - 'scripts/phase1/**'
+      - 'scripts/mobileagent/**'
+      - '.github/workflows/mobileagent-preview.yml'
   workflow_dispatch:
 
 permissions:

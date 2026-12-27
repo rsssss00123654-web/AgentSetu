@@ -69,7 +69,7 @@ To build the offline preview, follow [Phase 1 build instructions](docs/PHASE1_OF
 - [Phase 2 adapters](docs/PHASE2_ADAPTERS.md) — gated integration code and live verification boundaries.
 - [Advanced reuse (AS-01–AS-08)](docs/ADVANCED_REUSE.md) — gated auth/catalog, durable usage, scoped tools, automatic mock run, history and streaming/background preparation.
 - [Execution modes (VM optional)](docs/EXECUTION_MODES.md) — explicit route selector and experimental CLI compatibility.
-- [Multi-provider AI engine](docs/MULTI_PROVIDER.md) — offline profile settings, four advisory routing modes and deferred live activation.
+- [Multi-provider AI engine](docs/MULTI_PROVIDER.md) — offline profile settings, five advisory routing modes and deferred live activation.
 - [Phase 4 release preflight](docs/PHASE4_RELEASE.md) — build evidence, dependency/secret checks and owner-operated device/release guidance.
 - [Privacy and usage](docs/PRIVACY_AND_USAGE.md) — current offline behavior and provider limitations.
 - [Phase 3 safety](docs/PHASE3_SAFETY.md) — approval and stop guarantees in the offline preview.

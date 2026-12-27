@@ -1,12 +1,13 @@
 name: AgentSetu Core release
 
 on:
-  push:
-    branches: ['feat/core-permission-hardening']
   pull_request:
     branches: ['main']
     paths:
       - 'scripts/release/**'
+      - 'scripts/mobileagent/**'
+      - 'scripts/mobiletest/**'
+      - 'scripts/phase1/**'
       - '.github/workflows/core-release.yml'
       - 'phase1/overlay/**'
   workflow_dispatch:

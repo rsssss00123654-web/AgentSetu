@@ -4,7 +4,10 @@
 
 - Establish project documentation, roadmap and MIT licensing for original AgentSetu work.
 - Add contribution guidelines, security policy, upstream attribution plan and issue/PR templates.
-- Add independent Android offline preview and reproducible upstream materializer; no released APK or live provider connection.
+- Add independent Android offline preview and reproducible upstream materializer; the preview makes no live provider connection.
+- Prepare and publish signed experimental Mobile Agent releases under owner-operated release gates; physical-device and live acceptance remain owner-operated.
+- Add execution modes (direct advisory, GitHub Actions, HTTPS Codex host, Mobile relay/Termux, Smart selection and Codex Cloud handoff), explicit route selectors and a bounded experimental coding runner.
+- Harden Mobile Agent privacy and accessibility session scope; add offline Phase 1 summary tests and update CI workflow triggers to current branches.
 
 - Pin OpenPhoneUse; add file-level Phase 0 reuse audit, build blocker log, dependency inventory and isolated app-server handshake evidence.
 
