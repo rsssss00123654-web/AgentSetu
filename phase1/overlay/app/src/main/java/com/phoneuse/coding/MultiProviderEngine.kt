@@ -32,6 +32,7 @@ data class ProviderAttempt<T>(
     val value: T? = null,
     val usage: Usage? = null,
     val retryDelayMs: Long? = null,
+    val timedOut: Boolean = false,
 )
 
 data class ProviderUsageSummary(val attempts: Int, val observedTokens: Long, val unknownUsage: Boolean, val limitReached: Boolean = false)
@@ -145,6 +146,7 @@ internal class MultiProviderEngine(
             if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttempt(id, ProviderAttemptState.LIMIT_REACHED)
             else ProviderAttempt(id, ProviderAttemptState.REJECTED, retryDelayMs = e.retryDelayMs)
         }
+        catch (_: ProviderRequestTimedOut) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN, timedOut = true) }
         catch (_: Exception) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN) }
         finally { runCatching { lease.close() } }
     }
