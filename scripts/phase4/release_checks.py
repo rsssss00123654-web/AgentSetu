@@ -54,6 +54,7 @@ def dependency_report(baseline, actual, pom, crosscheck):
         ("androidx.glance", "glance-appwidget-proto", "1.2.0"),
         ("androidx.glance", "glance-material3", "1.2.0"),
         ("androidx.core", "core-remoteviews", "1.1.0"),
+        ("androidx.compose.ui", "ui-text-google-fonts", "1.12.1"),
     }
     planned = {row for row in audited if row[1:] in pruned_coordinates}
     # Exact planned Jackson LTS upgrade; unknown modules, additions, removals,

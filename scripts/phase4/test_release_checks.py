@@ -84,6 +84,19 @@ class ReleaseChecksTests(unittest.TestCase):
         actual.write_text(common)
         self.assertEqual(len(dependency_report(baseline, actual, pom, cross)["removed"]), 3)
 
+    def test_only_exact_downloadable_font_pruning_is_accepted(self):
+        configs = ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")
+        actual = self.inventory("actual")
+        baseline = self.write("baseline", actual.read_text() + "".join(
+            f"{c}\tandroidx.compose.ui\tui-text-google-fonts\t1.12.1\n" for c in configs))
+        pom, cross = self.write("pom", "[]"), self.write("cross", "[]")
+        report = dependency_report(baseline, actual, pom, cross)
+        self.assertFalse(report["added"] or report["removed"])
+        self.assertEqual(len(report["planned_pruned_rows"]), 3)
+        self.assertEqual(len(dependency_report(baseline, baseline, pom, cross)["added"]), 3)
+        other_version = self.write("other", baseline.read_text().replace("1.12.1", "1.12.2"))
+        self.assertEqual(len(dependency_report(other_version, actual, pom, cross)["removed"]), 3)
+
     def test_only_exact_jackson_upgrade_is_accepted(self):
         configs = ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")
         common = self.inventory("common").read_text()

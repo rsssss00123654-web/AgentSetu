@@ -160,6 +160,37 @@ old='''                val inTok = u.int("prompt_tokens")
 assert s.count(old)==1
 s=s.replace(old,'''                if (u.isNotEmpty()) usage = AgentSetuChatOutputCap.reportedUsage(u)''')
 p.write_text(s)
+# Use local Android font families instead of the dormant upstream dynamic
+# Google Fonts provider. Preserve the public theme API and all text styles.
+p=r/'app/src/main/java/com/phoneuse/ui/theme/Theme.kt';s=p.read_text()
+start=s.index('private val fontProvider = GoogleFont.Provider(')
+end=s.index('/** Tabular figures',start)
+s=s[:start]+'''/** Local Android family; no downloadable-font provider request. */
+val PlexSans = FontFamily.SansSerif
+
+/** Local Android monospace family for times, distances and counts. */
+val PlexMono = FontFamily.Monospace
+
+'''+s[end:]
+for old in ('import androidx.compose.ui.text.googlefonts.Font\n',
+            'import androidx.compose.ui.text.googlefonts.GoogleFont\n',
+            'import androidx.compose.ui.text.font.FontWeight\n', 'import com.phoneuse.R\n'):
+ assert s.count(old)==1
+ s=s.replace(old,'')
+p.write_text(s)
+p=r/'app/src/main/res/values/font_certs.xml'
+p.unlink()
+assert not any('androidx.compose.ui.text.googlefonts' in f.read_text() or
+               'com_google_android_gms_fonts_certs' in f.read_text()
+               for f in (r/'app/src').rglob('*.kt'))
+p=r/'app/build.gradle.kts';s=p.read_text()
+old='    implementation(libs.compose.ui.text.google.fonts)\n'
+assert s.count(old)==1
+p.write_text(s.replace(old,''))
+p=r/'gradle/libs.versions.toml';s=p.read_text()
+old='compose-ui-text-google-fonts = { module = "androidx.compose.ui:ui-text-google-fonts" }\n'
+assert s.count(old)==1
+p.write_text(s.replace(old,''))
 # Prune a discrete unused embedded map SDK from all generated AgentSetu variants.
 # Keep exact historical vendored baseline intact; retain only text fallbacks.
 p=r/'app/build.gradle.kts';s=p.read_text()
