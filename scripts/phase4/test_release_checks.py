@@ -69,6 +69,20 @@ class ReleaseChecksTests(unittest.TestCase):
         actual.write_text(actual.read_text().replace("2.21.10", "2.21.11"))
         self.assertTrue(dependency_report(baseline, actual, pom, cross)["added"])
 
+    def test_only_exact_opentelemetry_upgrade_is_accepted(self):
+        configs = ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")
+        common = self.inventory("common").read_text()
+        baseline = self.write("baseline", common + "".join(
+            f"{c}\tio.opentelemetry\t{m}\t1.62.0\n"
+            for c in configs for m in ("opentelemetry-api", "opentelemetry-common", "opentelemetry-context")))
+        actual = self.write("actual", baseline.read_text().replace("1.62.0", "1.67.0"))
+        pom, cross = self.write("pom", "[]"), self.write("cross", "[]")
+        report = dependency_report(baseline, actual, pom, cross)
+        self.assertFalse(report["added"] or report["removed"])
+        self.assertEqual(len(report["planned_upgrades"]), 9)
+        actual.write_text(actual.read_text().replace("opentelemetry-common\t1.67.0", "opentelemetry-common\t1.62.0"))
+        self.assertTrue(dependency_report(baseline, actual, pom, cross)["added"])
+
     def test_missing_configuration_fails(self):
         with self.assertRaises(ValueError):
             read_inventory(self.write("bad", "configuration\tgroup\tmodule\tversion\n"))

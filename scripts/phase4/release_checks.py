@@ -55,6 +55,12 @@ def dependency_report(baseline, actual, pom, crosscheck):
     }
     upgraded = {row: (*row[:3], "2.21" if row[2] == "jackson-annotations" else "2.21.10")
                 for row in audited if row[1:3] in jackson and row[3] == "2.19.4"}
+    # GHSA-ccrj-gw8r-854m: keep OpenTelemetry API/common/context aligned at the
+    # published patched version. No new platform coordinate is introduced.
+    upgraded.update({row: (*row[:3], "1.67.0") for row in audited
+                     if row[1] == "io.opentelemetry" and row[2] in {
+                         "opentelemetry-api", "opentelemetry-common", "opentelemetry-context"}
+                     and row[3] == "1.62.0"})
     expected = (audited - planned - upgraded.keys()) | set(upgraded.values())
     names = {(g, m, v) for _, g, m, v in resolved}
     declarations = json.loads(Path(pom).read_text())
