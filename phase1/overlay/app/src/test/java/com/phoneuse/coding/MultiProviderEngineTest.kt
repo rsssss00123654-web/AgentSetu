@@ -171,6 +171,29 @@ class MultiProviderEngineTest {
         assertEquals(1, count)
     }
 
+    @Test fun roleTimeoutIsExplicitUnknownAndNeverFallsBack() = runBlocking {
+        val directory = java.nio.file.Files.createTempDirectory("provider-timeout").toFile()
+        try {
+            var calls = 0
+            val cfg = settings(ProviderMode.FALLBACK)
+            val journal = ProviderUsageJournal(directory)
+            val resolver = ProviderResolver {
+                calls++
+                lease { throw ProviderRequestTimedOut() }
+            }
+            val result = MultiProviderEngine(cfg, ProviderPermit("run", ids.toSet()), resolver, journal)
+                .advise(ProviderRole.PLANNER, "Fixture task")
+            assertNull(result.selected)
+            assertEquals(ProviderAttemptState.UNKNOWN, result.attempts.single().state)
+            assertTrue(result.attempts.single().timedOut)
+            assertTrue(journal.summary("run").getValue("a").unknownUsage)
+            val restarted = MultiProviderEngine(cfg, ProviderPermit("run", ids.toSet()), resolver, ProviderUsageJournal(directory))
+                .advise(ProviderRole.PLANNER, "Fixture task")
+            assertTrue(restarted.budgetBlocked)
+            assertEquals(1, calls)
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun partialOutputWithHttpStatusDoesNotFallback() = runBlocking {
         var count = 0
         val e = engine(settings(ProviderMode.FALLBACK)) { count++; lease { throw ModelException(429, "partial", afterOutput = true) } }
