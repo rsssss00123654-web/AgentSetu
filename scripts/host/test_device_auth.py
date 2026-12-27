@@ -32,6 +32,28 @@ class DeviceAuthTest(unittest.TestCase):
         self.assertEqual(self.exchange(self.first, fresh, "/v1/session-revoke", b"{}", "POST"), {"revoked": True})
         self.assertIsNone(self.exchange(self.first, fresh, "/v1/status"))
 
+    def test_bootstrap_cannot_replace_pinned_key_even_after_revocation(self):
+        token = self.pair()
+        other = json.dumps({"publicKey": self.second.public}).encode()
+        self.assertIsNone(self.exchange(self.second, "a" * 43, "/v1/session", other, "POST"))
+        self.assertIsNotNone(self.exchange(self.first, token, "/v1/status"))
+        self.assertEqual(self.exchange(self.first, token, "/v1/session-revoke", b"{}", "POST"), {"revoked": True})
+        self.assertIsNone(self.exchange(self.second, "a" * 43, "/v1/session", other, "POST"))
+        renewed = self.pair()
+        self.assertNotEqual(token, renewed)
+        self.assertIsNotNone(self.exchange(self.first, renewed, "/v1/status"))
+
+    def test_expiry_allows_same_device_recovery_only(self):
+        now = [0.0]
+        self.auth = DeviceSessionAuth("a" * 43, ttl=60, clock=lambda: now[0])
+        token = self.pair()
+        now[0] = 61
+        self.assertIsNone(self.exchange(self.first, token, "/v1/status"))
+        other = json.dumps({"publicKey": self.second.public}).encode()
+        self.assertIsNone(self.exchange(self.second, "a" * 43, "/v1/session", other, "POST"))
+        fresh = self.pair()
+        self.assertIsNotNone(self.exchange(self.first, fresh, "/v1/status"))
+
     def test_replay_and_payload_tampering(self):
         token = self.pair()
         nonce = "0" * 32

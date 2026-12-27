@@ -59,7 +59,7 @@ def verify(key, signature, message):
 
 
 class DeviceSessionAuth:
-    """Single paired key per bearer, one-use nonces, explicit rotation and revocation."""
+    """Pin the first paired key for the service lifetime; rotate/revoke bearer only."""
     def __init__(self, bootstrap, **kwargs):
         self.sessions = SessionAuth(bootstrap, **kwargs)
         self.key = None
@@ -81,6 +81,12 @@ class DeviceSessionAuth:
                 return None
             try:
                 key = public_key(key_encoded) if pairing else self.key
+                # The reusable bootstrap can recover the same device after
+                # expiry/uncertain delivery, but cannot silently enrol another
+                # key once the owner has paired. A host restart with a fresh
+                # owner bootstrap is required to change devices.
+                if pairing and self.key is not None and key != self.key:
+                    return None
                 if key is None or not verify(key, signature, canonical(method, path, bearer(authorization), nonce, raw)):
                     return None
             except (ValueError, TypeError):
@@ -100,7 +106,7 @@ class DeviceSessionAuth:
             if method == "POST" and path == "/v1/session-revoke":
                 if not self.sessions.revoke(authorization):
                     return None
-                self.key = None
+                # Revoke the session, not the device enrollment.
                 self.nonces.clear()
                 return {"revoked": True}
             return {"authorized": True}

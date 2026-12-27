@@ -461,6 +461,44 @@ def make_handler(host, secret, *, auth=None):
         def do_POST(self): self.dispatch("POST")
     return Handler
 
+class TLSHostServer(ThreadingHTTPServer):
+    """HTTPS only; handshake inside bounded workers, never the accept loop."""
+
+    def __init__(self, address, handler, cert, key, *, limit=16, handshake_timeout=10):
+        require(type(limit) is int and 1 <= limit <= 64, "invalid connection limit")
+        require(0 < handshake_timeout <= 10, "invalid handshake timeout")
+        self.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.tls.minimum_version = ssl.TLSVersion.TLSv1_2
+        self.tls.load_cert_chain(cert, key)
+        self.slots = threading.BoundedSemaphore(limit)
+        self.handshake_timeout = handshake_timeout
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        wrapped = None
+        try:
+            request.settimeout(self.handshake_timeout)
+            wrapped = self.tls.wrap_socket(request, server_side=True, do_handshake_on_connect=False)
+            wrapped.do_handshake()
+            super().process_request_thread(wrapped, client_address)
+        except (OSError, ValueError):
+            # Invalid certificate/TLS/plaintext/timeout: close silently and
+            # never pass an unencrypted connection to the HTTP handler.
+            self.shutdown_request(wrapped if wrapped is not None else request)
+        finally:
+            self.slots.release()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("workspace","repo","branch","codex","codex-home","model","state-dir","cert","key","test-argv"):
@@ -482,11 +520,7 @@ def main():
         # It does not access the owner's account or actual worktree.
         from native_sandbox_preflight import run_preflight
         run_preflight(host.codex, host.state_dir)
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.minimum_version = ssl.TLSVersion.TLSv1_2
-        tls.load_cert_chain(a.cert,a.key)
-        with ThreadingHTTPServer((a.bind,a.port),make_handler(host,secret)) as server:
-            server.socket = tls.wrap_socket(server.socket,server_side=True)
+        with TLSHostServer((a.bind,a.port),make_handler(host,secret),a.cert,a.key) as server:
             print("AgentSetu host ready; TLS and owner-paired sessions required",flush=True)
             server.serve_forever()
     finally:

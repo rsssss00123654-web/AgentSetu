@@ -48,6 +48,21 @@ s=s.replace(old,'''pluginManagement {
         }
     }
 ''')
+# Kotlin compiler plugins are not Google Maven artifacts. Do not query Google
+# for their coordinates (which can cache negative/transient responses before
+# the actual Maven Central repository is tried). Keep official repositories.
+old='    repositories {\n        google()\n        mavenCentral()\n        gradlePluginPortal()\n    }'
+assert s.count(old)==1
+s=s.replace(old,'''    repositories {
+        google {
+            content {
+                excludeGroup("org.jetbrains.kotlin")
+                excludeGroup("org.jetbrains.kotlin.plugin.compose")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }''')
 p.write_text(s)
 # Upstream class namespace remains for reuse; identity-specific constants are changed.
 for path,old,new in [('auth/PlanAuth.kt','const val AGENT_NAME = "OpenPhoneUse"','const val AGENT_NAME = "AgentSetu"'),

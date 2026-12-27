@@ -126,14 +126,14 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(enabled = !busy, onClick = { disconnect(back = true) }) { Text("Back") }
         Text("Codex execution host", style = MaterialTheme.typography.headlineSmall)
-        Text("Test-only. Connect only to an owner-configured HTTPS host with a trusted certificate. Tasks leave this phone; Codex usage may be billed. Pairing binds a short-lived session to this app's Android Keystore key; renewing rotates its credential. No automatic merge or deployment.")
+        Text("Test-only. Connect only to an owner-configured HTTPS host with a trusted certificate. Tasks leave this phone; Codex usage may be billed. The first pairing pins this app's Android Keystore key until the host restarts. Renewing rotates its session, not the key. A new device or app reinstall requires the owner to restart the host with a fresh pairing token. No automatic merge or deployment.")
         if (client == null) {
             OutlinedTextField(endpoint, { endpoint = it.take(500) }, label = { Text("HTTPS host origin") }, singleLine = true)
             OutlinedTextField(bearer, { bearer = it.take(128) }, label = { Text("Owner pairing token") },
                 singleLine = true, visualTransformation = PasswordVisualTransformation())
             OutlinedButton(enabled = !busy, onClick = {
                 try { client = HostClient(endpoint.trim(), bearer); bearer = ""; call("status") }
-                catch (_: Exception) { notice = "Invalid HTTPS host or access token." }
+                catch (_: Exception) { notice = "Host pairing not confirmed. Check HTTPS origin and token; a different pinned device requires an owner restart with a fresh token." }
             }) { Text("Pair and read scope") }
         } else {
             OutlinedButton(enabled = !busy, onClick = { call("status") }) { Text("Refresh host status") }

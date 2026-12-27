@@ -6,7 +6,7 @@ log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 for attempt in 1 2 3 4; do
     args=(help --console=plain)
-    if (( attempt > 1 )); then args+=(--refresh-dependencies); fi
+    if (( attempt > 1 )); then args+=(--refresh-dependencies --no-daemon --info); fi
     echo "Gradle plugin preflight attempt ${attempt}/4"
     set +e
     ./gradlew "${args[@]}" 2>&1 | tee "$log"

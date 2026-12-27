@@ -83,3 +83,5 @@ and set the official distribution ZIP SHA-256 in wrapper properties. This
 protects fresh downloads; Gradle does not reverify an already unpacked
 distribution. Use an isolated trusted Gradle home. The historical vendor tree
 remains byte-identical.
+
+Gradle plugin preflight retries only the exact pinned Compose resolution failure, with refreshed dependencies, a fresh daemon process and informational repository diagnostics. Generated settings exclude Kotlin compiler-plugin coordinates from Google Maven while retaining the canonical official Maven Central and Gradle Plugin Portal; no untrusted mirror, version substitution or checksum bypass is used. A failed resolution is not a successful build.

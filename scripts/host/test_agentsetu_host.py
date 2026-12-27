@@ -6,11 +6,13 @@ import threading
 import time
 import unittest
 import uuid
-from agentsetu_host import Host, bounded_command, json_object, make_handler
+from agentsetu_host import Host, TLSHostServer, bounded_command, json_object, make_handler
 from automatic_loop import read_turn
 from device_auth import LocalProof
 from http.server import ThreadingHTTPServer
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPSConnection, RemoteDisconnected
+import socket
+import ssl
 import sys
 
 # CI can be substantially slower than local fixtures (durable SQLite fsync + Git subprocesses).
@@ -452,6 +454,57 @@ class HostTest(unittest.TestCase):
                 self.assertEqual(call("GET","/v1/status",token=token)[0],401)
             finally:
                 server.shutdown(); thread.join()
+    def test_real_tls_transport_rejects_untrusted_and_keeps_accepting(self):
+        cert, key = self.root / "fixture-cert.pem", self.root / "fixture-key.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                        "-keyout", str(key), "-out", str(cert), "-days", "1",
+                        "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1"],
+                       check=True, capture_output=True, timeout=10)
+        secret = "a" * 43
+        proof = LocalProof()
+        self.addCleanup(proof.close)
+        context = ssl.create_default_context(cafile=str(cert))
+        with TLSHostServer(("127.0.0.1", 0), make_handler(self.host, secret), cert, key,
+                           limit=4, handshake_timeout=3) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            # A TCP client that never handshakes must not block a real client.
+            stalled = socket.create_connection(("127.0.0.1", server.server_port), timeout=2)
+            try:
+                def signed(method, route, token, raw=None):
+                    conn = HTTPSConnection("127.0.0.1", server.server_port, timeout=2, context=context)
+                    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+                    headers.update(proof.headers(method, route, token, raw or b""))
+                    try:
+                        conn.request(method, route, raw, headers)
+                        res = conn.getresponse()
+                        return res.status, json.loads(res.read())
+                    finally:
+                        conn.close()
+                raw = json.dumps({"publicKey": proof.public}).encode()
+                code, data = signed("POST", "/v1/session", secret, raw)
+                self.assertEqual(code, 200)
+                self.assertEqual(signed("GET", "/v1/status", data["token"])[0], 200)
+                untrusted = HTTPSConnection("127.0.0.1", server.server_port, timeout=2,
+                                            context=ssl.create_default_context())
+                try:
+                    with self.assertRaises(ssl.SSLCertVerificationError):
+                        untrusted.request("GET", "/v1/status")
+                finally:
+                    untrusted.close()
+                plain = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+                try:
+                    with self.assertRaises((OSError, RemoteDisconnected)):
+                        plain.request("GET", "/v1/status")
+                        plain.getresponse()
+                finally:
+                    plain.close()
+                self.assertEqual(signed("GET", "/v1/status", data["token"])[0], 200)
+            finally:
+                stalled.close()
+                server.shutdown()
+                thread.join()
+
     def test_json_and_command_bounds(self):
         with self.assertRaises(ValueError): json_object('{"id":1,"id":2}')
         with self.assertRaises(ValueError):
