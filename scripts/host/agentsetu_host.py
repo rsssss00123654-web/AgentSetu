@@ -168,7 +168,7 @@ class Host:
         fields = {"id","repository","branch","goal","allowedPaths","approved"}
         if correction: fields |= {"previousId","digest"}
         if automatic: fields |= {"criteria","maxTasks"}
-        optional = {"plannerMode","tokenBudget","estimatedBudgetMicros","inputRateMicros","outputRateMicros","strictMoney"} if automatic else set()
+        optional = {"plannerMode","tokenBudget","estimatedBudgetMicros","inputRateMicros","outputRateMicros","strictMoney","projectContext","projectContextApproved"} if automatic else set()
         require(fields <= set(body) <= fields | optional and not (automatic and correction), "wrong request fields")
         from automatic_loop import validate_config, validate_paths
         require(body["approved"] is True, "explicit execution approval required")
@@ -206,7 +206,9 @@ class Host:
                                    "plannerMode":body.get("plannerMode","HOST"),
                                    "tokenBudget":body.get("tokenBudget",500000),"inputTokens":0,"outputTokens":0,
                                    "usageUnknown":False,"estimatedBudgetMicros":body.get("estimatedBudgetMicros",0),
-                                   "estimatedMicros":0} if automatic else {})})
+                                   "estimatedMicros":0,
+                                   **({"projectContextSha256":hashlib.sha256(body["projectContext"].encode("utf-8")).hexdigest()}
+                                      if "projectContext" in body else {})} if automatic else {})})
             self.stop.clear()
             self.relay_pending = None
             if automatic:

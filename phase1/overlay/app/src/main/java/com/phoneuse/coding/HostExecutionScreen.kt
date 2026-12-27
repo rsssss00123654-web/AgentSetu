@@ -36,6 +36,8 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
     var goal by remember { mutableStateOf("") }
     var automatic by remember { mutableStateOf(false) }
     var projectRelay by remember { mutableStateOf(false) }
+    var useProjectContext by remember { mutableStateOf(false) }
+    var projectContext by remember { mutableStateOf("") }
     var projectUrl by remember { mutableStateOf("") }
     var relay by remember { mutableStateOf<HostRelay?>(null) }
     var relayReply by remember { mutableStateOf("") }
@@ -72,7 +74,11 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
         scope.launch {
             try {
                 update(withContext(Dispatchers.IO) { connected.request(action,payload) })
-                if (action == "task" || action == "correct" || action == "auto") goal = ""
+                if (action == "task" || action == "correct" || action == "auto") {
+                    goal = ""
+                    projectContext = ""
+                    useProjectContext = false
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { uncertain = true; notice = "Host result unconfirmed. Refresh status or reconnect if expired; do not resend blindly." }
             finally { busy = false; consent = false; publishConsent = false }
@@ -91,6 +97,7 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
             finally {
                 client = null; status = null; review = null; relay = null; relayReply = ""
                 relayApproved = false; consent = false; publishConsent = false; uncertain = false
+                projectContext = ""; useProjectContext = false
                 bearer = ""; busy = false
                 if (back) onBack()
             }
@@ -155,6 +162,7 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                         if (it.usageUnknown) Text("Current or unconfirmed turn usage is not yet accounted for.")
                         if (it.estimatedBudgetMicros > 0) Text("Estimated cost (USD microdollars): " + it.estimatedMicros + " / " + it.estimatedBudgetMicros)
                         if (it.plannerMode == "PROJECT_RELAY") Text("Project chat usage is separate and not measured by the host.")
+                        if (it.projectContextSha256.isNotEmpty()) Text("Owner-pasted project context fingerprint: " + it.projectContextSha256.take(16) + "… (not a ChatGPT Project connection)")
                         if (it.state == "RUNNING") {
                             if (it.pauseRequested || it.paused) {
                                 Text(if (it.paused) "Paused at a safe boundary" else "Pause requested; current operation may finish")
@@ -239,11 +247,27 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                         label = { Text("Allowed files/directories (one per line)") }, minLines = 3, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(goal, { goal = it.take(4000); consent = false }, label = { Text(if (correction) "Correction request" else "Coding task and acceptance criteria") }, minLines = 4, modifier = Modifier.fillMaxWidth())
                     if (!correction) {
-                        Row { Checkbox(automatic, { automatic = it; consent = false }); Text("Automatic planner → developer → reviewer") }
+                        Row { Checkbox(automatic, { automatic = it; consent = false; if (!it) { useProjectContext = false; projectContext = "" } }); Text("Automatic planner → developer → reviewer") }
                         if (automatic) {
                             OutlinedTextField(criteria, { criteria = it.take(1800); consent = false },
                                 label = { Text("Project completion criteria") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                               Row { Checkbox(projectRelay,{ projectRelay = it; consent = false }); Text("Use existing ChatGPT Project for planner/reviewer (manual relay)") }
+                            Row {
+                                Checkbox(projectRelay, { projectRelay = it; consent = false; useProjectContext = false; projectContext = "" })
+                                Text("Use existing ChatGPT Project for planner/reviewer (manual relay)")
+                            }
+                            if (!projectRelay) {
+                                Row {
+                                    Checkbox(useProjectContext, { useProjectContext = it; consent = false; if (!it) projectContext = "" })
+                                    Text("Supply my own project context to the automatic host planner/reviewer")
+                                }
+                                if (useProjectContext) {
+                                    Text("Paste only instructions or context you are authorized to share with the configured host model. This is not an existing ChatGPT Project connection; no history or private APIs are accessed. Do not paste secrets or private records.")
+                                    OutlinedTextField(projectContext, { projectContext = it.take(3000); consent = false },
+                                        label = { Text("Owner-pasted project context (optional)") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                                    if (projectContext.toByteArray(Charsets.UTF_8).size > 6000)
+                                        Text("Context exceeds 6,000 UTF-8 bytes. Shorten it.", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
                             OutlinedTextField(tokenBudget,{ tokenBudget = it.filter(Char::isDigit).take(8); consent = false },
                                 label={ Text("Host reported token budget") },singleLine=true)
                             OutlinedTextField(estimatedBudget,{ estimatedBudget = it.filter(Char::isDigit).take(10); consent=false },
@@ -267,10 +291,12 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                     val outRate = outputRate.toLongOrNull() ?: 0L
                     val validBudget = !strictMoney && tokens != null && tokens in 1L..10000000L && estimated in 0L..1000000000L &&
                         (estimated == 0L || (inRate in 1L..1000000000L && outRate in 1L..1000000000L))
-                    Row { Checkbox(consent,{ consent = it }); Text("Approve bounded execution and potential model usage on this feature branch.") }
-                    Button(enabled = !busy && !uncertain && consent && goal.isNotBlank() && HostPathPolicy.validRoots(prefixes) && (!auto || (criteria.isNotBlank() && validBudget)), onClick = {
+                    val validContext = !useProjectContext || (!projectRelay && projectContext.isNotBlank() &&
+                        projectContext.toByteArray(Charsets.UTF_8).size <= 6000 && '\u0000' !in projectContext)
+                    Row { Checkbox(consent,{ consent = it }); Text("Approve bounded execution, any selected owner-pasted context, and potential model usage on this feature branch.") }
+                    Button(enabled = !busy && !uncertain && consent && goal.isNotBlank() && HostPathPolicy.validRoots(prefixes) && (!auto || (criteria.isNotBlank() && validBudget && validContext)), onClick = {
                         val id = UUID.randomUUID().toString()
-                        call(if (correction) "correct" else if (auto) "auto" else "task", buildJsonObject {
+                        val payload = buildJsonObject {
                             put("id",id); put("repository",current.scope.repository); put("branch",current.scope.branch); put("goal",goal)
                             put("allowedPaths",JsonArray(prefixes.map { JsonPrimitive(it) }))
                             put("approved",true)
@@ -279,11 +305,21 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                                 put("criteria",criteria)
                                 put("maxTasks",3)
                                 put("plannerMode",if (projectRelay) "PROJECT_RELAY" else "HOST")
+                                if (useProjectContext && !projectRelay) {
+                                    put("projectContext", projectContext)
+                                    put("projectContextApproved", true)
+                                }
                                 put("tokenBudget",requireNotNull(tokens))
                                 put("estimatedBudgetMicros",estimated); put("inputRateMicros",if (estimated > 0) inRate else 0L)
                                 put("outputRateMicros",if (estimated > 0) outRate else 0L)
                             }
-                        })
+                        }
+                        if (payload.toString().toByteArray(Charsets.UTF_8).size > 16_384) {
+                            notice = "Request too large. Shorten the goal, criteria or context; nothing was sent."
+                            consent = false
+                            return@Button
+                        }
+                        call(if (correction) "correct" else if (auto) "auto" else "task", payload)
                         consent = false
                     }) { Text(if (correction) "Submit one correction" else if (auto) "Start automatic coding loop" else "Execute Codex task") }
                 }

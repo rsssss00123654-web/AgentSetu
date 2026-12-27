@@ -2,6 +2,8 @@ package com.phoneuse.coding
 
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class HostContractTest {
     private val scope = HostScope("fixture/repo","feat/fixture","fixture-model",false)
@@ -34,6 +36,23 @@ class HostContractTest {
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(outputTokens=70)).validate() }
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(paused=true)).validate() }
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(estimatedBudgetMicros=10,estimatedMicros=11)).validate() }
+    }
+    @Test fun contextReceiptRequiresExactApprovedContextAndHostRoute() {
+        val context = "Owner context: fixture instructions"
+        val digest = HostProofProtocol.sha256(context.toByteArray(Charsets.UTF_8))
+        val running = job.copy(automatic=true, plannerMode="HOST", maxTasks=3, loopPhase="PRECHECK",
+            state="RUNNING", projectContextSha256=digest)
+        val payload = buildJsonObject { put("id", running.id); put("projectContext", context); put("projectContextApproved", true) }
+        HostStatus(scope, running).validate().validateRequestReceipt("auto", payload)
+        assertThrows(IllegalArgumentException::class.java) {
+            HostStatus(scope, running.copy(projectContextSha256="f".repeat(64))).validateRequestReceipt("auto", payload)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HostStatus(scope, running.copy(plannerMode="PROJECT_RELAY")).validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HostStatus(scope, running.copy(id="00000000-0000-0000-0000-000000000002")).validateRequestReceipt("auto", payload)
+        }
     }
     @Test fun onlyExactChatGptConversationOriginsAccepted() {
         assertTrue(validProjectConversation("https://chatgpt.com/g/g-p-fixture/c/conversation-id"))

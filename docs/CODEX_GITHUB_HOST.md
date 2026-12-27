@@ -58,6 +58,23 @@ route, NOT orchestration of an existing ChatGPT Project/conversation or arbitrar
 provider fallback. Live CLI event shape, entitlement and native sandbox enforcement
 must be confirmed in the disposable mobile acceptance test.
 
+### Optional owner-pasted context (automatic host model, not ChatGPT Projects)
+
+An owner may explicitly choose **Supply my own project context to the automatic
+host planner/reviewer**, paste a bounded excerpt of project instructions they
+are authorized to share (3,000 characters / 6,000 UTF-8 bytes), and approve
+execution. The host rejects it without explicit context consent or when manual
+Project relay is selected. It includes the raw excerpt only as untrusted data
+in read-only planner/reviewer prompts and does not directly include it in
+developer prompts. The planner's derived task can carry relevant information,
+so do not include private records, secrets or content the model should not see.
+The host journal records only the SHA-256 fingerprint and request hash, not the
+raw excerpt; the model/provider may process it according to its own retention
+terms. The excerpt is memory-only on the phone and host, and not replayed after
+a restart. The old manual Project relay and ordinary host mode remain intact.
+This is not a live official Project connection, conversation synchronization,
+or access to ChatGPT Project history.
+
 The supervisor reserves call intent before each turn and verifies the actual
 repository, unchanged branch/HEAD, clean index, allowed changed paths and
 content digest at phase boundaries. It rejects duplicate normalized objectives,

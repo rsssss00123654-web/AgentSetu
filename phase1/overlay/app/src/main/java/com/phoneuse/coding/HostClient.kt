@@ -3,6 +3,7 @@ package com.phoneuse.coding
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -46,7 +47,7 @@ internal data class HostJob(val id: String, val repository: String, val branch: 
     val plannerMode: String = "HOST", val tokenBudget: Long = 500000, val inputTokens: Long = 0,
     val outputTokens: Long = 0, val usageUnknown: Boolean = false,
     val estimatedBudgetMicros: Long = 0, val estimatedMicros: Long = 0,
-    val allowedPaths: List<String> = emptyList()) {
+    val allowedPaths: List<String> = emptyList(), val projectContextSha256: String = "") {
     fun validate(scope: HostScope) {
         require(repository == scope.repository && branch == scope.branch && id.matches(Regex("[a-f0-9-]{36}")))
         require(base.matches(Regex("[a-f0-9]{40,64}")) && goalHash.matches(Regex("[a-f0-9]{64}")))
@@ -57,6 +58,7 @@ internal data class HostJob(val id: String, val repository: String, val branch: 
             paths.distinct().size == paths.size && paths.all { it.length in 1..240 && it.none(Char::isISOControl) })
         require(digest.isEmpty() || digest.matches(Regex("[a-f0-9]{64}")))
         require(commit.isEmpty() || commit.matches(Regex("[a-f0-9]{40,64}")))
+        require(projectContextSha256.isEmpty() || (automatic && plannerMode == "HOST" && projectContextSha256.matches(Regex("[a-f0-9]{64}"))))
         if (state in setOf("READY_FOR_REVIEW","PUSHED","PUBLISHING")) require(paths.isNotEmpty() && digest.isNotEmpty() && testExit == 0 && codexExit == 0)
         if (state == "PUSHED") require(commit.isNotEmpty())
         if (automatic) {
@@ -82,6 +84,19 @@ internal data class HostJob(val id: String, val repository: String, val branch: 
 @Serializable
 internal data class HostStatus(val scope: HostScope, val job: HostJob?) {
     fun validate(): HostStatus { scope.validate(); job?.validate(scope); return this }
+
+    fun validateRequestReceipt(action: String, payload: JsonObject?): HostStatus {
+        if (action == "status") return this
+        val id = (payload?.get("id") as? JsonPrimitive)?.content
+        val received = requireNotNull(job) { "Host job response missing" }
+        require(id != null && received.id == id) { "Host response identity mismatch" }
+        if (action in setOf("task", "correct", "auto")) {
+            val context = (payload?.get("projectContext") as? JsonPrimitive)?.content
+            val expected = context?.let { HostProofProtocol.sha256(it.toByteArray(Charsets.UTF_8)) }.orEmpty()
+            require(received.projectContextSha256 == expected) { "Project context receipt mismatch" }
+        }
+        return this
+    }
 }
 
 @Serializable
@@ -139,9 +154,10 @@ internal class HostClient(base: String, token: String) {
             acceptSession("session", ownerToken)
         }
         val active = activeSession()
-        return json.decodeFromString(HostStatus.serializer(), execute(action,payload,active.token)).validate().also {
-            require(it.scope == active.scope) { "Host scope changed" }
-        }
+        return json.decodeFromString(HostStatus.serializer(), execute(action,payload,active.token))
+            .validate().validateRequestReceipt(action, payload).also {
+                require(it.scope == active.scope) { "Host scope changed" }
+            }
     }
 
     @Synchronized
@@ -187,6 +203,7 @@ internal class HostClient(base: String, token: String) {
         val path = "/v1/$action"
         val method = if (payload == null) "GET" else "POST"
         val body = payload?.toString()?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+        require(body.size <= 16_384) { "Host request exceeds the wire-size limit" }
         val nonce = hostNonce()
         val proof = deviceSigner.sign(HostProofProtocol.canonical(method, path, token, nonce, body))
         val request = Request.Builder().url(url.newBuilder().addPathSegments("v1/$action").build())

@@ -24,6 +24,13 @@ def validate_config(body):
     check(body["approved"] is True and type(body["maxTasks"]) is int and 1 <= body["maxTasks"] <= 3, "invalid automatic limits")
     check(valid_text(body["criteria"], 1800), "explicit project criteria required")
     check(body.get("plannerMode","HOST") in ("HOST","PROJECT_RELAY"), "invalid planner route")
+    # This is owner-pasted context, not access to an official Project or
+    # conversation. Sending it to the host model requires explicit opt-in.
+    if "projectContext" in body or "projectContextApproved" in body:
+        context = body.get("projectContext")
+        check(body.get("plannerMode", "HOST") == "HOST" and body.get("projectContextApproved") is True
+              and valid_text(context, 3000) and len(context.encode("utf-8")) <= 6000,
+              "invalid or unapproved owner project context")
     check(body.get("strictMoney",False) is False, "provider-backed monetary cap unavailable; no run started")
     budget = body.get("tokenBudget",500000)
     check(type(budget) is int and 1 <= budget <= 10000000, "invalid token budget")
@@ -182,6 +189,11 @@ def run_loop(host, row, config):
         context = {"runId":row["id"],"task":task,"attempt":attempt,"repository":host.repo,"branch":host.branch,
                    "goal":config["goal"],"criteria":config["criteria"],"allowedPaths":config["allowedPaths"],
                    "accepted":accepted,"evidence":before[1],**data}
+        # Never send the optional raw context to developer or the manual relay.
+        # The planner's bounded task and acceptance remain the developer input.
+        if not write and not use_relay and "projectContext" in config:
+            context["ownerProjectContext"] = config["projectContext"]
+            context["ownerProjectContextSha256"] = row["projectContextSha256"]
         instructions = {
             "PLANNER": 'Inspect the workspace read-only. Propose one small distinct task or COMPLETE. Return exact JSON keys runId, task, attempt, action (TASK or COMPLETE), objective, acceptance, testPlan. For COMPLETE use empty strings. Do not claim completion unless all project criteria met.',
             "DEVELOPER": "Implement only the task and correction if supplied. Do not commit, stage, push, use network, change permissions, read credentials, or edit outside allowedPaths. Leave changes unstaged. The trusted host runs tests independently.",
