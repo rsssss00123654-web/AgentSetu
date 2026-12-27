@@ -262,6 +262,22 @@ class Host:
                         "-c", "sandbox_workspace_write.exclude_slash_tmp=true"]
         return command + ["-"]
 
+    def run_tests(self, timeout):
+        """Keep provider/Git account paths out of the trusted test runner's environment.
+
+        The owner still must isolate repository code at the OS boundary; an
+        empty HOME is not a filesystem read restriction for same-UID processes.
+        """
+        with tempfile.TemporaryDirectory(prefix="agentsetu-test-") as raw:
+            root = Path(raw)
+            home, scratch = root / "home", root / "tmp"
+            home.mkdir(mode=0o700)
+            scratch.mkdir(mode=0o700)
+            env = {"PATH": os.defpath, "LANG": "C.UTF-8", "HOME": str(home),
+                   "TMPDIR": str(scratch), "GIT_CONFIG_NOSYSTEM": "1",
+                   "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
+            return self.runner(self.tests, self.workspace, env, timeout, self.stop.is_set)
+
     def execute(self, row, goal):
         try:
             version = self.verify_cli()
@@ -278,7 +294,7 @@ class Host:
             paths, digest = self.evidence(row["base"])
             require(all(in_scope(path, row["allowedPaths"]) for path in paths), "outside approved scope")
             require(not self.git("diff","--cached","--name-only","-z"), "unexpected staged changes")
-            test_code, _ = self.runner(self.tests,self.workspace,self.env,min(self.timeout,300),self.stop.is_set)
+            test_code, _ = self.run_tests(min(self.timeout,300))
             require(self.evidence(row["base"]) == (paths,digest), "tests altered changed files")
             require(not self.git("diff","--cached","--name-only","-z"), "tests staged changes")
             require(not self.stop.is_set(), "stop requested")

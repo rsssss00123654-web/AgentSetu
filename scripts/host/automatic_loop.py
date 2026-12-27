@@ -206,7 +206,7 @@ def run_loop(host, row, config):
         return result
     def test(task,attempt,ev):
         boundary(ev,loopPhase="TESTING",taskNumber=task,attempt=attempt,reason="Running configured isolated tests")
-        code,_ = host.runner(host.tests,host.workspace,host.env,min(host.timeout,300,remaining()),host.stop.is_set)
+        code,_ = host.run_tests(min(host.timeout,300,remaining()))
         check(evidence() == ev,"tests changed evidence")
         save(paths=ev[0],digest=ev[1],testExit=code,codexExit=0)
         return code

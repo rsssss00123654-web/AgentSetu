@@ -37,6 +37,7 @@ class HostTest(unittest.TestCase):
         self.cli_version = b"codex-cli 0.172.0-alpha.2\n"
         self.pushes = 0
         self.test_exit = 0
+        self.test_homes = []
         self.block = False
         self.auto_mode = None
         self.auto_develops = 0
@@ -72,6 +73,15 @@ class HostTest(unittest.TestCase):
             (self.work / "new.txt").write_text("new")
             return 0,b'{"type":"turn.completed"}\n'
         if args[0] == str(self.test_runner):
+            self.assertNotIn("CODEX_HOME", env)
+            self.assertNotIn("AGENTSETU_HOST_TOKEN", env)
+            self.assertEqual(env["GIT_CONFIG_GLOBAL"], "/dev/null")
+            home, scratch = Path(env["HOME"]), Path(env["TMPDIR"])
+            self.assertNotEqual(home, self.home.parent)
+            self.assertEqual(home.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(scratch.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(list(home.iterdir()), [])
+            self.test_homes.append(home)
             return self.test_exit,b""
         if "push" in args:
             self.pushes += 1
@@ -112,6 +122,12 @@ class HostTest(unittest.TestCase):
         return 0,(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(result)}})+"\n"+('{"type":"turn.completed"}\n' if self.auto_mode == "unknown-usage" else '{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":10,"cached_input_tokens":5}}\n')).encode()
     def auto_request(self):
         return {**self.submit(),"criteria":"Two verified tasks","allowedPaths":["main.txt"],"maxTasks":3,"approved":True}
+    def test_test_runner_environment_disposable_per_call(self):
+        for _ in range(2):
+            self.assertEqual(self.host.run_tests(10), (0, b""))
+            self.assertFalse(self.test_homes[-1].exists())
+        self.assertNotEqual(self.test_homes[0], self.test_homes[1])
+
     def test_manual_scope_and_approval_required(self):
         for changes in ({"approved":False}, {"allowedPaths":[]}, {"allowedPaths":[".github"]},
                         {"allowedPaths":[".ssh"]}, {"allowedPaths":["credentials.json"]}):
