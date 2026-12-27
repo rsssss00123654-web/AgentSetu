@@ -8,6 +8,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class GeneratedPruningTest(unittest.TestCase):
+    def test_dependency_drift_pipeline_fails_closed(self):
+        workflow = (ROOT / ".github/workflows/phase1-offline.yml").read_text()
+        step = workflow.split("name: Compare resolved dependencies against reviewed pin", 1)[1].split("- name:", 1)[0]
+        self.assertIn("set -o pipefail", step)
+        self.assertLess(step.index("set -o pipefail"), step.index("release_checks.py dependencies"))
+        check = subprocess.run(["bash", "-c", "set -o pipefail; false | tee /dev/null"])
+        self.assertNotEqual(check.returncode, 0)
+
     def test_variants_omit_widgets_but_preserve_upstream_tests_and_work(self):
         variants = [
             ("phase1", "scripts/phase1/materialize.sh", []),
@@ -36,6 +44,8 @@ class GeneratedPruningTest(unittest.TestCase):
                         self.assertNotIn(pin, gradle)
                     self.assertIn("options.chatOutputCap", (java / "model/ChatCompletionsClient.kt").read_text())
                     self.assertNotIn("libs.compose.ui.text.google.fonts", gradle)
+                    self.assertIn('implementation("androidx.core:core:1.19.0")', gradle)
+                    self.assertIn('implementation("androidx.core:core-ktx:1.19.0")', gradle)
                     self.assertFalse((main / "res/values/font_certs.xml").exists())
                     theme = (java / "ui/theme/Theme.kt").read_text()
                     self.assertIn("PlexSans = FontFamily.SansSerif", theme)

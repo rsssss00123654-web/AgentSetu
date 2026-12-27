@@ -67,6 +67,7 @@ jobs:
         run: ./gradlew -I "$GITHUB_WORKSPACE/scripts/phase0/dependency_inventory.init.gradle" -Dphase0.output="$RUNNER_TEMP/agentsetu-resolved.tsv" :app:phase0DependencyInventory --console=plain
       - name: Compare resolved dependencies against reviewed pin
         run: |
+          set -o pipefail
           mkdir -p release-evidence
           cp "$RUNNER_TEMP/agentsetu-resolved.tsv" release-evidence/resolved.tsv
           python3 scripts/phase4/release_checks.py dependencies docs/audit/evidence/resolved-dependencies.tsv release-evidence/resolved.tsv docs/audit/evidence/pom-license-inventory.json docs/audit/evidence/missing-pom-crosscheck.json | tee release-evidence/dependencies.json

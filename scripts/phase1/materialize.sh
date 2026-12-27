@@ -203,7 +203,8 @@ old='    // Place routines: geofences (Galaxy phones have Play services; without
 assert s.count(old)==1
 s=s.replace(old,'')
 # Upgrade the Anthropic SDK's old transitive Jackson family together using the
-# maintained LTS BOM. Exact resolved versions are checked in release_checks.
+# maintained LTS BOM. Keep audited AndroidX Core versions after font pruning
+# drops the transitive version edge. Exact resolved versions are checked in release_checks.
 old='    implementation(libs.anthropic.java)\n'
 assert s.count(old)==1
 s=s.replace(old,'    implementation(platform("com.fasterxml.jackson:jackson-bom:2.21.10"))\n'+
@@ -211,6 +212,8 @@ s=s.replace(old,'    implementation(platform("com.fasterxml.jackson:jackson-bom:
     '        implementation("io.opentelemetry:opentelemetry-api:1.67.0")\n'+
     '        implementation("io.opentelemetry:opentelemetry-common:1.67.0")\n'+
     '        implementation("io.opentelemetry:opentelemetry-context:1.67.0")\n'+
+    '        implementation("androidx.core:core:1.19.0")\n'+
+    '        implementation("androidx.core:core-ktx:1.19.0")\n'+
     '    }\n'+old)
 p.write_text(s)
 p=r/'gradle/libs.versions.toml';s=p.read_text()
