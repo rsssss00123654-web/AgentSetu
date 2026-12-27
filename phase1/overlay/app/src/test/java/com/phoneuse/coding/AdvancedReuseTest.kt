@@ -1,6 +1,7 @@
 package com.phoneuse.coding
 
 import com.phoneuse.auth.PlanTokens
+import com.phoneuse.auth.PlanRegistration
 import com.phoneuse.auth.PlanConfig
 import com.phoneuse.model.*
 import kotlinx.coroutines.runBlocking
@@ -22,6 +23,17 @@ class AdvancedReuseTest {
         assertEquals(PlanStatus.NO_PLAN_SCOPE, planStatus(token.copy(scopes = emptyList()), 1000))
         assertEquals(PlanStatus.READY, planStatus(token, 1000))
         assertEquals(PlanStatus.REFRESH_REQUIRED, planStatus(token, 1400))
+    }
+
+    @Test fun accountSelectionIsStableAndDoesNotExposeRegistrationIdentity() {
+        val a = PlanRegistration("oaiapp_fixture_one", "subject_one", "private@example.invalid")
+        val b = PlanRegistration("oaiapp_fixture_two", "subject_two", "other@example.invalid")
+        val choices = planAccountChoices(listOf(a, b))
+        assertEquals(2, choices.map { it.key }.distinct().size)
+        assertEquals(choices.first().key, planAccountChoices(listOf(b, a)).last().key)
+        assertFalse(choices.toString().contains("oaiapp_"))
+        assertFalse(choices.toString().contains("@"))
+        assertEquals("Registered account 1", choices.first().label)
     }
 
     @Test fun catalogIsValidatedAndNotAutomaticallySelected() = runBlocking {

@@ -50,6 +50,9 @@ class SessionAuthTest(unittest.TestCase):
         from http.client import HTTPSConnection
         from http.server import ThreadingHTTPServer
         from agentsetu_host import make_handler
+        from device_auth import LocalProof
+        proof = LocalProof()
+        self.addCleanup(proof.close)
 
         class FixtureHost:
             def scope(self):
@@ -78,9 +81,10 @@ class SessionAuthTest(unittest.TestCase):
                 def call(method, path, token, context=trusted):
                     con = HTTPSConnection("127.0.0.1", server.server_port, context=context, timeout=4)
                     try:
-                        con.request(method, path, body="{}" if method == "POST" else None,
-                                    headers={"Authorization": "Bearer " + token,
-                                             "Content-Type": "application/json"})
+                        body = json.dumps({"publicKey": proof.public} if path == "/v1/session" else {}).encode() if method == "POST" else None
+                        headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+                        headers.update(proof.headers(method, path, token, body or b""))
+                        con.request(method, path, body=body, headers=headers)
                         response = con.getresponse()
                         return response.status, json.loads(response.read())
                     finally:

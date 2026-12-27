@@ -63,6 +63,14 @@ class HostContractTest {
         assertThrows(IllegalArgumentException::class.java) { HostSession("a".repeat(43), 3601, scope).validate() }
     }
 
+    @Test fun deviceProofCanonicalVectorMatchesPythonHost() {
+        val expected = listOf("agentsetu-device-v1", "POST", "/v1/status",
+            "66d34fba71f8f450f7e45598853e53bfc23bbd129027cbb131a2f4ffd7878cd0",
+            "0".repeat(32), "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a").joinToString("\n")
+        assertEquals(expected, HostProofProtocol.canonical("POST", "/v1/status", "a".repeat(43),
+            "0".repeat(32), "{}".toByteArray()).toString(Charsets.US_ASCII))
+    }
+
     @Test fun hostUrlRejectsCleartextCredentialsAndPath() {
         val token = "x".repeat(43)
         assertThrows(IllegalArgumentException::class.java) { HostClient("http://example.invalid",token) }

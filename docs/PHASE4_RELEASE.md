@@ -5,11 +5,11 @@ Phase 0 baseline and Phase 1 offline preview passed CI. Experimental host/model 
 ## Automated checks
 
 - Existing Android CI builds the checked-in pinned Android source and variant overlay, runs all JVM regression tests, lint and merged manifest checks.
-- Resolve the debug, release and debug-unit-test dependency configurations using the existing Phase 0 inventory Gradle task; compare exact coordinates/configurations to the audited pin and fail on drift. Report any coordinates without recorded license metadata (the baseline currently has a test-only Hamcrest metadata gap). This is a drift gate, not vulnerability/asset/legal clearance.
+- Resolve the debug, release and debug-unit-test dependency configurations using the existing Phase 0 inventory Gradle task; compare exact coordinates/configurations against the audited pin minus the explicitly planned osmdroid 6.1.20 removal, and fail on any other drift. Report any coordinates without recorded license metadata (the baseline has a test-only Hamcrest direct-POM metadata gap; [Maven Central](https://central.sonatype.com/artifact/org.hamcrest/hamcrest-core/1.3) records New BSD License for exact version 1.3 via parent metadata). This is a drift gate, not vulnerability/asset/legal clearance.
 - The separate Phase 4 preflight checks committed source blobs for common credential patterns, key file names, unexpected symlinks and oversized files. It prints rule names and paths, never matched credentials. It does not scan Git history, all binary contents, dependencies or every possible secret type; run a dedicated audited scanner and review before distribution.
 - Record APK filename, size, source commit and SHA-256 in the CI evidence artifact. This is a debug build, not a release-approved or device-tested APK. PR builds use the GitHub merge-ref SHA. No APK is published or uploaded by this workflow; only test/metadata evidence.
 - The fixture verifier now checks a bounded snapshot of all regular .git metadata before accepting the single expected fixture file. It invokes no Git commands after simulated execution. This is quiescent disposable-fixture evidence, not concurrent untrusted-host isolation or arbitrary repository test verification.
-- Local Python test command: `python3 -m unittest discover -s scripts/phase2 -v` (78 tests), `python3 -m unittest discover -s scripts/phase4 -v` (14 tests) and `python3 -m unittest discover -s scripts/phase1 -v` (offline summary fixtures; no Gradle reports needed). The latter checks the report gate, not actual Android execution; the CI Android job still requires real JUnit reports.
+- Local Python test command: `python3 -m unittest discover -s scripts/phase2 -v` (78 tests), `python3 -m unittest discover -s scripts/phase4 -v` (19 tests) and `python3 -m unittest discover -s scripts/phase1 -v` (offline summary fixtures; no Gradle reports needed). The latter checks the report gate, not actual Android execution; the CI Android job still requires real JUnit reports.
 
 ## Owner-operated device smoke check (not run by CI)
 
@@ -48,7 +48,18 @@ The supplied commit is an owner assertion, not cryptographic proof of provenance
 1. Actual authorized app-specific authentication and renewal; verify host/CLI/native sandbox/approval behavior.
 2. Verify the existing experimental HTTPS/Bearer host transport, app-specific session identity/renewal and the real task/one correction/resume flow end to end; independent test/diff evidence and durable checkpoint must be demonstrated. Fixture or mock success alone does not satisfy this gate.
 3. Actual native permission routing and provider-enforced spend/usage controls where supported. Do not activate real writes before sandbox and account verification.
-4. Physical-device acceptance, signing approval for each new release, complete dependency/asset licensing, vulnerability checks and final security review. Dormant upstream features and dependencies remain in the overlay; review/prune them before distribution.
+4. Physical-device acceptance, signing approval for each new release, complete dependency/asset licensing, vulnerability checks and final security review. The generated AgentSetu variants now replace dormant embedded maps with text-only fallbacks and remove osmdroid from Gradle/R8. The pinned vendor reference is unchanged. Other dormant upstream features and dependencies remain; review/prune them before distribution.
 5. Phase 5 is optional after working MVP, not part of this release preflight.
 
 See [privacy and usage](PRIVACY_AND_USAGE.md) for the current preview's behavior. No aspect of the preflight waives the deferred gates.
+
+## Public dependency vulnerability advisory scan
+
+Use the actual resolved TSV emitted by the candidate variant's CI/build, not just the historical baseline:
+
+```sh
+python3 scripts/phase4/dependency_vulnerabilities.py release-evidence/resolved.tsv \
+  --allow-online-osv-query
+```
+
+This opt-in query transmits only public Maven coordinates and versions to the [OSV batch API](https://google.github.io/osv.dev/post-v1-querybatch/). It returns advisory IDs and the affected build configurations; incomplete/malformed/paginated-over-limit responses fail closed, and advisory matches return a nonzero exit code. A zero-match result is not security clearance: Google Maven repository coverage, native binaries, Gradle plugins, assets and undisclosed issues still need independent review. No online advisory result has been obtained in this workspace. The historical inventory contains 180 unique modules, 173 in release runtime; the direct-POM Hamcrest 1.3 gap is test-only and Maven Central reports inherited New BSD License. This is recorded metadata, not legal clearance or a change to the audited baseline.

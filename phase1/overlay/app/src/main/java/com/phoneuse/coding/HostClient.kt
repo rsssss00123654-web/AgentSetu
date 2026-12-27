@@ -110,14 +110,17 @@ internal class HostClient(base: String, token: String) {
     private val http = secureProviderHttp().newBuilder()
         .retryOnConnectionFailure(false).callTimeout(35, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = false }
+    private val deviceSigner: HostDeviceSigner = AndroidHostDeviceSigner(url.toString())
     private var bootstrap: String? = token
     private var session: HostSession? = null
     private var sessionDeadlineNanos = 0L
 
     private fun acceptSession(action: String, credential: String, expected: HostScope? = null) {
         val started = System.nanoTime()
+        val payload = if (action == "session") JsonObject(mapOf(
+            "publicKey" to kotlinx.serialization.json.JsonPrimitive(deviceSigner.publicKey()))) else JsonObject(emptyMap())
         val issued = json.decodeFromString(HostSession.serializer(),
-            execute(action, JsonObject(emptyMap()), credential)).validate()
+            execute(action, payload, credential)).validate()
         require(expected == null || expected == issued.scope) { "Host scope changed" }
         session = issued
         sessionDeadlineNanos = started + TimeUnit.SECONDS.toNanos(issued.ttlSeconds.toLong())
@@ -181,10 +184,17 @@ internal class HostClient(base: String, token: String) {
     }
     private fun execute(action: String, payload: JsonObject?, token: String): String {
         require((action == "status") == (payload == null))
+        val path = "/v1/$action"
+        val method = if (payload == null) "GET" else "POST"
+        val body = payload?.toString()?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+        val nonce = hostNonce()
+        val proof = deviceSigner.sign(HostProofProtocol.canonical(method, path, token, nonce, body))
         val request = Request.Builder().url(url.newBuilder().addPathSegments("v1/$action").build())
             .header("Authorization", "Bearer $token")
+            .header("X-AgentSetu-Nonce", nonce)
+            .header("X-AgentSetu-Proof", proof)
             .header("Accept","application/json")
-        if (payload != null) request.post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+        if (payload != null) request.post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
         http.newCall(request.build()).execute().use { response ->
             check(response.isSuccessful) { "Host refused request" }
             val source = checkNotNull(response.body).source()

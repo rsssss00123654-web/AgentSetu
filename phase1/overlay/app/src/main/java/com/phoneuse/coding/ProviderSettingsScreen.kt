@@ -7,6 +7,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -34,6 +37,8 @@ internal fun ProviderSettingsScreen(
     var message by remember { mutableStateOf("") }
     var usage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var planState by remember { mutableStateOf<PlanStatus?>(null) }
+    var planAccounts by remember { mutableStateOf(emptyList<PlanAccountChoice>()) }
+    val context = LocalContext.current
     var discovered by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var kind by remember { mutableStateOf(ProviderKind.OPENAI) }
     var model by remember { mutableStateOf("") }
@@ -57,7 +62,10 @@ internal fun ProviderSettingsScreen(
             maxCalls = settings.maxCalls.toString()
             maxTokens = settings.maxObservedTokens.toString()
             usage = withContext(Dispatchers.IO) { simulationUsage.summary() }
-            if (authorizedPlan != null) planState = authorizedPlan.status()
+            if (authorizedPlan != null) {
+                planState = authorizedPlan.status()
+                planAccounts = authorizedPlan.accounts()
+            }
             if (healthJournal != null) healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true; message = "Encrypted settings unavailable. Existing data was not replaced." }
@@ -128,15 +136,31 @@ internal fun ProviderSettingsScreen(
                 // composition must inject both an authorized session and browser callback.
                 if (authorizedPlan != null && openLoginBrowser != null) {
                     Text("ChatGPT session: ${planState?.name ?: "UNKNOWN"}")
-                    OutlinedButton(onClick = {
+                    fun signIn(accountKey: String?) {
                         loading = true
                         scope.launch {
-                            try { planState = authorizedPlan.signIn(openLoginBrowser) }
-                            catch (e: CancellationException) { throw e }
+                            try {
+                                planState = authorizedPlan.signIn(accountKey, openLoginBrowser)
+                                planAccounts = authorizedPlan.accounts()
+                            } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { message = "Sign-in could not be verified." }
                             finally { loading = false }
                         }
-                    }) { Text("Sign in with ChatGPT") }
+                    }
+                    planAccounts.forEach { account ->
+                        OutlinedButton(onClick = { signIn(account.key) }) {
+                            Text("Continue with ChatGPT · ${account.label}")
+                        }
+                    }
+                    OutlinedButton(onClick = { signIn(null) }) {
+                        Text(if (planAccounts.isEmpty()) "Continue with ChatGPT" else "Register a different ChatGPT account/workspace")
+                    }
+                    OutlinedButton(onClick = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://chatgpt.com/settings/usage"))) }
+                        catch (_: Exception) { message = "Open ChatGPT usage settings manually." }
+                    }) { Text("Manage ChatGPT plan usage and limits") }
+                    Text("OpenAI API key: exact input pre-count and capped output per allocated call. ChatGPT plan and other routes use reported usage; no guaranteed dollar ceiling.")
                     if (planState != PlanStatus.SIGNED_OUT) OutlinedButton(onClick = {
                         loading = true
                         scope.launch {

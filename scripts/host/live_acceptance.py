@@ -5,12 +5,14 @@ import http.client
 import json
 import re
 import ssl
+import subprocess
 import time
 import uuid
 from urllib.parse import urlsplit
 
 from automatic_loop import in_scope, validate_config
 from session_auth import TOKEN
+from device_auth import LocalProof
 
 HEX = re.compile(r"[0-9a-f]{64}")
 TERMINAL = {"READY_FOR_REVIEW", "FAILED", "STOPPED", "UNKNOWN", "PUSHED"}
@@ -30,14 +32,21 @@ class Client:
         self.host, self.port = url.hostname, url.port or 443
         self.token = None
         self.renew_at = 0
+        self.proof = None
 
     def request(self, method, path, body=None, token=None):
         conn = http.client.HTTPSConnection(self.host, self.port, timeout=20,
                                            context=ssl.create_default_context())
-        headers = {"Authorization": "Bearer " + (token or self.token)}
+        credential = token or self.token
+        if self.proof is None:
+            self.proof = LocalProof()
+        headers = {"Authorization": "Bearer " + credential}
+        if path == "/v1/session":
+            body = {"publicKey": self.proof.public}
         if body is not None:
             headers["Content-Type"] = "application/json"
             body = json.dumps(body).encode()
+        headers.update(self.proof.headers(method, path, credential, body or b""))
         try:
             conn.request(method, path, body=body, headers=headers)
             response = conn.getresponse()
@@ -139,14 +148,16 @@ def main():
             time.sleep(5)
         else:
             raise ValueError("Acceptance deadline reached; inspect host, do not retry")
-    except (ValueError, TypeError, KeyError, OSError, http.client.HTTPException, KeyboardInterrupt) as exc:
+    except (ValueError, TypeError, KeyError, OSError, http.client.HTTPException, subprocess.SubprocessError, KeyboardInterrupt) as exc:
         p.exit(1, f"Acceptance not established ({type(exc).__name__}); inspect host using the printed run ID. No automatic retry.\n")
     finally:
         if client.token:
             try:
                 client.request("POST", "/v1/session-revoke", {})
-            except (ValueError, OSError, http.client.HTTPException):
+            except (ValueError, OSError, http.client.HTTPException, subprocess.SubprocessError):
                 print("Session revocation unconfirmed; re-pair to replace it or wait for expiry.")
+        if client.proof:
+            client.proof.close()
 
 
 if __name__ == "__main__":

@@ -28,6 +28,60 @@ p=r/'settings.gradle.kts';p.write_text(p.read_text().replace('rootProject.name =
 for path,old,new in [('auth/PlanAuth.kt','const val AGENT_NAME = "OpenPhoneUse"','const val AGENT_NAME = "AgentSetu"'),
  ('security/SecretBox.kt','"phoneuse_secrets"','"agentsetu_secrets"')]:
  p=r/'app/src/main/java/com/phoneuse'/path;s=p.read_text();assert old in s;p.write_text(s.replace(old,new))
+# Strict API-key text-route allocation: keep upstream source pristine, apply an
+# audited exact patch to the disposable build and never send a cap to SIWC.
+p=r/'app/src/main/java/com/phoneuse/model/ModelTypes.kt';s=p.read_text()
+old='    val verbosity: String? = null,\n)'
+assert s.count(old)==1
+p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n)'))
+p=r/'app/src/main/java/com/phoneuse/model/OpenAiResponsesClient.kt';s=p.read_text()
+old='                val turn = send(body(instructions, input, tools, verbosity, carry, searchSources), onTextDelta, onSearch)'
+assert s.count(old)==1
+s=s.replace(old,'''                val wire = body(instructions, input, tools, verbosity, carry, searchSources)
+                val bounded = options.strictTurnTokens?.let { AgentSetuTokenCap.limit(wire, auth, http, it) } ?: wire
+                val turn = send(bounded, onTextDelta, onSearch)''')
+old='                if (e.status != 400) throw e'
+assert s.count(old)==1
+p.write_text(s.replace(old,'                if (options.strictTurnTokens != null || e.status != 400) throw e'))
+# Prune a discrete unused embedded map SDK from all generated AgentSetu variants.
+# Keep exact historical vendored baseline intact; retain only text fallbacks.
+p=r/'app/build.gradle.kts';s=p.read_text()
+old='    implementation(libs.osmdroid)\n'
+assert s.count(old)==1
+p.write_text(s.replace(old,''))
+p=r/'gradle/libs.versions.toml';s=p.read_text()
+for old in ('osmdroid = "6.1.20"\n', 'osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }\n'):
+ assert s.count(old)==1
+ s=s.replace(old,'')
+p.write_text(s)
+p=r/'app/proguard-rules.pro';s=p.read_text()
+old='# Map tiles.\n-keep class org.osmdroid.** { *; }\n-dontwarn org.osmdroid.**\n'
+assert s.count(old)==1
+p.write_text(s.replace(old,'').replace('app\'s own classes and osmdroid stay whole','app\'s own classes stay whole'))
+p=r/'app/src/main/java/com/phoneuse/PhoneUseApp.kt';s=p.read_text()
+start=s.index('        // OSM tile policy:')
+end=s.index('        AppGraph.init(this)',start)
+s=s[:start]+s[end:]
+for line in ('import org.osmdroid.config.Configuration\n','import java.io.File\n'):
+ assert s.count(line)==1
+ s=s.replace(line,'')
+p.write_text(s)
+p=r/'app/src/main/java/com/phoneuse/ui/routines/RoutineParts.kt';s=p.read_text()
+start=s.index('/** Board RoutineBuilder\'s place map:')
+end=s.index('/** The boards\' `.cap`:',start)
+s=s[:start]+'''/** Embedded maps are not available in AgentSetu. */
+@Composable
+fun RadiusMap(lat: Double, lng: Double, radiusM: Int, modifier: Modifier = Modifier) {
+    Text("Embedded map unavailable · radius ${radiusM} m", modifier)
+}
+
+'''+s[end:]
+s='\n'.join(line for line in s.split('\n') if not line.startswith('import org.osmdroid.'))
+for line in ('import android.graphics.Bitmap\n','import android.graphics.Canvas\n','import android.graphics.Paint\n','import android.graphics.drawable.BitmapDrawable\n','import androidx.compose.ui.viewinterop.AndroidView\n','import com.phoneuse.ui.cards.OsmAttribution\n','import kotlin.math.ln\n'):
+ assert s.count(line)==1
+ s=s.replace(line,'')
+p.write_text(s)
+assert not any('import org.osmdroid.' in f.read_text() for f in (r/'app/src/main/java').rglob('*.kt'))
 # The offline preview does not have notification permission or a notification UI.
 # Disable dormant upstream posting paths rather than regranting POST_NOTIFICATIONS.
 # Assert exact pinned source snippets so an upstream update cannot silently evade the patch.

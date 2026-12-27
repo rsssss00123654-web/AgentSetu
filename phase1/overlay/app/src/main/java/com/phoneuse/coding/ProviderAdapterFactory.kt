@@ -35,7 +35,13 @@ internal class ProviderAdapterFactory(
         profile.validate()
         require(settings.profiles.singleOrNull { it.id == profile.id } == profile)
         if (!profile.enabled) return null
-        val options = ModelOptions(profile.model, false, "low", webSearch = false)
+        // Divide the configured observed-token budget conservatively across all
+        // reserved calls. Only the OpenAI API-key route supports provider caps.
+        val strictAllocation = if (profile.kind == ProviderKind.OPENAI) {
+            (settings.maxObservedTokens / settings.maxCalls).toInt().takeIf { it >= 16 } ?: return null
+        } else null
+        val options = ModelOptions(profile.model, false, "low", webSearch = false,
+            strictTurnTokens = strictAllocation)
         val key = settings.keys[profile.id].orEmpty()
         if (profile.kind.keyRequired && key.isBlank()) return null
         val backend = when (profile.kind) {

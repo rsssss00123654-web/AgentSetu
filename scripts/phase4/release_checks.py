@@ -39,7 +39,10 @@ def read_inventory(path):
 
 
 def dependency_report(baseline, actual, pom, crosscheck):
-    expected, resolved = read_inventory(baseline), read_inventory(actual)
+    audited, resolved = read_inventory(baseline), read_inventory(actual)
+    # Deliberate exact-coordinate pruning; do not rewrite historical evidence.
+    planned = {row for row in audited if row[1:] == ("org.osmdroid", "osmdroid-android", "6.1.20")}
+    expected = audited - planned
     names = {(g, m, v) for _, g, m, v in resolved}
     declarations = json.loads(Path(pom).read_text())
     covered = {(r["group"], r["module"], r["version"]) for r in declarations
@@ -48,6 +51,7 @@ def dependency_report(baseline, actual, pom, crosscheck):
     covered.update(tuple(x["coordinate"].split(":")) for x in cross
                    if x.get("present_in_release_notices") is True and x.get("generated_release_license_ids"))
     return {"added": sorted(resolved - expected), "removed": sorted(expected - resolved),
+            "planned_pruned_rows": sorted(planned),
             "coordinates_without_recorded_license": sorted(names - covered),
             "resolved_count": len(resolved), "license_clearance": False,
             "note": "Inventory drift and missing metadata only; not license or vulnerability clearance."}

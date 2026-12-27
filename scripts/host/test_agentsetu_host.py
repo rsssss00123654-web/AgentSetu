@@ -8,6 +8,7 @@ import unittest
 import uuid
 from agentsetu_host import Host, bounded_command, json_object, make_handler
 from automatic_loop import read_turn
+from device_auth import LocalProof
 from http.server import ThreadingHTTPServer
 from http.client import HTTPConnection
 import sys
@@ -396,14 +397,19 @@ class HostTest(unittest.TestCase):
         with self.assertRaises(ValueError): self.host.submit(self.submit())
     def test_http_handler_auth_and_scope(self):
         bearer="a" * 43
+        proof = LocalProof()
+        self.addCleanup(proof.close)
         with ThreadingHTTPServer(("127.0.0.1",0),make_handler(self.host,bearer)) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
-            def call(method,path,body=None,token=None):
+            def call(method,path,body=None,token=None,signed=True):
                 con=HTTPConnection("127.0.0.1",server.server_port,timeout=3)
                 try:
                     headers={"Content-Type":"application/json"}
                     if token is not None: headers["Authorization"]="Bearer "+token
-                    con.request(method,path,body=json.dumps(body) if body is not None else None,headers=headers)
+                    if path == "/v1/session": body = {"publicKey": proof.public}
+                    raw = json.dumps(body).encode() if body is not None else None
+                    if token is not None and signed: headers.update(proof.headers(method,path,token,raw or b""))
+                    con.request(method,path,body=raw,headers=headers)
                     res=con.getresponse()
                     return res.status,json.loads(res.read())
                 finally: con.close()
@@ -414,6 +420,7 @@ class HostTest(unittest.TestCase):
                 code, data = call("POST","/v1/session",{},token=bearer)
                 self.assertEqual(code,200); self.assertEqual(data["scope"]["branch"],"feat/test")
                 token = data["token"]
+                self.assertEqual(call("GET","/v1/status",token=token,signed=False)[0],401)
                 self.assertEqual(call("GET","/v1/status",token=token)[0],200)
                 self.assertEqual(call("POST","/v1/task",{"goal":"not scoped"},token=token)[0],409)
                 self.assertEqual(call("GET","/v1/arbitrary",token=token)[0],404)

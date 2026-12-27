@@ -39,6 +39,18 @@ class ReleaseChecksTests(unittest.TestCase):
         self.assertEqual(len(report["removed"]), 3)
         self.assertEqual(report["coordinates_without_recorded_license"], [("org.example", "lib", "2.0")])
 
+    def test_only_exact_planned_map_removal_is_accepted(self):
+        actual = self.inventory("actual")
+        historical = actual.read_text() + "".join(
+            f"{c}\torg.osmdroid\tosmdroid-android\t6.1.20\n"
+            for c in ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath"))
+        baseline = self.write("historical", historical)
+        report = dependency_report(baseline, actual, self.write("pom", "[]"), self.write("cross", "[]"))
+        self.assertFalse(report["added"] or report["removed"])
+        self.assertEqual(len(report["planned_pruned_rows"]), 3)
+        unchanged = dependency_report(baseline, baseline, self.write("pom", "[]"), self.write("cross", "[]"))
+        self.assertEqual(len(unchanged["added"]), 3)
+
     def test_missing_configuration_fails(self):
         with self.assertRaises(ValueError):
             read_inventory(self.write("bad", "configuration\tgroup\tmodule\tversion\n"))

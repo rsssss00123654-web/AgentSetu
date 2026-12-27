@@ -42,6 +42,11 @@ class SessionAuth:
                 and self._clock() < self._active[1]
                 and hmac.compare_digest(digest(raw), self._active[0]))
 
+    def bootstrap_valid(self, header):
+        raw = bearer(header)
+        with self._guard:
+            return raw is not None and hmac.compare_digest(digest(raw), self._bootstrap)
+
     def pair(self, header):
         raw = bearer(header)
         with self._guard:

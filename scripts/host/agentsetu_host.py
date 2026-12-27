@@ -17,7 +17,7 @@ import tempfile
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from session_auth import SessionAuth
+from device_auth import DeviceSessionAuth
 
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BRANCH_RE = re.compile(r"(?:feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")
@@ -374,7 +374,7 @@ class Host:
             self.update(row,state="UNKNOWN",reason="Publication outcome unconfirmed; inspect local and remote; no retry")
 
 def make_handler(host, secret, *, auth=None):
-    sessions = auth or SessionAuth(secret)
+    sessions = auth or DeviceSessionAuth(secret)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def response(self,status,body):
@@ -394,31 +394,37 @@ def make_handler(host, secret, *, auth=None):
             require(0 < size <= MAX_REQUEST, "invalid request size")
             raw = self.rfile.read(size)
             require(len(raw) == size, "incomplete request body")
-            return json_object(raw)
+            return raw, json_object(raw)
 
         def dispatch(self,method):
             values = self.headers.get_all("Authorization") or []
             authorization = values[0] if len(values) == 1 else ""
             try:
+                pairing = method == "POST" and self.path == "/v1/session"
+                if not sessions.token_valid(authorization, pairing):
+                    self.response(401, {"error":"Unauthorized"}); return
+                nonces = self.headers.get_all("X-AgentSetu-Nonce") or []
+                proofs = self.headers.get_all("X-AgentSetu-Proof") or []
+                if len(nonces) != 1 or len(proofs) != 1:
+                    self.response(401, {"error":"Unauthorized"}); return
+                raw, data = self.read_body() if method == "POST" else (b"", {})
+                key = None
+                if pairing:
+                    require(set(data) == {"publicKey"}, "Expected device key")
+                    key = data["publicKey"]
+                elif method == "POST" and self.path in ("/v1/session-renew", "/v1/session-revoke"):
+                    require(data == {}, "Invalid session request")
+                issued = sessions.exchange(authorization, method, self.path, raw, nonces[0], proofs[0], key)
+                if issued is None:
+                    self.response(401, {"error":"Unauthorized"}); return
                 if method == "POST" and self.path in ("/v1/session", "/v1/session-renew", "/v1/session-revoke"):
-                    require(self.read_body() == {}, "invalid session request")
-                    if self.path == "/v1/session-revoke":
-                        if not sessions.revoke(authorization):
-                            self.response(401, {"error":"Unauthorized"}); return
-                        self.response(200, {"revoked":True}); return
-                    issued = sessions.pair(authorization) if self.path == "/v1/session" else sessions.renew(authorization)
-                    if issued is None:
-                        self.response(401, {"error":"Unauthorized"}); return
-                    self.response(200, {**issued, "scope":host.scope()}); return
-                if not sessions.valid(authorization):
-                    self.response(401,{"error":"Unauthorized"}); return
+                    self.response(200, issued if self.path == "/v1/session-revoke" else {**issued, "scope":host.scope()}); return
                 if method == "GET" and self.path == "/v1/status":
                     self.response(200,{"scope":host.scope(),"job":host.status()}); return
                 if method != "POST" or self.path not in ("/v1/task","/v1/correct","/v1/stop","/v1/publish","/v1/review","/v1/auto","/v1/pause","/v1/resume","/v1/relay","/v1/relay-reply"):
                     self.response(404,{"error":"Unknown route"}); return
-                data = self.read_body()
-                if not sessions.valid(authorization):
-                    self.response(401,{"error":"Unauthorized"}); return
+                if not sessions.token_valid(authorization):
+                    self.response(401, {"error":"Unauthorized"}); return
                 if self.path in ("/v1/task","/v1/correct","/v1/auto"): row = host.submit(data, correction=self.path == "/v1/correct", automatic=self.path == "/v1/auto")
                 elif self.path == "/v1/stop":
                     require(set(data) == {"id"},"invalid stop"); row = host.request_stop(data["id"])
