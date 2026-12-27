@@ -160,7 +160,7 @@ internal fun ProviderSettingsScreen(
                             Uri.parse("https://chatgpt.com/settings/usage"))) }
                         catch (_: Exception) { message = "Open ChatGPT usage settings manually." }
                     }) { Text("Manage ChatGPT plan usage and limits") }
-                    Text("OpenAI API key: exact input pre-count and capped output per allocated call. ChatGPT plan and other routes use reported usage; no guaranteed dollar ceiling.")
+                    Text("OpenAI API key: input pre-count and capped output. Claude API key: estimated input count with headroom and capped output. ChatGPT plan and other routes use reported usage; no guaranteed dollar ceiling.")
                     if (planState != PlanStatus.SIGNED_OUT) OutlinedButton(onClick = {
                         loading = true
                         scope.launch {

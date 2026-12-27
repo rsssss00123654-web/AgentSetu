@@ -67,3 +67,11 @@ The full unit tests, lint, APK build, manifest check and dependency inventory
 remain unchanged and must pass independently. No plugin version, repository,
 upstream pin, test, or permission was changed. The retry behavior itself has
 four offline fake-Gradle fixture tests in Phase 4 preflight.
+
+
+Repeated CI Compose plugin marker resolution failures motivated an exact Gradle
+`pluginManagement.resolutionStrategy` mapping from the pinned plugin ID/version
+2.5.0 to [the official implementation artifact](https://central.sonatype.com/artifact/org.jetbrains.kotlin/compose-compiler-gradle-plugin/2.5.0).
+No version or repository is changed, and the narrowly scoped preflight retry still
+fails closed when the implementation cannot resolve. This mapping uses the
+[documented Gradle plugin resolution mechanism](https://docs.gradle.org/current/userguide/publishing_gradle_plugins.html).

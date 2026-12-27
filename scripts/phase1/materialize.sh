@@ -23,7 +23,21 @@ for a,b in [('applicationId = "com.phoneuse"','applicationId = "io.github.rsssss
  assert a in s,a
  s=s.replace(a,b)
 p.write_text(s)
-p=r/'settings.gradle.kts';p.write_text(p.read_text().replace('rootProject.name = "PhoneUse"','rootProject.name = "AgentSetu"'))
+p=r/'settings.gradle.kts';s=p.read_text().replace('rootProject.name = "PhoneUse"','rootProject.name = "AgentSetu"')
+# Resolve the already pinned Compose plugin implementation directly from its
+# official artifact instead of relying on a repeatedly unavailable marker.
+old='pluginManagement {\n'
+assert s.count(old)==1
+s=s.replace(old,'''pluginManagement {
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "org.jetbrains.kotlin.plugin.compose" && requested.version == "2.5.0") {
+                useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.5.0")
+            }
+        }
+    }
+''')
+p.write_text(s)
 # Upstream class namespace remains for reuse; identity-specific constants are changed.
 for path,old,new in [('auth/PlanAuth.kt','const val AGENT_NAME = "OpenPhoneUse"','const val AGENT_NAME = "AgentSetu"'),
  ('security/SecretBox.kt','"phoneuse_secrets"','"agentsetu_secrets"')]:
@@ -43,10 +57,32 @@ s=s.replace(old,'''                val wire = body(instructions, input, tools, v
 old='                if (e.status != 400) throw e'
 assert s.count(old)==1
 p.write_text(s.replace(old,'                if (options.strictTurnTokens != null || e.status != 400) throw e'))
+# Claude officially provides an estimated input count and hard max_tokens
+# output parameter. Strict text mode sends exactly one capped generation.
+p=r/'app/src/main/java/com/phoneuse/model/ClaudeClient.kt';s=p.read_text()
+old='''        val messages = messages(input)
+        var turn: ModelTurn? = null'''
+assert s.count(old)==1
+s=s.replace(old,'''        val messages = messages(input)
+        options.strictTurnTokens?.let { allocation ->
+            require(tools.isEmpty() && !options.webSearch && input.all { (it is InputItem.UserText && it.images.isEmpty()) || it is InputItem.AssistantText })
+            val typed = messages.map { mapper.readValue(it.toString(), MessageParam::class.java) }
+            val capped = AgentSetuClaudeCap.params(client, options.model, instructions, typed, allocation)
+            val (part, paused) = stream(capped, onTextDelta, onSearch)
+            require(!paused) { "Bounded Claude request cannot continue automatically" }
+            return finish(part.turn, part.content)
+        }
+        var turn: ModelTurn? = null''')
+p.write_text(s)
 # Prune a discrete unused embedded map SDK from all generated AgentSetu variants.
 # Keep exact historical vendored baseline intact; retain only text fallbacks.
 p=r/'app/build.gradle.kts';s=p.read_text()
 old='    implementation(libs.osmdroid)\n'
+assert s.count(old)==1
+s=s.replace(old,'')
+# Place geofences are not part of a generated AgentSetu launcher and all
+# variants deny precise/background location. Remove the proprietary SDK.
+old='    // Place routines: geofences (Galaxy phones have Play services; without them place routines are off).\n    implementation(libs.play.services.location)\n'
 assert s.count(old)==1
 s=s.replace(old,'')
 # Upgrade the Anthropic SDK's old transitive Jackson family together using the
@@ -61,7 +97,8 @@ s=s.replace(old,'    implementation(platform("com.fasterxml.jackson:jackson-bom:
     '    }\n'+old)
 p.write_text(s)
 p=r/'gradle/libs.versions.toml';s=p.read_text()
-for old in ('osmdroid = "6.1.20"\n', 'osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }\n'):
+for old in ('osmdroid = "6.1.20"\n', 'osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }\n',
+            'playServicesLocation = "21.4.0"\n', 'play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }\n'):
  assert s.count(old)==1
  s=s.replace(old,'')
 p.write_text(s)
@@ -93,6 +130,33 @@ for line in ('import android.graphics.Bitmap\n','import android.graphics.Canvas\
  s=s.replace(line,'')
 p.write_text(s)
 assert not any('import org.osmdroid.' in f.read_text() for f in (r/'app/src/main/java').rglob('*.kt'))
+# Preserve the dormant routine APIs and pure key logic, but never register
+# location fences or accept broadcasts when location capability is absent.
+p=r/'app/src/main/java/com/phoneuse/routine/RoutineScheduler.kt';s=p.read_text()
+start=s.index('/**\n * Place routines as low-power geofences')
+end=s.index('    companion object {',start)
+s=s[:start]+'''/** AgentSetu variants do not expose place routines or geofence permissions. */
+class RoutineGeofences(context: Context) {
+    fun available(): Boolean = false
+    fun clear() = Unit
+    fun sync(routines: List<Routine>, onAdded: () -> Unit = {}, onUnavailable: () -> Unit = {}) {
+        if (key(routines).isNotEmpty()) onUnavailable()
+    }
+
+'''+s[end:]
+start=s.index('        const val ACTION_GEOFENCE')
+end=s.index('    }\n}',start)
+s=s[:start]+s[end:]
+start=s.index('/** Geofence crossings from Play services. */')
+end=s.index('/** The "잠금 해제 후 실행"',start)
+s=s[:start]+s[end:]
+s='\n'.join(line for line in s.split('\n') if not line.startswith('import com.google.android.gms.'))
+for old in ('import android.Manifest\n','import android.annotation.SuppressLint\n','import android.content.pm.PackageManager\n'):
+ assert s.count(old)==1
+ s=s.replace(old,'')
+p.write_text(s)
+assert not any('import com.google.android.gms.' in f.read_text() for f in (r/'app/src/main/java').rglob('*.kt'))
+
 # The offline preview does not have notification permission or a notification UI.
 # Disable dormant upstream posting paths rather than regranting POST_NOTIFICATIONS.
 # Assert exact pinned source snippets so an upstream update cannot silently evade the patch.

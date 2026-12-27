@@ -41,7 +41,14 @@ def read_inventory(path):
 def dependency_report(baseline, actual, pom, crosscheck):
     audited, resolved = read_inventory(baseline), read_inventory(actual)
     # Deliberate exact-coordinate pruning; do not rewrite historical evidence.
-    planned = {row for row in audited if row[1:] == ("org.osmdroid", "osmdroid-android", "6.1.20")}
+    pruned_coordinates = {
+        ("org.osmdroid", "osmdroid-android", "6.1.20"),
+        ("com.google.android.gms", "play-services-location", "21.4.0"),
+        ("com.google.android.gms", "play-services-base", "18.9.0"),
+        ("com.google.android.gms", "play-services-basement", "18.9.0"),
+        ("com.google.android.gms", "play-services-tasks", "18.4.0"),
+    }
+    planned = {row for row in audited if row[1:] in pruned_coordinates}
     # Exact planned Jackson LTS upgrade; unknown modules, additions, removals,
     # or subsequent version changes still fail the drift gate.
     jackson = {

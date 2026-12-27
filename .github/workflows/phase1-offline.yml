@@ -76,6 +76,16 @@ jobs:
           test "${#apks[@]}" -eq 1
           python3 scripts/phase4/release_checks.py apk "${apks[0]}" "$GITHUB_SHA" | tee release-evidence/apk.json
           sha256sum "${apks[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Collect current exact-version POM licenses and generated notices
+        if: ${{ !cancelled() && hashFiles('release-evidence/resolved.tsv') != '' }}
+        run: |
+          set -o pipefail
+          python3 scripts/phase4/dependency_licenses.py release-evidence/resolved.tsv "${GRADLE_USER_HOME:-$HOME/.gradle}" > release-evidence/current-pom-licenses.json
+          find baseline/app/build -type f -name 'aboutlibraries.json' -print0 | while IFS= read -r -d '' file; do
+            dest="release-evidence/notice-evidence/$file"
+            mkdir -p "$(dirname "$dest")"
+            cp "$file" "$dest"
+          done
       - name: Query OSV for actual candidate dependencies
         # Public Maven coordinates only, no credentials. Fail on findings or incomplete results.
         if: ${{ !cancelled() && hashFiles('release-evidence/resolved.tsv') != '' }}

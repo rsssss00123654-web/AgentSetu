@@ -36,8 +36,9 @@ internal class ProviderAdapterFactory(
         require(settings.profiles.singleOrNull { it.id == profile.id } == profile)
         if (!profile.enabled) return null
         // Divide the configured observed-token budget conservatively across all
-        // reserved calls. Only the OpenAI API-key route supports provider caps.
-        val strictAllocation = if (profile.kind == ProviderKind.OPENAI) {
+        // reserved calls. OpenAI pre-counts input; Claude uses an estimated count
+        // with headroom. Both cap output on the provider request.
+        val strictAllocation = if (profile.kind in setOf(ProviderKind.OPENAI, ProviderKind.CLAUDE)) {
             (settings.maxObservedTokens / settings.maxCalls).toInt().takeIf { it >= 16 } ?: return null
         } else null
         val options = ModelOptions(profile.model, false, "low", webSearch = false,

@@ -51,6 +51,20 @@ class ReleaseChecksTests(unittest.TestCase):
         unchanged = dependency_report(baseline, baseline, self.write("pom", "[]"), self.write("cross", "[]"))
         self.assertEqual(len(unchanged["added"]), 3)
 
+    def test_only_exact_play_services_pruning_is_accepted(self):
+        configs = ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")
+        actual = self.inventory("actual")
+        baseline = self.write("baseline", actual.read_text() + "".join(
+            f"{c}\tcom.google.android.gms\t{m}\t{v}\n" for c in configs
+            for m, v in (("play-services-location", "21.4.0"), ("play-services-base", "18.9.0"),
+                         ("play-services-basement", "18.9.0"), ("play-services-tasks", "18.4.0"))))
+        pom, cross = self.write("pom", "[]"), self.write("cross", "[]")
+        report = dependency_report(baseline, actual, pom, cross)
+        self.assertFalse(report["added"] or report["removed"])
+        self.assertEqual(len(report["planned_pruned_rows"]), 12)
+        actual.write_text(actual.read_text() + "releaseRuntimeClasspath\tcom.google.android.gms\tplay-services-base\t18.9.0\n")
+        self.assertTrue(dependency_report(baseline, actual, pom, cross)["added"])
+
     def test_only_exact_jackson_upgrade_is_accepted(self):
         configs = ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")
         common = self.inventory("common").read_text()
