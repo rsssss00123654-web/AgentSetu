@@ -18,6 +18,14 @@ import okhttp3.OkHttpClient
 /** The local deadline expired; remote delivery and usage are not known. */
 internal class ProviderRequestTimedOut : IllegalStateException("Model request timed out; outcome unknown")
 
+internal enum class InvalidProviderResponse(val label: String) {
+    EMPTY_TEXT("Provider returned no usable text"),
+    TEXT_TOO_LONG("Provider response exceeded the 8000-character safety limit"),
+    UNEXPECTED_TOOLS("Provider returned unexpected tools or search output"),
+    INVALID_USAGE("Provider returned invalid token usage")
+}
+internal class ProviderResponseInvalid(val reason: InvalidProviderResponse) : IllegalArgumentException(reason.label)
+
 /** This adapter is not connected to the offline launcher. No tool calls, fallback or live UI. */
 class Phase2ModelAdapter internal constructor(
     private val client: ModelClient,
@@ -107,15 +115,17 @@ class Phase2ModelAdapter internal constructor(
         }
         catch (_: Exception) { throw IllegalStateException("Model request failed; outcome unknown") }
         finally { preview.close() }
-        require(turn.calls.isEmpty() && turn.searches.isEmpty() && turn.citations.isEmpty() &&
-            turn.deferredSearchResults.isEmpty()) { "Unexpected tool or search output" }
-        turn.usage?.let { require(it.inputTokens >= 0 && it.outputTokens >= 0 && it.cachedTokens in 0..it.inputTokens) }
+        if (turn.calls.isNotEmpty() || turn.searches.isNotEmpty() || turn.citations.isNotEmpty() ||
+            turn.deferredSearchResults.isNotEmpty()) throw ProviderResponseInvalid(InvalidProviderResponse.UNEXPECTED_TOOLS)
+        turn.usage?.let { if (it.inputTokens < 0 || it.outputTokens < 0 || it.cachedTokens !in 0..it.inputTokens)
+            throw ProviderResponseInvalid(InvalidProviderResponse.INVALID_USAGE) }
         return turn
     }
 
     private fun text(turn: ModelTurn): String {
-        val value = requireNotNull(turn.text)
-        require(value.isNotBlank() && value.length <= 8_000)
+        val value = turn.text
+        if (value.isNullOrBlank()) throw ProviderResponseInvalid(InvalidProviderResponse.EMPTY_TEXT)
+        if (value.length > 8_000) throw ProviderResponseInvalid(InvalidProviderResponse.TEXT_TOO_LONG)
         return value
     }
 
