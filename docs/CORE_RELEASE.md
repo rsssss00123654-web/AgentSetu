@@ -7,6 +7,8 @@ AgentSetu Core is a genuinely reduced-capability build: it has no registered Acc
 | Core | `io.github.rsssss00123654_web.agentsetu.core` | `core-v1.0.N`, AgentSetu-Core.apk |
 | Existing Mobile Agent | `io.github.rsssss00123654_web.agentsetu.mobileagent` | `v1.0.N`, AgentSetu.apk |
 
+The [core-v1.0.3 experimental test release](https://github.com/rsssss00123654-web/AgentSetu/releases/tag/core-v1.0.3) is published. It is not a production or physical-device acceptance claim.
+
 These are distinct apps with separate private settings and upgrade tracks; Core will not update or import Mobile Agent's private data automatically. Use existing explicit encrypted settings export/import where supported. Both use the existing permanent signing key and certificate verification. Do not rotate credentials, impersonate the upstream package, or disable Play Protect. Owner explicitly dispatches the Core release workflow with publish enabled on main after review. Preview uses an ephemeral CI key; publication requires signed artifact verification, API 34/35/36 emulated install and launch, upgrade within its own tag track, and a separate publish job. It is a prerelease, not a claim of Play Protect clearance. Real ARM64 install through the stock package installer with Play Protect enabled remains a separate acceptance gate.
 
 ## Security findings and scope

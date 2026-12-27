@@ -95,8 +95,8 @@ class Phase2ModelAdapter internal constructor(
         catch (e: ModelException) {
             // Do not repeat a partial/ambiguous request. Only definite HTTP rejection
             // before output is eligible for explicitly authorized cross-provider fallback.
-            val diagnostic = providerHealthStatus(e.status, e.message, e.afterOutput || e.failure != null)
-            if (!e.afterOutput && e.failure == null && e.status in setOf(401, 403, 429))
+            val diagnostic = providerHealthStatus(e.status, e.message, e.afterOutput || e.failure != null, e.code)
+            if (!e.afterOutput && e.failure == null && (diagnostic == ProviderHealthStatus.LIMIT_REACHED || e.status in setOf(401, 403, 429)))
                 throw ProviderRejected(CodingRetryPolicy.delayFor(e), diagnostic)
             throw ProviderProbeUnknown(diagnostic)
         }

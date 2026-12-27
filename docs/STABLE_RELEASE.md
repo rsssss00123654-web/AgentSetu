@@ -18,7 +18,7 @@ In repository Settings > Environments, create `agentsetu-release`. Restrict depl
 
 The **Stable AgentSetu release** workflow builds an unsigned candidate with the pinned upstream, JVM tests, lintDebug, lintRelease, and release manifest verification. Version code is 10000 + the single stable workflow's GitHub run number, version name 1.0.<run number>. Preserve that workflow's identity; a rerun cannot overwrite an existing release. The unsigned artifact is **not installable**. It is separate from the existing debug artifact workflow.
 
-After review and merge, run the stable workflow manually from main with publish=true. The separate signing job requires the designated environment, verifies the source checksum, stable application ID, version and configured certificate fingerprint, and cleans temporary signing material. It publishes a GitHub **prerelease** with AgentSetu.apk, SHA256SUMS.txt and BUILD.txt. The release is not a claim of production safety. No automatic publish from PRs or feature branches; no release signing or actual publication has taken place. Use GitHub Releases in the stable app or https://github.com/rsssss00123654-web/AgentSetu/releases to find approved test releases. Verify the downloaded checksum and certificate before installing. Android security permissions still apply; no automatic installation or security bypass.
+After review and merge, run the stable workflow manually from main with publish=true. The separate signing job requires the designated environment, verifies the source checksum, stable application ID, version and configured certificate fingerprint, and cleans temporary signing material. It publishes a GitHub **prerelease** with AgentSetu.apk, SHA256SUMS.txt and BUILD.txt. The release is not a claim of production safety. No automatic publish from PRs or feature branches. Signed experimental releases have been published; [v1.0.16](https://github.com/rsssss00123654-web/AgentSetu/releases/tag/v1.0.16) was built from `756beadecb92f7bf45560ad1719754e46331efa9` in [successful release CI](https://github.com/rsssss00123654-web/AgentSetu/actions/runs/50716167810), including certificate verification and API 34/35/36 emulated install and update. This does not establish physical-device installation or live integration acceptance. Use GitHub Releases in the stable app or https://github.com/rsssss00123654-web/AgentSetu/releases to find approved test releases. Verify the downloaded checksum and certificate before installing. Android security permissions still apply; no automatic installation or security bypass.
 
 ## Portable backup and restore
 
@@ -26,7 +26,7 @@ In AI provider settings, save settings and open Settings backup / restore. Expor
 
 No account sessions, ChatGPT OAuth tokens, host secrets, project/chat history, usage ledgers, active task checkpoints or permissions are transferred. Reauthorize app sessions and permissions manually. Existing same-ID/same-signer updates should retain local data, but actual device upgrade tests remain required. Never uninstall a previous app merely to resolve a signature conflict before backing up or transferring its settings.
 
-## Acceptance still required
+## Acceptance for each new candidate
 
 1. Verify exact-CI head; unsigned release compile/lint, tests and manifest.
 2. Verify owner-generated key fingerprint, signing and release link on main only.

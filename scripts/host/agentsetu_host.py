@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import difflib
-import hmac
 import json
 import os
 from pathlib import Path
@@ -18,6 +17,7 @@ import tempfile
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from device_auth import DeviceSessionAuth
 
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BRANCH_RE = re.compile(r"(?:feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")
@@ -165,13 +165,15 @@ class Host:
             self.db.commit()
             return row
     def submit(self, body, correction=False, automatic=False):
-        fields = {"id","repository","branch","goal"}
+        fields = {"id","repository","branch","goal","allowedPaths","approved"}
         if correction: fields |= {"previousId","digest"}
-        if automatic: fields |= {"criteria","allowedPaths","maxTasks","approved"}
-        optional = {"plannerMode","tokenBudget","estimatedBudgetMicros","inputRateMicros","outputRateMicros","strictMoney"} if automatic else set()
+        if automatic: fields |= {"criteria","maxTasks"}
+        optional = {"plannerMode","tokenBudget","estimatedBudgetMicros","inputRateMicros","outputRateMicros","strictMoney","projectContext","projectContextApproved"} if automatic else set()
         require(fields <= set(body) <= fields | optional and not (automatic and correction), "wrong request fields")
+        from automatic_loop import validate_config, validate_paths
+        require(body["approved"] is True, "explicit execution approval required")
+        validate_paths(body["allowedPaths"])
         if automatic:
-            from automatic_loop import validate_config
             validate_config(body)
         identifier, goal = body["id"], body["goal"]
         require(isinstance(identifier, str) and ID_RE.fullmatch(identifier) and str(uuid.UUID(identifier)) == identifier, "invalid request ID")
@@ -189,6 +191,7 @@ class Host:
             if correction:
                 require(existing and not existing.get("automatic") and existing["state"] in ("READY_FOR_REVIEW", "FAILED") and existing["id"] == body["previousId"]
                         and existing["digest"] == body["digest"] and existing["digest"] and existing["attempt"] == 1
+                        and existing.get("allowedPaths") == body["allowedPaths"]
                         and existing["base"] == base and self.evidence(base) == (existing["paths"],existing["digest"]), "correction not authorized")
             else:
                 require(existing is None or existing["state"] == "PUSHED", "host already has an unresolved run; owner reconciliation required")
@@ -196,14 +199,16 @@ class Host:
             row = self.update({"id": identifier, "repository": self.repo, "branch": self.branch,
                                "base": base, "goalHash": hashlib.sha256(json.dumps(body,sort_keys=True).encode()).hexdigest(),
                                "state": "RUNNING", "attempt": 2 if correction else 1, "reason": "Codex task reserved", "paths": [], "digest": "",
-                               "testExit": None, "codexExit": None, "commit": "",
+                               "testExit": None, "codexExit": None, "commit": "", "allowedPaths": body["allowedPaths"],
                                **({"automatic":True,"loopPhase":"PRECHECK","taskNumber":0,
                                    "modelCalls":0,"checkpoints":[],"maxTasks":body["maxTasks"],
                                    "pauseRequested":False,"paused":False,"relayId":"",
                                    "plannerMode":body.get("plannerMode","HOST"),
                                    "tokenBudget":body.get("tokenBudget",500000),"inputTokens":0,"outputTokens":0,
                                    "usageUnknown":False,"estimatedBudgetMicros":body.get("estimatedBudgetMicros",0),
-                                   "estimatedMicros":0} if automatic else {})})
+                                   "estimatedMicros":0,
+                                   **({"projectContextSha256":hashlib.sha256(body["projectContext"].encode("utf-8")).hexdigest()}
+                                      if "projectContext" in body else {})} if automatic else {})})
             self.stop.clear()
             self.relay_pending = None
             if automatic:
@@ -259,20 +264,41 @@ class Host:
                         "-c", "sandbox_workspace_write.exclude_slash_tmp=true"]
         return command + ["-"]
 
+    def run_tests(self, timeout):
+        """Keep provider/Git account paths out of the trusted test runner's environment.
+
+        The owner still must isolate repository code at the OS boundary; an
+        empty HOME is not a filesystem read restriction for same-UID processes.
+        """
+        with tempfile.TemporaryDirectory(prefix="agentsetu-test-") as raw:
+            root = Path(raw)
+            home, scratch = root / "home", root / "tmp"
+            home.mkdir(mode=0o700)
+            scratch.mkdir(mode=0o700)
+            env = {"PATH": os.defpath, "LANG": "C.UTF-8", "HOME": str(home),
+                   "TMPDIR": str(scratch), "GIT_CONFIG_NOSYSTEM": "1",
+                   "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
+            return self.runner(self.tests, self.workspace, env, timeout, self.stop.is_set)
+
     def execute(self, row, goal):
         try:
             version = self.verify_cli()
+            from automatic_loop import in_scope
             command = self.cli_command(version, write=True)
             prompt = ("Implement only this bounded task in the current feature branch. Do not commit, push, change Git configuration, credentials or permissions. "
-                      "No network or external actions. Leave changes for owner review. Task:\n" + goal)
+                      "No network or external actions. Leave changes unstaged for owner review. "
+                      "Only approved paths: " + json.dumps(row["allowedPaths"]) + ". Task:\n" + goal)
             code, output = self.runner(command,self.workspace,self.env,self.timeout,self.stop.is_set,prompt.encode())
             events = [json_object(line) for line in output.splitlines() if line.strip()]
             require(code == 0 and sum(e.get("type") == "turn.completed" for e in events) == 1
                     and events[-1].get("type") == "turn.completed"
                     and not any(e.get("type") in ("turn.failed","error") for e in events), "Codex completion unconfirmed")
             paths, digest = self.evidence(row["base"])
-            test_code, _ = self.runner(self.tests,self.workspace,self.env,min(self.timeout,300),self.stop.is_set)
+            require(all(in_scope(path, row["allowedPaths"]) for path in paths), "outside approved scope")
+            require(not self.git("diff","--cached","--name-only","-z"), "unexpected staged changes")
+            test_code, _ = self.run_tests(min(self.timeout,300))
             require(self.evidence(row["base"]) == (paths,digest), "tests altered changed files")
+            require(not self.git("diff","--cached","--name-only","-z"), "tests staged changes")
             require(not self.stop.is_set(), "stop requested")
             with self.guard:
                 if self.stop.is_set():
@@ -365,7 +391,8 @@ class Host:
         except Exception:
             self.update(row,state="UNKNOWN",reason="Publication outcome unconfirmed; inspect local and remote; no retry")
 
-def make_handler(host, secret):
+def make_handler(host, secret, *, auth=None):
+    sessions = auth or DeviceSessionAuth(secret)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def response(self,status,body):
@@ -376,18 +403,46 @@ def make_handler(host, secret):
             self.send_header("Content-Length",str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+        def read_body(self):
+            lengths = self.headers.get_all("Content-Length") or []
+            types = self.headers.get_all("Content-Type") or []
+            require(self.headers.get("Transfer-Encoding") is None and len(lengths) == len(types) == 1
+                    and types[0].split(";")[0].strip() == "application/json", "invalid headers")
+            size = int(lengths[0])
+            require(0 < size <= MAX_REQUEST, "invalid request size")
+            raw = self.rfile.read(size)
+            require(len(raw) == size, "incomplete request body")
+            return raw, json_object(raw)
+
         def dispatch(self,method):
-            if not hmac.compare_digest(self.headers.get("Authorization",""),"Bearer "+secret):
-                self.response(401,{"error":"Unauthorized"}); return
+            values = self.headers.get_all("Authorization") or []
+            authorization = values[0] if len(values) == 1 else ""
             try:
+                pairing = method == "POST" and self.path == "/v1/session"
+                if not sessions.token_valid(authorization, pairing):
+                    self.response(401, {"error":"Unauthorized"}); return
+                nonces = self.headers.get_all("X-AgentSetu-Nonce") or []
+                proofs = self.headers.get_all("X-AgentSetu-Proof") or []
+                if len(nonces) != 1 or len(proofs) != 1:
+                    self.response(401, {"error":"Unauthorized"}); return
+                raw, data = self.read_body() if method == "POST" else (b"", {})
+                key = None
+                if pairing:
+                    require(set(data) == {"publicKey"}, "Expected device key")
+                    key = data["publicKey"]
+                elif method == "POST" and self.path in ("/v1/session-renew", "/v1/session-revoke"):
+                    require(data == {}, "Invalid session request")
+                issued = sessions.exchange(authorization, method, self.path, raw, nonces[0], proofs[0], key)
+                if issued is None:
+                    self.response(401, {"error":"Unauthorized"}); return
+                if method == "POST" and self.path in ("/v1/session", "/v1/session-renew", "/v1/session-revoke"):
+                    self.response(200, issued if self.path == "/v1/session-revoke" else {**issued, "scope":host.scope()}); return
                 if method == "GET" and self.path == "/v1/status":
                     self.response(200,{"scope":host.scope(),"job":host.status()}); return
                 if method != "POST" or self.path not in ("/v1/task","/v1/correct","/v1/stop","/v1/publish","/v1/review","/v1/auto","/v1/pause","/v1/resume","/v1/relay","/v1/relay-reply"):
                     self.response(404,{"error":"Unknown route"}); return
-                require(self.headers.get("Transfer-Encoding") is None and self.headers.get("Content-Type","").split(";")[0].strip() == "application/json","invalid headers")
-                size = int(self.headers.get("Content-Length","0"))
-                require(0 < size <= MAX_REQUEST,"invalid request size")
-                data = json_object(self.rfile.read(size))
+                if not sessions.token_valid(authorization):
+                    self.response(401, {"error":"Unauthorized"}); return
                 if self.path in ("/v1/task","/v1/correct","/v1/auto"): row = host.submit(data, correction=self.path == "/v1/correct", automatic=self.path == "/v1/auto")
                 elif self.path == "/v1/stop":
                     require(set(data) == {"id"},"invalid stop"); row = host.request_stop(data["id"])
@@ -408,6 +463,44 @@ def make_handler(host, secret):
         def do_POST(self): self.dispatch("POST")
     return Handler
 
+class TLSHostServer(ThreadingHTTPServer):
+    """HTTPS only; handshake inside bounded workers, never the accept loop."""
+
+    def __init__(self, address, handler, cert, key, *, limit=16, handshake_timeout=10):
+        require(type(limit) is int and 1 <= limit <= 64, "invalid connection limit")
+        require(0 < handshake_timeout <= 10, "invalid handshake timeout")
+        self.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.tls.minimum_version = ssl.TLSVersion.TLSv1_2
+        self.tls.load_cert_chain(cert, key)
+        self.slots = threading.BoundedSemaphore(limit)
+        self.handshake_timeout = handshake_timeout
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        wrapped = None
+        try:
+            request.settimeout(self.handshake_timeout)
+            wrapped = self.tls.wrap_socket(request, server_side=True, do_handshake_on_connect=False)
+            wrapped.do_handshake()
+            super().process_request_thread(wrapped, client_address)
+        except (OSError, ValueError):
+            # Invalid certificate/TLS/plaintext/timeout: close silently and
+            # never pass an unencrypted connection to the HTTP handler.
+            self.shutdown_request(wrapped if wrapped is not None else request)
+        finally:
+            self.slots.release()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("workspace","repo","branch","codex","codex-home","model","state-dir","cert","key","test-argv"):
@@ -425,12 +518,12 @@ def main():
     host = Host(a.workspace,a.repo,a.branch,a.codex,a.codex_home,a.model,a.state_dir,json.loads(a.test_argv),
                 a.allow_push,a.timeout)
     try:
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.minimum_version = ssl.TLSVersion.TLSv1_2
-        tls.load_cert_chain(a.cert,a.key)
-        with ThreadingHTTPServer((a.bind,a.port),make_handler(host,secret)) as server:
-            server.socket = tls.wrap_socket(server.socket,server_side=True)
-            print("AgentSetu host ready; TLS and bearer required",flush=True)
+        # Actual native CLI sandbox probe with a separate empty temporary home.
+        # It does not access the owner's account or actual worktree.
+        from native_sandbox_preflight import run_preflight
+        run_preflight(host.codex, host.state_dir)
+        with TLSHostServer((a.bind,a.port),make_handler(host,secret),a.cert,a.key) as server:
+            print("AgentSetu host ready; TLS and owner-paired sessions required",flush=True)
             server.serve_forever()
     finally:
         host.close()

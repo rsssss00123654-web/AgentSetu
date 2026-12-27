@@ -24,6 +24,13 @@ def validate_config(body):
     check(body["approved"] is True and type(body["maxTasks"]) is int and 1 <= body["maxTasks"] <= 3, "invalid automatic limits")
     check(valid_text(body["criteria"], 1800), "explicit project criteria required")
     check(body.get("plannerMode","HOST") in ("HOST","PROJECT_RELAY"), "invalid planner route")
+    # This is owner-pasted context, not access to an official Project or
+    # conversation. Sending it to the host model requires explicit opt-in.
+    if "projectContext" in body or "projectContextApproved" in body:
+        context = body.get("projectContext")
+        check(body.get("plannerMode", "HOST") == "HOST" and body.get("projectContextApproved") is True
+              and valid_text(context, 3000) and len(context.encode("utf-8")) <= 6000,
+              "invalid or unapproved owner project context")
     check(body.get("strictMoney",False) is False, "provider-backed monetary cap unavailable; no run started")
     budget = body.get("tokenBudget",500000)
     check(type(budget) is int and 1 <= budget <= 10000000, "invalid token budget")
@@ -31,11 +38,23 @@ def validate_config(body):
     rates = [body.get(key,0) for key in ("inputRateMicros","outputRateMicros")]
     check(type(money) is int and 0 <= money <= 1000000000 and all(type(rate) is int and 0 <= rate <= 1000000000 for rate in rates)
           and (money == 0 or all(rate > 0 for rate in rates)), "invalid estimated cost cap or rates")
-    paths = body["allowedPaths"]
-    check(isinstance(paths,list) and 1 <= len(paths) <= 12 and all(
-        isinstance(p,str) and len(p) <= 180 and PATH.fullmatch(p)
-        and not any(x in (".", "..", ".git", ".github", ".codex") for x in p.split("/"))
-        for p in paths) and len(set(paths)) == len(paths), "explicit safe file or directory prefixes required")
+    validate_paths(body["allowedPaths"])
+
+def safe_path(path):
+    denied = {".", "..", ".git", ".github", ".codex", ".ssh", ".gnupg", ".env",
+              "credentials.json", "auth.json", "keystore.properties", "local.properties"}
+    return (isinstance(path, str) and len(path) <= 240 and PATH.fullmatch(path)
+            and not any(part.lower() in denied or part.lower().startswith(".env.")
+                        or part.lower().endswith((".jks", ".keystore", ".p12", ".pfx", ".pem", ".key"))
+                        for part in path.split("/")))
+
+def validate_paths(paths):
+    check(isinstance(paths,list) and 1 <= len(paths) <= 12
+          and all(safe_path(p) and len(p) <= 180 for p in paths)
+          and len(set(paths)) == len(paths), "explicit safe file or directory prefixes required")
+
+def in_scope(path, roots):
+    return safe_path(path) and any(path == root or path.startswith(root + "/") for root in roots)
 
 def decode_object(raw):
     def unique(pairs):
@@ -95,7 +114,7 @@ def run_loop(host, row, config):
         if not host.git("status","--porcelain=v1","-z","--untracked-files=all"):
             return [], ""
         paths,digest = host.evidence(base)
-        check(all(any(p == root or p.startswith(root+"/") for root in config["allowedPaths"]) for p in paths),"outside approved scope")
+        check(all(in_scope(p,config["allowedPaths"]) for p in paths),"outside approved scope")
         return paths,digest
     def boundary(expected, **changes):
         """Pause only between side effects; validate exact evidence on resume and reserve atomically."""
@@ -170,6 +189,11 @@ def run_loop(host, row, config):
         context = {"runId":row["id"],"task":task,"attempt":attempt,"repository":host.repo,"branch":host.branch,
                    "goal":config["goal"],"criteria":config["criteria"],"allowedPaths":config["allowedPaths"],
                    "accepted":accepted,"evidence":before[1],**data}
+        # Never send the optional raw context to developer or the manual relay.
+        # The planner's bounded task and acceptance remain the developer input.
+        if not write and not use_relay and "projectContext" in config:
+            context["ownerProjectContext"] = config["projectContext"]
+            context["ownerProjectContextSha256"] = row["projectContextSha256"]
         instructions = {
             "PLANNER": 'Inspect the workspace read-only. Propose one small distinct task or COMPLETE. Return exact JSON keys runId, task, attempt, action (TASK or COMPLETE), objective, acceptance, testPlan. For COMPLETE use empty strings. Do not claim completion unless all project criteria met.',
             "DEVELOPER": "Implement only the task and correction if supplied. Do not commit, stage, push, use network, change permissions, read credentials, or edit outside allowedPaths. Leave changes unstaged. The trusted host runs tests independently.",
@@ -194,7 +218,7 @@ def run_loop(host, row, config):
         return result
     def test(task,attempt,ev):
         boundary(ev,loopPhase="TESTING",taskNumber=task,attempt=attempt,reason="Running configured isolated tests")
-        code,_ = host.runner(host.tests,host.workspace,host.env,min(host.timeout,300,remaining()),host.stop.is_set)
+        code,_ = host.run_tests(min(host.timeout,300,remaining()))
         check(evidence() == ev,"tests changed evidence")
         save(paths=ev[0],digest=ev[1],testExit=code,codexExit=0)
         return code

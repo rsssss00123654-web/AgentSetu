@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 CONFIGS = {"debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath"}
+BUILD_CONFIGS = {"rootBuildscriptClasspath"}
 COORD = re.compile(r"[A-Za-z0-9_.+\-]+")
 # Conservative detection only; never print matched material.
 SECRET_PATTERNS = (
@@ -22,24 +23,60 @@ FORBIDDEN_NAMES = {".env", "keystore.properties", "credentials.json", "auth.json
 FORBIDDEN_SUFFIXES = {".jks", ".keystore", ".p12", ".pfx", ".pem", ".key"}
 
 
-def read_inventory(path):
+def read_inventory(path, expected_configs=CONFIGS):
     with Path(path).open(newline="", encoding="utf-8") as f:
         reader = csv.reader(f, delimiter="\t")
         if next(reader, None) != ["configuration", "group", "module", "version"]:
             raise ValueError("Unexpected dependency inventory header")
         rows = set()
         for row in reader:
-            if (len(row) != 4 or row[0] not in CONFIGS or
+            if (len(row) != 4 or row[0] not in expected_configs or
                     any(not COORD.fullmatch(v) for v in row[1:]) or tuple(row) in rows):
                 raise ValueError("Malformed or duplicate dependency row")
             rows.add(tuple(row))
-        if {r[0] for r in rows} != CONFIGS:
+        if {r[0] for r in rows} != expected_configs:
             raise ValueError("Missing dependency configuration")
         return rows
 
 
 def dependency_report(baseline, actual, pom, crosscheck):
-    expected, resolved = read_inventory(baseline), read_inventory(actual)
+    audited, resolved = read_inventory(baseline), read_inventory(actual)
+    # Deliberate exact-coordinate pruning; do not rewrite historical evidence.
+    pruned_coordinates = {
+        ("org.osmdroid", "osmdroid-android", "6.1.20"),
+        ("com.google.android.gms", "play-services-location", "21.4.0"),
+        ("com.google.android.gms", "play-services-base", "18.9.0"),
+        ("com.google.android.gms", "play-services-basement", "18.9.0"),
+        ("com.google.android.gms", "play-services-tasks", "18.4.0"),
+        ("androidx.glance", "glance", "1.2.0"),
+        ("androidx.glance", "glance-appwidget", "1.2.0"),
+        ("androidx.glance", "glance-appwidget-external-protobuf", "1.2.0"),
+        ("androidx.glance", "glance-appwidget-proto", "1.2.0"),
+        ("androidx.glance", "glance-material3", "1.2.0"),
+        ("androidx.core", "core-remoteviews", "1.1.0"),
+        ("androidx.compose.ui", "ui-text-google-fonts", "1.12.1"),
+    }
+    planned = {row for row in audited if row[1:] in pruned_coordinates}
+    # Exact planned Jackson LTS upgrade; unknown modules, additions, removals,
+    # or subsequent version changes still fail the drift gate.
+    jackson = {
+        ("com.fasterxml.jackson", "jackson-bom"),
+        ("com.fasterxml.jackson.core", "jackson-annotations"),
+        ("com.fasterxml.jackson.core", "jackson-core"),
+        ("com.fasterxml.jackson.core", "jackson-databind"),
+        ("com.fasterxml.jackson.datatype", "jackson-datatype-jdk8"),
+        ("com.fasterxml.jackson.datatype", "jackson-datatype-jsr310"),
+        ("com.fasterxml.jackson.module", "jackson-module-kotlin"),
+    }
+    upgraded = {row: (*row[:3], "2.21" if row[2] == "jackson-annotations" else "2.21.10")
+                for row in audited if row[1:3] in jackson and row[3] == "2.19.4"}
+    # GHSA-ccrj-gw8r-854m: keep OpenTelemetry API/common/context aligned at the
+    # published patched version. No new platform coordinate is introduced.
+    upgraded.update({row: (*row[:3], "1.67.0") for row in audited
+                     if row[1] == "io.opentelemetry" and row[2] in {
+                         "opentelemetry-api", "opentelemetry-common", "opentelemetry-context"}
+                     and row[3] == "1.62.0"})
+    expected = (audited - planned - upgraded.keys()) | set(upgraded.values())
     names = {(g, m, v) for _, g, m, v in resolved}
     declarations = json.loads(Path(pom).read_text())
     covered = {(r["group"], r["module"], r["version"]) for r in declarations
@@ -48,6 +85,8 @@ def dependency_report(baseline, actual, pom, crosscheck):
     covered.update(tuple(x["coordinate"].split(":")) for x in cross
                    if x.get("present_in_release_notices") is True and x.get("generated_release_license_ids"))
     return {"added": sorted(resolved - expected), "removed": sorted(expected - resolved),
+            "planned_pruned_rows": sorted(planned),
+            "planned_upgrades": [{"from": before, "to": after} for before, after in sorted(upgraded.items())],
             "coordinates_without_recorded_license": sorted(names - covered),
             "resolved_count": len(resolved), "license_clearance": False,
             "note": "Inventory drift and missing metadata only; not license or vulnerability clearance."}

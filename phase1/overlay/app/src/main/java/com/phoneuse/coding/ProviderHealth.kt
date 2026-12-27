@@ -11,6 +11,7 @@ internal enum class ProviderHealthStatus(val label: String) {
     PERMISSION_DENIED("Permission denied"),
     PAID_ONLY("Provider reports payment required"),
     RATE_LIMITED("Rate limited"),
+    LIMIT_REACHED("Provider spend/plan limit reached"),
     MAINTENANCE("Provider reports maintenance"),
     MODEL_UNAVAILABLE("Model or endpoint unavailable"),
     UNAVAILABLE("Not configured / unavailable before request"),
@@ -18,11 +19,12 @@ internal enum class ProviderHealthStatus(val label: String) {
     NOT_TESTED("Not tested (limit or uncertain previous request)")
 }
 
-/** Sanitized diagnostics; vendor text is not persisted or displayed. Classification does not change fallback policy. */
-internal fun providerHealthStatus(status: Int?, message: String?, uncertain: Boolean): ProviderHealthStatus {
+/** Sanitized diagnostics; vendor text is not persisted or displayed. Known spend/plan limits are terminal; other classifications alone do not grant fallback authority. */
+internal fun providerHealthStatus(status: Int?, message: String?, uncertain: Boolean, code: String? = null): ProviderHealthStatus {
     if (uncertain) return ProviderHealthStatus.UNKNOWN
     val reason = message.orEmpty().lowercase()
     return when {
+        ProviderLimitPolicy.matches(status, code, message) -> ProviderHealthStatus.LIMIT_REACHED
         status == 401 -> ProviderHealthStatus.INVALID_KEY
         status == 402 || (status == 403 && ("upgrade_required" in reason || "paid model" in reason || "payment required" in reason)) -> ProviderHealthStatus.PAID_ONLY
         status == 403 -> ProviderHealthStatus.PERMISSION_DENIED
@@ -38,7 +40,7 @@ internal class ProviderProbeUnknown(val status: ProviderHealthStatus) : IllegalS
 internal data class ProviderHealthResult(val profileId: String, val status: ProviderHealthStatus, val tokens: Long? = null)
 
 /** Sequential, user-selected text probes. No tools, history, project data, fallback or retries at this layer. */
-internal object ProviderHealthTest {
+internal object ProviderHealth {
     suspend fun run(settings: ProviderSettings, ids: List<String>, resolver: ProviderResolver,
                     journal: ProviderUsageJournal): List<ProviderHealthResult> {
         settings.validate()
@@ -66,7 +68,7 @@ internal object ProviderHealthTest {
                         status = if (reply.usage == null) ProviderHealthStatus.WORKING_USAGE_UNKNOWN else ProviderHealthStatus.WORKING
                     } finally { runCatching { lease.close() } }
                 } catch (e: ProviderRejected) {
-                    attempt = ProviderAttempt(profile.id, ProviderAttemptState.REJECTED)
+                    attempt = ProviderAttempt(profile.id, if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttemptState.LIMIT_REACHED else ProviderAttemptState.REJECTED)
                     status = e.diagnostic
                 } catch (e: ProviderProbeUnknown) {
                     status = e.status
@@ -76,7 +78,7 @@ internal object ProviderHealthTest {
                 catch (_: Exception) { /* Unknown delivery; never try another destination in this batch. */ }
                 finally { journal.finish(batch, listOf(attempt)) }
                 val tokens = attempt.usage?.let { it.inputTokens.toLong() + it.outputTokens.toLong() }
-                blocked = attempt.state == ProviderAttemptState.UNKNOWN ||
+                blocked = attempt.state in setOf(ProviderAttemptState.UNKNOWN, ProviderAttemptState.LIMIT_REACHED) ||
                     (attempt.state == ProviderAttemptState.SUCCESS && attempt.usage == null)
                 ProviderHealthResult(profile.id, status, tokens)
             }

@@ -114,6 +114,52 @@ class MultiProviderEngineTest {
         assertFalse(r.toString().contains("sensitive raw error"))
     }
 
+    @Test fun hardLimitIsTerminalAndSurvivesRestart() = runBlocking {
+        val directory = java.nio.file.Files.createTempDirectory("provider-limit").toFile()
+        try {
+            val cfg = settings(ProviderMode.FALLBACK)
+            var calls = 0
+            val resolver = ProviderResolver {
+                calls++
+                lease { throw ModelException(429, "fixture private error", code = "api_key_spend_limit_exceeded") }
+            }
+            val first = MultiProviderEngine(cfg, ProviderPermit("run", ids.toSet(), true), resolver,
+                ProviderUsageJournal(directory)).plan(snapshot)
+            assertNull(first.selected)
+            assertTrue(first.budgetBlocked)
+            assertEquals(ProviderAttemptState.LIMIT_REACHED, first.attempts.single().state)
+            assertTrue(first.usage.getValue("a").limitReached)
+            assertFalse(first.usage.getValue("a").unknownUsage)
+            assertFalse(first.toString().contains("fixture private error"))
+            val restarted = MultiProviderEngine(cfg, ProviderPermit("run", ids.toSet(), true), resolver,
+                ProviderUsageJournal(directory)).plan(snapshot)
+            assertTrue(restarted.budgetBlocked)
+            assertEquals(1, calls)
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun monthlyLimitInParallelWithholdsOtherResult() = runBlocking {
+        val r = engine(settings(ProviderMode.PARALLEL, listOf("a", "b"))) { p ->
+            lease {
+                if (p.id == "a") throw ModelException(400, "You have reached your specified workspace API usage limits")
+                turn()
+            }
+        }.plan(snapshot)
+        assertNull(r.selected)
+        assertTrue(r.budgetBlocked)
+        assertEquals(listOf(ProviderAttemptState.LIMIT_REACHED, ProviderAttemptState.SUCCESS), r.attempts.map { it.state })
+    }
+
+    @Test fun providerLimitCodesNeverRateRetry() {
+        for (code in listOf("api_key_spend_limit_exceeded", "project_spend_limit_exceeded",
+            "organization_spend_limit_exceeded", "enforced_spend_limit_reached", ModelException.PLAN_USAGE_LIMIT)) {
+            assertEquals(ProviderHealthStatus.LIMIT_REACHED, providerHealthStatus(429, null, false, code))
+            assertNull(CodingRetryPolicy.delayFor(ModelException(429, "fixture", 1000, code)))
+        }
+        assertEquals(ProviderHealthStatus.UNKNOWN, providerHealthStatus(429, null, true, "project_spend_limit_exceeded"))
+        assertEquals(ProviderHealthStatus.RATE_LIMITED, providerHealthStatus(429, null, false, "rate_limit_exceeded"))
+    }
+
     @Test fun ambiguousFailureDoesNotFallbackOrRetry() = runBlocking {
         var count = 0
         val e = engine(settings(ProviderMode.FALLBACK)) { count++; lease { throw ModelException(null, "network") } }

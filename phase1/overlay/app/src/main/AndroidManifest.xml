@@ -28,7 +28,6 @@
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <!-- Removal directives are not runtime classes; only these tombstones suppress MissingClass. -->
-    <activity android:name="com.google.android.gms.common.api.GoogleApiActivity" tools:node="remove" tools:ignore="MissingClass" />
     <activity android:name="androidx.glance.appwidget.action.ActionTrampolineActivity" tools:node="remove" tools:ignore="MissingClass" />
     <activity android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity" tools:node="remove" tools:ignore="MissingClass" />
     <receiver android:name="androidx.glance.appwidget.action.ActionCallbackBroadcastReceiver" tools:node="remove" tools:ignore="MissingClass" />

@@ -25,4 +25,27 @@ gradle.projectsEvaluated {
             out.text = rows[0] + '\n' + rows.drop(1).unique().sort().join('\n') + '\n'
         }
     }
+    // All four app plugins are declared at the root with apply false.
+    // This inventories their actual resolved buildscript classpath, separately
+    // from dependencies packaged into the Android app.
+    gradle.rootProject.tasks.register('phase0BuildPluginInventory') {
+        doLast {
+            def out = new File(System.getProperty('phase0.buildPluginsOutput'))
+            out.parentFile.mkdirs()
+            def cfg = gradle.rootProject.buildscript.configurations.getByName('classpath')
+            def result = cfg.incoming.resolutionResult
+            if (result.allDependencies.any { it instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult }) {
+                throw new GradleException('Unresolved root buildscript dependencies')
+            }
+            def rows = []
+            result.allComponents.each { component ->
+                def id = component.id
+                if (id instanceof ModuleComponentIdentifier) {
+                    rows << ['rootBuildscriptClasspath', id.group, id.module, id.version].join('\t')
+                }
+            }
+            if (rows.empty) throw new GradleException('Empty root buildscript inventory')
+            out.text = 'configuration\tgroup\tmodule\tversion\n' + rows.unique().sort().join('\n') + '\n'
+        }
+    }
 }

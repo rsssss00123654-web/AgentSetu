@@ -1,8 +1,16 @@
 name: Experimental mobile AI agent
 
 on:
-  push:
-    branches: ['feat/mobile-ai-agent', 'feat/unified-ai-provider-engine']
+  pull_request:
+    paths:
+      - 'vendor/openphoneuse/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES'
+      - 'phase1/**'
+      - 'scripts/phase1/**'
+      - 'scripts/mobileagent/**'
+      - 'scripts/mobiletest/**'
+      - '.github/workflows/mobileagent-preview.yml'
   workflow_dispatch:
 
 permissions:
@@ -10,7 +18,8 @@ permissions:
 
 concurrency:
   group: mobileagent-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep an in-flight build as evidence; GitHub can coalesce queued revisions.
+  cancel-in-progress: false
 
 jobs:
   mobileagent:
@@ -20,12 +29,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: joungminsung/OpenPhoneUse
-          ref: de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
-          path: baseline
-          persist-credentials: false
+      - name: Prepare verified vendored Android baseline
+        run: python3 scripts/phase1/vendored_baseline.py prepare baseline
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -51,6 +56,7 @@ jobs:
           python3 scripts/mobileagent/check_manifest.py baseline/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
       - name: Record test totals and APK checksum
         run: |
+          set -o pipefail
           python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest | tee -a "$GITHUB_STEP_SUMMARY"
           sha256sum baseline/app/build/outputs/apk/debug/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload test reports (no APK distribution)

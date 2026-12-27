@@ -2,6 +2,8 @@ package com.phoneuse.coding
 
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class HostContractTest {
     private val scope = HostScope("fixture/repo","feat/fixture","fixture-model",false)
@@ -35,6 +37,23 @@ class HostContractTest {
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(paused=true)).validate() }
         assertThrows(IllegalArgumentException::class.java) { HostStatus(scope,complete.copy(estimatedBudgetMicros=10,estimatedMicros=11)).validate() }
     }
+    @Test fun contextReceiptRequiresExactApprovedContextAndHostRoute() {
+        val context = "Owner context: fixture instructions"
+        val digest = HostProofProtocol.sha256(context.toByteArray(Charsets.UTF_8))
+        val running = job.copy(automatic=true, plannerMode="HOST", maxTasks=3, loopPhase="PRECHECK",
+            state="RUNNING", projectContextSha256=digest)
+        val payload = buildJsonObject { put("id", running.id); put("projectContext", context); put("projectContextApproved", true) }
+        HostStatus(scope, running).validate().validateRequestReceipt("auto", payload)
+        assertThrows(IllegalArgumentException::class.java) {
+            HostStatus(scope, running.copy(projectContextSha256="f".repeat(64))).validateRequestReceipt("auto", payload)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HostStatus(scope, running.copy(plannerMode="PROJECT_RELAY")).validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HostStatus(scope, running.copy(id="00000000-0000-0000-0000-000000000002")).validateRequestReceipt("auto", payload)
+        }
+    }
     @Test fun onlyExactChatGptConversationOriginsAccepted() {
         assertTrue(validProjectConversation("https://chatgpt.com/g/g-p-fixture/c/conversation-id"))
         assertTrue(validProjectConversation("https://chatgpt.com/c/conversation-id"))
@@ -47,6 +66,30 @@ class HostContractTest {
         assertThrows(IllegalArgumentException::class.java) { scope.copy(branch="main").validate() }
         assertThrows(IllegalArgumentException::class.java) { scope.copy(branch="feat/../main").validate() }
     }
+    @Test fun approvedPathsRejectReservedOrUnexpectedWrites() {
+        assertTrue(HostPathPolicy.validRoots(listOf("app", "README.md")))
+        assertFalse(HostPathPolicy.validRoots(listOf(".github")))
+        assertFalse(HostPathPolicy.contains("app/.env.local", listOf("app")))
+        assertFalse(HostPathPolicy.contains("app2/file.kt", listOf("app")))
+        assertTrue(HostPathPolicy.contains("app/file.kt", listOf("app")))
+    }
+
+    @Test fun hostSessionRejectsInvalidTokenAndTtl() {
+        val scope = HostScope("owner/repo", "feat/test", "model", false)
+        assertEquals(scope, HostSession("a".repeat(43), 900, scope).validate().scope)
+        assertThrows(IllegalArgumentException::class.java) { HostSession("bad", 900, scope).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostSession("a".repeat(43), 0, scope).validate() }
+        assertThrows(IllegalArgumentException::class.java) { HostSession("a".repeat(43), 3601, scope).validate() }
+    }
+
+    @Test fun deviceProofCanonicalVectorMatchesPythonHost() {
+        val expected = listOf("agentsetu-device-v1", "POST", "/v1/status",
+            "66d34fba71f8f450f7e45598853e53bfc23bbd129027cbb131a2f4ffd7878cd0",
+            "0".repeat(32), "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a").joinToString("\n")
+        assertEquals(expected, HostProofProtocol.canonical("POST", "/v1/status", "a".repeat(43),
+            "0".repeat(32), "{}".toByteArray()).toString(Charsets.US_ASCII))
+    }
+
     @Test fun hostUrlRejectsCleartextCredentialsAndPath() {
         val token = "x".repeat(43)
         assertThrows(IllegalArgumentException::class.java) { HostClient("http://example.invalid",token) }

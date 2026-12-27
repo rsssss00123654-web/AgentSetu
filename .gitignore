@@ -20,7 +20,14 @@ local.properties
 keystore.properties
 credentials.json
 secrets.properties
+# Python bytecode
+__pycache__/
+*.pyc
 # Local logs and OS files
 *.log
 .DS_Store
 Thumbs.db
+
+# Generated Android working copies
+/baseline/
+/.agentsetu-build/

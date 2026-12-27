@@ -4,7 +4,7 @@ Google Cloud VM and authenticated verification are deferred by the owner. This i
 
 ## Upstream reuse
 
-A reproducible overlay is committed rather than duplicating the full upstream tree. Materialization requires a clean checkout at the reviewed SHA, overlays AgentSetu source and changes app identity, launcher, manifest, credential key naming and upstream identity assertions. Upstream copyright/license remains intact; AgentSetu's license is copied separately. The checkout is disposable; no upstream push. Direct vendoring/history import remains a deliberate alternative, not completed here.
+The complete pinned Android build subtree is vendored under `vendor/openphoneuse/`. A local verifier hashes every Git tree entry and rejects tampered content, modes, or nonregular entries before copying to a new build directory. Materialization overlays AgentSetu source and changes app identity, launcher, manifest, credential key naming and upstream identity assertions. Upstream copyright/license remains intact; AgentSetu's license is copied separately. The generated checkout is disposable; no upstream push. A pristine external checkout at the historical exact pin remains supported for baseline audit.
 
 The independent Compose launcher does not initialize PhoneUseApp/AppGraph. It requests no network or accessibility permissions. Explicit manifest removals and a CI merged-manifest allowlist fail closed on unexpected permissions or components. Dormant upstream code/dependencies still compile; pruning and full dependency/asset/security review are required before distribution.
 
@@ -29,14 +29,26 @@ Review CI on the exact PR head before treating the gate as passed. The first sli
 In a fresh disposable checkout with JDK 17 / Android 37.0:
 
 ```bash
-git clone https://github.com/joungminsung/OpenPhoneUse.git baseline
-git -C baseline checkout de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
-bash scripts/phase1/materialize.sh baseline
-cd baseline
-./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+bash scripts/build_android.sh offline baseline
+# Or choose mobiletest or mobileagent instead of offline and a fresh build directory.
+# The generated Gradle project contains app/ and gradlew.
 ```
 
-Do not materialize over a changed upstream working copy. Internal upstream package namespace is retained for reuse. The app does not distribute APKs in CI.
+Run the report-gate fixtures without the Android toolchain (from the AgentSetu repository root):
+
+```bash
+python3 -m unittest discover -s scripts/phase1 -v
+```
+
+These synthetic XML fixtures test the report validator. To verify actual Gradle test results after building, run from the AgentSetu root:
+
+```bash
+python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest
+```
+
+Missing reports, incomplete executed suites or failed tests remain a hard failure. Fixtures do not substitute for real reports.
+
+Do not materialize over a changed upstream working copy, the vendored source, or an existing generated checkout. Gradle distribution, Android SDK and dependencies may still need downloading; self-contained source does not mean an offline dependency cache. Internal upstream package namespace is retained for reuse. The app does not distribute APKs in CI.
 
 ## Boundaries
 
@@ -55,3 +67,21 @@ The full unit tests, lint, APK build, manifest check and dependency inventory
 remain unchanged and must pass independently. No plugin version, repository,
 upstream pin, test, or permission was changed. The retry behavior itself has
 four offline fake-Gradle fixture tests in Phase 4 preflight.
+
+
+Repeated CI Compose plugin marker resolution failures motivated an exact Gradle
+`pluginManagement.resolutionStrategy` mapping from the pinned plugin ID/version
+2.5.0 to [the official implementation artifact](https://central.sonatype.com/artifact/org.jetbrains.kotlin/compose-compiler-gradle-plugin/2.5.0).
+No version or repository is changed, and the narrowly scoped preflight retry still
+fails closed when the implementation cannot resolve. This mapping uses the
+[documented Gradle plugin resolution mechanism](https://docs.gradle.org/current/userguide/publishing_gradle_plugins.html).
+
+
+Generated builds verify the pinned 9.9.4 wrapper JAR SHA-256 against
+[Gradle's independent release checksum list](https://gradle.org/release-checksums/)
+and set the official distribution ZIP SHA-256 in wrapper properties. This
+protects fresh downloads; Gradle does not reverify an already unpacked
+distribution. Use an isolated trusted Gradle home. The historical vendor tree
+remains byte-identical.
+
+Gradle plugin preflight retries only the exact pinned Compose resolution failure, with refreshed dependencies, a fresh daemon process and informational repository diagnostics. Generated settings exclude Kotlin compiler-plugin coordinates from Google Maven while retaining the canonical official Maven Central and Gradle Plugin Portal; no untrusted mirror, version substitution or checksum bypass is used. A failed resolution is not a successful build.

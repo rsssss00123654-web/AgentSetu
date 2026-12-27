@@ -1,12 +1,19 @@
 name: AgentSetu Core release
 
 on:
-  push:
-    branches: ['feat/core-permission-hardening']
   pull_request:
     branches: ['main']
     paths:
+      - 'vendor/openphoneuse/**'
       - 'scripts/release/**'
+      - 'scripts/mobileagent/**'
+      - 'scripts/mobiletest/**'
+      - 'scripts/phase1/**'
+      - 'scripts/phase4/**'
+      - 'scripts/phase0/dependency_inventory.init.gradle'
+      - 'docs/audit/evidence/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES'
       - '.github/workflows/core-release.yml'
       - 'phase1/overlay/**'
   workflow_dispatch:
@@ -34,12 +41,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: joungminsung/OpenPhoneUse
-          ref: de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
-          path: baseline
-          persist-credentials: false
+      - name: Prepare verified vendored Android baseline
+        run: python3 scripts/phase1/vendored_baseline.py prepare baseline
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -62,6 +65,8 @@ jobs:
         run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleRelease --console=plain
       - name: Verify stable manifest
         run: python3 scripts/mobiletest/check_manifest.py baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml --core
+      - name: Audit actual unsigned release dependencies and packaged notices
+        run: bash scripts/phase4/audit_release_candidate.sh baseline release-evidence
       - name: Stage unsigned candidate
         shell: bash
         run: |
@@ -86,6 +91,7 @@ jobs:
         with:
           name: stable-test-evidence
           path: |
+            release-evidence/
             baseline/app/build/test-results/testDebugUnitTest/
             baseline/app/build/reports/lint-results-*.*
             baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml

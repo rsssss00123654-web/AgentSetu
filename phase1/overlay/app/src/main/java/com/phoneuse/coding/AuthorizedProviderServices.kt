@@ -6,6 +6,7 @@ import com.phoneuse.app.ModelProviders
 import com.phoneuse.app.SettingsStore
 import com.phoneuse.auth.PlanAuth
 import com.phoneuse.auth.PlanLogin
+import com.phoneuse.auth.PlanRegistration
 import com.phoneuse.auth.PlanStore
 import com.phoneuse.auth.PlanTokenClient
 import com.phoneuse.auth.PlanTokens
@@ -28,6 +29,15 @@ internal fun planStatus(tokens: PlanTokens?, now: Long): PlanStatus = when {
     else -> PlanStatus.READY
 }
 
+/** Opaque local selection; never expose registration client IDs or tokens to Compose. */
+internal data class PlanAccountChoice(val key: String, val label: String)
+
+internal fun planAccountChoices(registrations: List<PlanRegistration>): List<PlanAccountChoice> =
+    registrations.mapIndexed { index, registration ->
+        PlanAccountChoice(HostProofProtocol.sha256(registration.clientId.toByteArray()),
+            "Registered account ${index + 1}")
+    }
+
 internal class AuthorizedPlanSession private constructor(
     private val store: PlanStore,
     private val auth: PlanAuth,
@@ -37,10 +47,22 @@ internal class AuthorizedPlanSession private constructor(
     suspend fun status(now: Long = System.currentTimeMillis() / 1000): PlanStatus =
         planStatus(store.load(), now)
 
-    suspend fun signIn(openBrowser: (String) -> Unit): PlanStatus = guard.withLock {
+    suspend fun accounts(): List<PlanAccountChoice> = guard.withLock {
+        planAccountChoices(store.registrations())
+    }
+
+    suspend fun signIn(accountKey: String?, openBrowser: (String) -> Unit): PlanStatus = guard.withLock {
+        // A null selection is an explicit new account registration, not an implicit
+        // repeat of dynamic registration for a previously authorized account.
+        val saved = store.registrations()
+        val account = accountKey?.let { key ->
+            saved.singleOrNull { HostProofProtocol.sha256(it.clientId.toByteArray()) == key }
+                ?: error("Registration selection is no longer available")
+        }
+        val hint = store.load()?.takeIf { account != null && it.clientId == account.clientId }?.idToken
         // Upstream PlanLogin handles app-owned registration, PKCE, state, nonce,
         // token validation and loopback cleanup. No browser automation/token copying.
-        val t = login.login(openBrowser = openBrowser)
+        val t = login.login(account = account, idTokenHint = hint, openBrowser = openBrowser)
         if (!t.canUsePlan) PlanStatus.NO_PLAN_SCOPE else status()
     }
 

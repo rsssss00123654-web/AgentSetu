@@ -1,6 +1,6 @@
-# Codex / GitHub host (mobile-test only)
+# Codex / GitHub host (experimental Android variants)
 
-The Android test build has an optional **Codex / GitHub execution host** screen. It connects to a single owner-operated HTTPS host and shows the preconfigured repository, feature branch, model, task identity, changed paths, evidence fingerprint and test exit status. The owner can submit a task, refresh the durable host status after reconnect, stop a running process, read a bounded diff preview, request one correction for reviewed evidence or approve a feature-branch commit and push. No main-branch write, force-push, automatic pull request merge, deployment, generic shell RPC or account-token transfer is implemented.
+The Mobile Test, Mobile Agent and Core test builds have an optional **Codex / GitHub execution host** screen. It connects to a single owner-operated HTTPS host and shows the preconfigured repository, feature branch, model, task identity, changed paths, evidence fingerprint and test exit status. The owner can submit a task, refresh the durable host status after reconnect, stop a running process, read a bounded diff preview, request one correction for reviewed evidence or approve a feature-branch commit and push. No main-branch write, force-push, automatic pull request merge, deployment, generic shell RPC or account-token transfer is implemented. All real write requests require explicit scoped approval, and the host rejects unstaged-change evidence outside approved paths or unexpected staging. A correction cannot expand the prior approved scope.
 
 This is a noninteractive Codex CLI route (separate supported host login), not the app-server probe. It recognizes exactly `codex-cli 0.172.0-alpha.2` and the experimental compatibility candidate `codex-cli 0.177.4`; all other versions are blocked. The newer route uses `--strict-config` and retains the existing sandbox/approval restrictions. The owner supplied a successful read-only JSONL smoke test with a tagged final answer and usage counters; this does not verify workspace-write, legacy security settings or end-to-end host operation. Before live coding, confirm the installed version and native sandbox behavior on a disposable host. If strict configuration fails, stop; do not bypass it. See [Codex noninteractive mode](https://developers.openai.com/codex/noninteractive) and [authentication](https://developers.openai.com/codex/auth). The CLI, real account entitlement and sandbox behavior have not been verified on the owner's host. All tests here use fake CLI output and fake remote push; Git checkout/status/diff/staging/commit are exercised in disposable local fixtures.
 
@@ -8,8 +8,8 @@ This is a noninteractive Codex CLI route (separate supported host login), not th
 
 1. Use a dedicated compatible Linux computer or VM with no unrelated data or secrets. Neither a VM nor this host is needed for direct AI chat. Create a dedicated host user, a disposable Git clone and an existing feature branch (prefix feat/, fix/, chore/, docs/ or test/). Verify the origin is exactly `https://github.com/OWNER/REPO.git` for fetch and push; no embedded credentials or alternate push URL. Start from a clean workspace. Do not use a production repo for the first live test.
 2. Install the reviewed Codex CLI and separately sign in as the owner with its supported host login. Use a private, dedicated CODEX_HOME outside the workspace. For example, run `CODEX_HOME=/absolute/private/codex-home codex login --device-auth` if the installed version and account permit it. No Android account tokens are copied to the host. Review native workspace-write/no-network sandbox enforcement before executing any real task.
-3. Configure an absolute, trusted test-runner executable outside the repo. **The host invokes it directly as its OS user** with a fixed argv, and it must provide its own isolation for repository tests (e.g. a separately reviewed container/sandbox with no credentials, no network and appropriate workspace restrictions). Neither a prompt nor the mobile client can choose arbitrary executable/flags. Never run unknown repository tests with access to real credentials. Tests are a check, not an independent reviewer or security proof.
-4. Prepare a trusted TLS certificate/key for the host origin (Android platform trust, HTTPS only; no certificate bypass), use a private network/tunnel and firewall. Default bind is 127.0.0.1; connect via a trusted owner-managed tunnel or explicitly choose a permitted private interface. Never expose this preview service publicly. Generate a random bearer of at least 32 bytes locally, set `AGENTSETU_HOST_TOKEN` in the service environment without committing or logging it, and enter it on the phone for this session. The host removes the bearer from its subprocess environment. Auth and Git credential isolation still depend on the OS boundary; do not put other secrets on the VM.
+3. Configure an absolute, trusted test-runner executable outside the repo. **The host invokes it directly as its OS user** with a fixed argv, and it must provide its own isolation for repository tests (e.g. a separately reviewed container/sandbox with no credentials, no network and appropriate workspace restrictions). The host supplies a new private disposable HOME and TMPDIR to each test invocation; CODEX_HOME, account HOME, bridge token and inherited provider environment are not supplied. Global and system Git config are disabled for this subprocess. This is environment hygiene, **not filesystem, process or network isolation**: a same-UID process could still read known secret paths without a separate OS boundary. Configure required dependency caches explicitly in the isolated runner. Neither a prompt nor the mobile client can choose arbitrary executable/flags. Never run unknown repository tests with access to real credentials. Tests are a check, not an independent reviewer or security proof.
+4. Prepare a trusted TLS certificate/key for the host origin (Android platform trust, HTTPS only; no certificate bypass), use a private network/tunnel and firewall. Default bind is 127.0.0.1; connect via a trusted owner-managed tunnel or explicitly choose a permitted private interface. Never expose this preview service publicly. Generate a random owner pairing token of at least 32 bytes locally, set `AGENTSETU_HOST_TOKEN` in the service environment without committing or logging it, and enter it on the phone. The bootstrap token can only pair at `POST /v1/session`, not read or mutate tasks. The first valid pairing pins the client's P-256 public key for the service lifetime, and issues a random 15-minute bearer held in memory. Later pairing can replace a session only for that exact key; a bootstrap alone cannot enrol another device. Android creates a per-origin app-specific key in Android Keystore; all requests sign method, exact path, token hash, fresh nonce and body hash. A bearer alone cannot authorize a request. The host rejects replayed nonces and mismatched keys, and rotation preserves the bound key. Renew rotates it explicitly; disconnect revokes it if the server confirms. Re-pair the same device after expiry or uncertain rotation. To enrol a new/reinstalled device or different app variant, stop the host and start it with a fresh owner-generated bootstrap; do not reuse the old bootstrap. The host removes the owner token from its subprocess environment. Auth and Git credential isolation still depend on the OS boundary; do not put other secrets on the VM.
 5. Launch the preview manually; placeholders below must be replaced on the trusted VM (do not send credentials via chat or GitHub). Keep `--allow-push` absent for the first execution test.
 
 ```sh
@@ -23,12 +23,12 @@ python3 scripts/host/agentsetu_host.py \
   --cert /absolute/private/host-cert.pem --key /absolute/private/host-key.pem
 ```
 
-6. In the separate mobile-test build, open Execution mode → Connect to host, enter the trusted HTTPS origin and bearer, and verify exact scope/model. Submit a harmless bounded task. Confirm Codex completion, changed files and test status. View diff preview and compare full diff on host (`git diff HEAD` plus new files); if test fails or correction is needed, approve one correction. Check STOP, reconnect and duplicate/restart handling. A stopped process does not prove provider-side cancellation.
+6. In a supported Mobile Test, Mobile Agent or Core build, open Execution mode → Connect to host, enter the trusted HTTPS origin and owner pairing token, and verify exact scope/model. Use the matching updated Android APK and host script; old direct-bearer clients are intentionally refused. Submit a harmless bounded task with explicit approved file/directory prefixes (manual and automatic routes). Confirm Codex completion, changed files and test status. View diff preview and compare full diff on host (`git diff HEAD` plus new files); if test fails or correction is needed, approve one correction. Check STOP, reconnect and duplicate/restart handling. A stopped process does not prove provider-side cancellation.
 7. After reviewing native sandbox, tests, TLS and actual evidence, restart with explicit `--allow-push` only if the owner wants feature-branch publishing. Configure the host user's ordinary Git credential helper with minimal repo permission; no token is passed from the phone or given as an argument. Review the full diff, load the mobile preview and explicitly approve push. The host rechecks evidence, stages only reviewed paths, creates a commit and pushes a single non-force refspec to the configured feature branch. Check the remote on GitHub. The code does not open/merge PRs; the owner can open one on GitHub. Unknown publication results require manual inspection, not retry.
 
 ## Boundaries and recovery
 
-- TLS + bearer, strict fixed routes and bounded JSON, no redirects on mobile, no raw shell/API-token forwarding. The bearer is session-only on Android. No mobile verification or host deployment was performed during implementation.
+- TLS 1.2+ with bounded per-connection handshake workers (stalled TCP peers do not block the listener), short-lived paired bearer, strict fixed routes and bounded JSON, no redirects/retries on mobile, no raw shell/API-token forwarding. Credentials are memory-only; the host stores a hash of the active bearer. Revocation or expiry denies new requests but does not cancel an already-authorized running task. This is owner-paired, app-key-bound host authentication, not provider OAuth or hardware attestation. Android Keystore may be software-backed. The bootstrap is still a first-enrollment secret and must not be shared; after enrollment even a valid bootstrap cannot replace the pinned key. Revocation does not unpin the key. Host restart loses enrollment, sessions and replay history, so a fresh bootstrap is mandatory for new enrollment. No real-mobile verification or host deployment was performed during implementation.
 - One active job, durable SQLite submit/publish intent, UUID duplicate detection, up to 100 records, bounded output/time and max one correction tied to prior evidence. A host restart in active/publish/stop state becomes UNKNOWN. No automatic retries/resume or silent recovery; reconcile the disposable workspace and actual remote, preserve journal for audit, then explicitly start another owner-controlled session if needed.
 - Host collects changed tracked/untracked file paths and a base/content/mode SHA-256, confirms unchanged HEAD/scope and checks test exit separately from Codex's JSONL completion event. This is not a guarantee of correctness. Diff preview is explicitly fetched, may omit full binary details or be truncated, and is not stored on Android. Never include unrelated confidential files in the worktree.
 - STOP terminates the local process group and disables subsequent automatic work; orphan processes, remote completion, native sandbox, authentication and OS isolation need real acceptance. Test runner must independently isolate code. The optional automatic loop below is separately owner-started on the host; the normal offline preview and real AI chat remain separate.
@@ -40,7 +40,7 @@ python3 scripts/host/agentsetu_host.py \
 python3 -m unittest discover -s scripts/host -v
 ```
 
-CI runs fixture tests without provider/GitHub secrets. Android contract tests compile in both existing builds; the host UI is reachable only under the separate mobile-test app identity.
+CI runs fixture tests without provider/GitHub secrets. Android contract tests run in the supported Android variants; the host UI is reachable under Mobile Test, Mobile Agent and Core app identities, not the offline-only preview.
 
 
 
@@ -57,6 +57,23 @@ disabled and approval escalation forbidden. This is the supported host-model
 route, NOT orchestration of an existing ChatGPT Project/conversation or arbitrary
 provider fallback. Live CLI event shape, entitlement and native sandbox enforcement
 must be confirmed in the disposable mobile acceptance test.
+
+### Optional owner-pasted context (automatic host model, not ChatGPT Projects)
+
+An owner may explicitly choose **Supply my own project context to the automatic
+host planner/reviewer**, paste a bounded excerpt of project instructions they
+are authorized to share (3,000 characters / 6,000 UTF-8 bytes), and approve
+execution. The host rejects it without explicit context consent or when manual
+Project relay is selected. It includes the raw excerpt only as untrusted data
+in read-only planner/reviewer prompts and does not directly include it in
+developer prompts. The planner's derived task can carry relevant information,
+so do not include private records, secrets or content the model should not see.
+The host journal records only the SHA-256 fingerprint and request hash, not the
+raw excerpt; the model/provider may process it according to its own retention
+terms. The excerpt is memory-only on the phone and host, and not replayed after
+a restart. The old manual Project relay and ordinary host mode remain intact.
+This is not a live official Project connection, conversation synchronization,
+or access to ChatGPT Project history.
 
 The supervisor reserves call intent before each turn and verifies the actual
 repository, unchanged branch/HEAD, clean index, allowed changed paths and
@@ -141,3 +158,75 @@ Fixture verification: python3 -m unittest discover -s scripts/host -v
   Provider account, rate, usage event shape, and device behavior remain
   acceptance gates; no actual account or external model calls in fixture tests.
 
+
+### Owner-run live acceptance receipt (no publish)
+
+After completing setup above on a disposable host with a fresh journal and push
+disabled, run from a separate trusted checkout of AgentSetu (not the disposable
+target worktree):
+
+```sh
+python3 scripts/host/live_acceptance.py \
+  --origin https://YOUR_TRUSTED_HOST --repo OWNER/DISPOSABLE_REPO \
+  --branch feat/mobile-acceptance --model EXACT_ELIGIBLE_MODEL \
+  --goal "Add a small owner-approved text document in notes/acceptance.txt" \
+  --criteria "Document exists and contains an explanation of the acceptance test" \
+  --allow-path notes/acceptance.txt --max-tasks 2 --token-budget 100000 \
+  --owner-authorized-live
+```
+
+The explicit flag authorizes provider calls that may consume paid usage. The
+pairing token is prompted privately. Start a fresh disposable host with a new bootstrap for this probe; it cannot replace an existing phone key. The owner probe uses an ephemeral P-256 key, not an Android device attestation. Afterward restart the host with another fresh bootstrap before enrolling the actual phone.
+The probe requires exact host scope, observes bounded automatic completion,
+known usage, successful tests, scoped checkpoints and a fresh matching review
+response. It never publishes or retries an ambiguous request; inspect the host
+journal and actual worktree if interrupted. It rotates and revokes its session.
+A HOST_EVIDENCE_VERIFIED receipt is not independent proof of provider identity
+or native sandbox enforcement: the owner must confirm the official installed
+CLI, owner account and sandbox, and manually review actual changed content.
+Correction is recorded only when observed; pause/STOP/reconnect and device
+permissions are separate acceptance scenarios. Fixture tests cannot establish
+live provider or device acceptance.
+
+### Native sandbox preflight (no provider invocation)
+
+Before starting the owner host, run the installed CLI's real sandbox command in an isolated disposable directory (not the source checkout or the actual coding workspace):
+
+```sh
+python3 scripts/host/native_sandbox_preflight.py \
+  --codex /absolute/path/to/codex --probe-parent /absolute/private/disposable-dir
+```
+
+The host also runs this probe at startup before opening its HTTPS listener; there is no bypass flag. The probe uses temporary empty HOME and CODEX_HOME, verifies the supported CLI version, attempts writes to disposable paths under both read-only and workspace-write modes, and checks that a private local socket is unreachable from the sandbox. It never signs in, sends a model request, touches the actual repository, or calls any external network service. A refusal, unsupported CLI syntax, unexpected effects or incompatible native sandbox blocks acceptance; do not disable or bypass the sandbox. Passing is only evidence about this limited probe: separately verify the actual noninteractive execution configuration, sandbox behavior and owner account entitlement.
+
+The implementation environment advertised the supported CLI version 0.172.0-alpha.2 but the native runtime refused the probe (bubblewrap could not create a network namespace route socket). No live execution was attempted there. Owner-host sandbox acceptance is still open.
+
+### Official app OAuth and project boundaries
+
+The Android variants use AgentSetu's actual dynamic registration name, stable encrypted host ID, system-browser OAuth, PKCE/state/nonce and validated ID token. Returning account selection reuses its saved issued client ID; a separate explicit action adds a different account/workspace. The Manage usage button opens the provider's official settings. No provider login was executed in fixtures. See [registration and sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions) and [preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Sign in with ChatGPT's plan scope does not grant access to existing ChatGPT conversations or Projects, and its preview rejects max_output_tokens; do not use private chat APIs, copy account tokens, or claim a hard provider cap through that route. Existing Project relay stays distinct from autonomous host execution.
+
+### Provider request allocation
+
+For the ordinary OpenAI API-key text route, AgentSetu divides the configured observed-token limit by the maximum reserved call count. It uses the official input-token count endpoint on the same model/input/instructions/tools and sends a bounded max_output_tokens value only when the allocation has at least 16 output tokens left. Missing/invalid counts, insufficient allocation or unsupported request parameters block the generation; there is no fallback that strips the cap. The output cap is at most 4096 per call. This is a conservative per-request allocation and provider output limit, not an actual-dollar billing guarantee or a hard cap across mixed providers. ChatGPT plan requests must omit the field and use the provider's own app usage settings; the Codex CLI still has its separate reported-usage guard. No live API request has yet been run against owner credentials. See [OpenAI token counting](https://developers.openai.com/api/docs/guides/token-counting).
+
+
+The ordinary Claude API-key text route uses the same conservative per-call allocation, calls the [official token count endpoint](https://platform.claude.com/docs/en/build-with-claude/token-counting) on the same model/system/messages, and sets provider `max_tokens` to at most 4096 after reserving estimated input plus the greater of 64 tokens and 10% headroom. Counting is explicitly estimated by Anthropic, so actual input can differ; this is an output ceiling, not an exact total-token or dollar ceiling. No caching/search/tools, automatic continuation, adaptive option retry, or SDK retry is enabled on this bounded route. Failed preflight blocks generation. Fixtures are not live provider acceptance.
+
+
+The fixed official Groq and Cerebras endpoints use `max_completion_tokens`; DeepSeek and OpenRouter use `max_tokens`. Each request reserves an output-only allocation (16–4096, no larger than the configured observed budget divided by reserved calls). This is not an input or total-token cap. It does not silently drop unsupported parameters or retry generation. OpenRouter requires parameter-compatible routes and disables provider fallback. A reported total larger than prompt + completion is counted conservatively; inconsistent or overflowing counts are unknown. Other compatible endpoints do not inherit these caps. See [Groq](https://console.groq.com/docs/api-reference), [Cerebras](https://inference-docs.cerebras.ai/capabilities/reasoning), [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) and [OpenRouter routing](https://openrouter.ai/docs/guides/routing/provider-selection).
+
+### Provider-side monthly spend stops
+
+An optional saved OpenRouter profile policy checks the official [current-key metadata](https://openrouter.ai/docs/api_reference/limits) before each generation using the existing ordinary inference key. A positive finite key limit and remaining amount, explicit BYOK inclusion, and a non-management/non-provisioning key are required. Missing, exhausted, invalid or inaccessible metadata blocks the turn without generation. The default remains off for existing profiles. The read-only check does not create or change billing settings, reserve credits atomically, or protect against other callers, reset windows or provider-side overshoot. Configure the dedicated cap in [OpenRouter key settings](https://openrouter.ai/settings/keys); no owner API access was performed.
+
+The official [OpenAI API spend-limit controls](https://developers.openai.com/api/docs/guides/spend-limits)
+can enforce monthly organization, project or key limits when available, with a
+short propagation delay and possible overshoot. [Claude spend limits](https://platform.claude.com/docs/en/api/rate-limits)
+can stop requests at configured monthly organization/workspace limits.
+AgentSetu links to the owner-managed dashboards, never handles an Admin API
+key or changes billing. The normal inference credential cannot prove the
+owner's configured cap or actual invoice. Known explicit provider spend/plan
+limit responses stop the current routing run, persist a terminal usage-ledger
+entry, and never trigger automatic retry or fallback to another paid provider.
+A parallel batch may have already sent other requests; no undo is claimed.
+A new explicitly authorized run is possible after the owner reviews billing.

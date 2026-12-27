@@ -1,6 +1,6 @@
 AgentSetu — third-party notices
 
-The repository contains an offline source overlay. The materializer fetches the pinned upstream source and preserves its LICENSE in the build checkout; transitive dependencies are resolved by Gradle. See docs/audit/phase0-results.md for the audited dependency inventory and outstanding license questions.
+The repository contains an AgentSetu source overlay plus the exact pinned OpenPhoneUse Android build subtree under `vendor/openphoneuse/`. Its original MIT LICENSE is committed at `vendor/openphoneuse/LICENSE` and preserved in each generated build checkout; transitive dependencies are resolved by Gradle. Upstream artwork is replaced during AgentSetu materialization. See docs/audit/phase0-results.md for the audited dependency inventory and outstanding license questions.
 
 Pinned upstream:
 OpenPhoneUse — https://github.com/joungminsung/OpenPhoneUse

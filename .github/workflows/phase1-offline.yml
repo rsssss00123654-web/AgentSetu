@@ -3,6 +3,9 @@ name: Phase 1 offline preview
 on:
   pull_request:
     paths:
+      - 'vendor/openphoneuse/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES'
       - 'phase1/**'
       - 'scripts/phase1/**'
       - 'scripts/phase4/**'
@@ -16,9 +19,19 @@ permissions:
 
 concurrency:
   group: phase1-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep an in-flight build as evidence; GitHub can coalesce queued revisions.
+  cancel-in-progress: false
 
 jobs:
+  summary-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test JUnit summary gate without Android SDK
+        run: python3 -m unittest discover -s scripts/phase1 -v
   offline:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -26,12 +39,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: joungminsung/OpenPhoneUse
-          ref: de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
-          path: baseline
-          persist-credentials: false
+      - name: Prepare verified vendored Android baseline
+        run: python3 scripts/phase1/vendored_baseline.py prepare baseline
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -58,17 +67,50 @@ jobs:
         run: ./gradlew -I "$GITHUB_WORKSPACE/scripts/phase0/dependency_inventory.init.gradle" -Dphase0.output="$RUNNER_TEMP/agentsetu-resolved.tsv" :app:phase0DependencyInventory --console=plain
       - name: Compare resolved dependencies against reviewed pin
         run: |
+          set -o pipefail
           mkdir -p release-evidence
           cp "$RUNNER_TEMP/agentsetu-resolved.tsv" release-evidence/resolved.tsv
           python3 scripts/phase4/release_checks.py dependencies docs/audit/evidence/resolved-dependencies.tsv release-evidence/resolved.tsv docs/audit/evidence/pom-license-inventory.json docs/audit/evidence/missing-pom-crosscheck.json | tee release-evidence/dependencies.json
       - name: Record offline test totals and artifact checksum
         run: |
+          set -o pipefail
           python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest | tee -a "$GITHUB_STEP_SUMMARY"
           shopt -s nullglob
           apks=(baseline/app/build/outputs/apk/debug/*.apk)
           test "${#apks[@]}" -eq 1
           python3 scripts/phase4/release_checks.py apk "${apks[0]}" "$GITHUB_SHA" | tee release-evidence/apk.json
           sha256sum "${apks[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/phase4/apk_notices.py "${apks[0]}" baseline/app/build/generated/aboutLibraries/debug/res/raw/aboutlibraries.json baseline/app/src/main/res/raw | tee release-evidence/apk-notices.json
+      - name: Collect current exact-version POM licenses and generated notices
+        if: ${{ !cancelled() && hashFiles('release-evidence/resolved.tsv') != '' }}
+        run: |
+          set -o pipefail
+          python3 scripts/phase4/dependency_licenses.py release-evidence/resolved.tsv "${GRADLE_USER_HOME:-$HOME/.gradle}" > release-evidence/current-pom-licenses.json
+          find baseline/app/build -type f -name 'aboutlibraries.json' -print0 | while IFS= read -r -d '' file; do
+            dest="release-evidence/notice-evidence/$file"
+            mkdir -p "$(dirname "$dest")"
+            cp "$file" "$dest"
+          done
+      - name: Query OSV for actual candidate dependencies
+        # Public Maven coordinates only, no credentials. Fail on findings or incomplete results.
+        if: ${{ !cancelled() && hashFiles('release-evidence/resolved.tsv') != '' }}
+        run: |
+          set -o pipefail
+          python3 scripts/phase4/dependency_vulnerabilities.py release-evidence/resolved.tsv --allow-online-osv-query | tee release-evidence/osv.json
+      - name: Resolve actual Gradle root buildscript dependencies
+        if: ${{ !cancelled() && hashFiles('baseline/settings.gradle.kts') != '' }}
+        working-directory: baseline
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/release-evidence"
+          ./gradlew -I "$GITHUB_WORKSPACE/scripts/phase0/dependency_inventory.init.gradle" -Dphase0.buildPluginsOutput="$GITHUB_WORKSPACE/release-evidence/build-plugins.tsv" phase0BuildPluginInventory --console=plain
+      - name: Collect build plugin licenses and OSV results
+        if: ${{ !cancelled() && hashFiles('release-evidence/build-plugins.tsv') != '' }}
+        run: |
+          set -o pipefail
+          status=0
+          python3 scripts/phase4/dependency_licenses.py release-evidence/build-plugins.tsv "${GRADLE_USER_HOME:-$HOME/.gradle}" --build-plugin-inventory > release-evidence/build-plugin-licenses.json || status=1
+          python3 scripts/phase4/dependency_vulnerabilities.py release-evidence/build-plugins.tsv --build-plugin-inventory --allow-online-osv-query | tee release-evidence/build-plugin-osv.json || status=1
+          exit "$status"
       - name: Upload test reports (no APK distribution)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -33,7 +33,7 @@ private suspend fun requestPhoneStep(settings: ProviderSettings, profile: Provid
                 outcome = ProviderAttempt(profile.id, ProviderAttemptState.SUCCESS, result.value, result.usage)
                 result.value
             } catch (e: ProviderRejected) {
-                outcome = ProviderAttempt(profile.id, ProviderAttemptState.REJECTED)
+                outcome = ProviderAttempt(profile.id, if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttemptState.LIMIT_REACHED else ProviderAttemptState.REJECTED)
                 throw e
             } finally { withContext(NonCancellable) { usage.finish(batch, listOf(outcome)) } }
         } finally { lease.close() }
@@ -70,7 +70,11 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
             settings = loaded.first; apps = loaded.second
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { message = "Settings or app list unavailable." }
-        while (true) { ready = MobileAgentService.instance != null; delay(500) }
+        while (true) {
+            val connected = MobileAgentService.instance != null
+            if (ready != connected) { ready = connected; consent = false }
+            delay(500)
+        }
     }
     if (automatic) { AutomaticRelayScreen(settings, plan) { automatic = false }; return }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),

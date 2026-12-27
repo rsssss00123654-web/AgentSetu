@@ -7,6 +7,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -34,6 +37,8 @@ internal fun ProviderSettingsScreen(
     var message by remember { mutableStateOf("") }
     var usage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var planState by remember { mutableStateOf<PlanStatus?>(null) }
+    var planAccounts by remember { mutableStateOf(emptyList<PlanAccountChoice>()) }
+    val context = LocalContext.current
     var discovered by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var kind by remember { mutableStateOf(ProviderKind.OPENAI) }
     var model by remember { mutableStateOf("") }
@@ -57,7 +62,10 @@ internal fun ProviderSettingsScreen(
             maxCalls = settings.maxCalls.toString()
             maxTokens = settings.maxObservedTokens.toString()
             usage = withContext(Dispatchers.IO) { simulationUsage.summary() }
-            if (authorizedPlan != null) planState = authorizedPlan.status()
+            if (authorizedPlan != null) {
+                planState = authorizedPlan.status()
+                planAccounts = authorizedPlan.accounts()
+            }
             if (healthJournal != null) healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true; message = "Encrypted settings unavailable. Existing data was not replaced." }
@@ -128,15 +136,43 @@ internal fun ProviderSettingsScreen(
                 // composition must inject both an authorized session and browser callback.
                 if (authorizedPlan != null && openLoginBrowser != null) {
                     Text("ChatGPT session: ${planState?.name ?: "UNKNOWN"}")
-                    OutlinedButton(onClick = {
+                    fun signIn(accountKey: String?) {
                         loading = true
                         scope.launch {
-                            try { planState = authorizedPlan.signIn(openLoginBrowser) }
-                            catch (e: CancellationException) { throw e }
+                            try {
+                                planState = authorizedPlan.signIn(accountKey, openLoginBrowser)
+                                planAccounts = authorizedPlan.accounts()
+                            } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { message = "Sign-in could not be verified." }
                             finally { loading = false }
                         }
-                    }) { Text("Sign in with ChatGPT") }
+                    }
+                    planAccounts.forEach { account ->
+                        OutlinedButton(onClick = { signIn(account.key) }) {
+                            Text("Continue with ChatGPT · ${account.label}")
+                        }
+                    }
+                    OutlinedButton(onClick = { signIn(null) }) {
+                        Text(if (planAccounts.isEmpty()) "Continue with ChatGPT" else "Register a different ChatGPT account/workspace")
+                    }
+                    OutlinedButton(onClick = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://chatgpt.com/settings/usage"))) }
+                        catch (_: Exception) { message = "Open ChatGPT usage settings manually." }
+                    }) { Text("Manage ChatGPT plan usage and limits") }
+                    Text("OpenAI API key: input pre-count and capped output. Claude API key: estimated input count with headroom and capped output. Groq, Cerebras, DeepSeek and OpenRouter: capped output only; input is observed after the call. ChatGPT plan and other routes use reported usage. No guaranteed dollar ceiling.")
+                    Text("Provider spend controls: Configure a dedicated project/key or workspace in the official console. Enforcement can lag. OpenRouter can optionally verify its per-key cap before generation; AgentSetu never changes billing rules.")
+                    OutlinedButton(onClick = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://platform.openai.com/settings/organization/limits"))) }
+                        catch (_: Exception) { message = "Open OpenAI API limits manually." }
+                    }) { Text("OpenAI API spend limits") }
+                    OutlinedButton(onClick = {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://platform.claude.com/spending/spend-limits"))) }
+                        catch (_: Exception) { message = "Open Claude spend limits manually." }
+                    }) { Text("Claude API spend limits") }
+
                     if (planState != PlanStatus.SIGNED_OUT) OutlinedButton(onClick = {
                         loading = true
                         scope.launch {
@@ -165,6 +201,18 @@ internal fun ProviderSettingsScreen(
                             Text(p.kind.label + " · " + p.model)
                             Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in: ${planState?.name ?: "not enabled"}"
                                 else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
+                            if (p.kind == ProviderKind.OPENROUTER) {
+                                Row {
+                                    Checkbox(p.requireProviderSpendCap, onCheckedChange = { checked ->
+                                        settings = settings.copy(profiles = settings.profiles.map {
+                                            if (it.id == p.id) it.copy(requireProviderSpendCap = checked) else it
+                                        })
+                                        testConfirmed = false
+                                        message = "OpenRouter cap policy changed in draft. Save to apply."
+                                    })
+                                    Text("Require verified finite OpenRouter key cap (including BYOK); stop if unverified or exhausted")
+                                }
+                            }
                             if (healthJournal != null) {
                                 Row {
                                     Checkbox(p.id in testIds, enabled = p.enabled, onCheckedChange = { checked ->
@@ -183,7 +231,7 @@ internal fun ProviderSettingsScreen(
                                     }
                                 }
                                 healthUsage[p.id]?.let { count -> Text("Probe history: ${count.attempts} attempts, ${count.observedTokens} tokens" +
-                                    if (count.unknownUsage) " · unknown usage" else "") }
+                                    (if (count.unknownUsage) " · unknown usage" else "") + (if (count.limitReached) " · provider limit reached" else "")) }
                             }
                             OutlinedButton(onClick = { toggle(p) }) { Text(if (p.enabled) "Disable model" else "Enable model") }
                             if (catalogFactory != null && p.enabled) OutlinedButton(onClick = {
@@ -219,7 +267,7 @@ internal fun ProviderSettingsScreen(
                             scope.launch {
                                 try {
                                     val results = withContext(Dispatchers.IO) {
-                                        ProviderHealthTest.run(draft, selected,
+                                        ProviderHealth.run(draft, selected,
                                             ProviderAdapterFactory(draft, authorizedPlan.modelAuth(), true), healthJournal)
                                     }
                                     health = health + results.associateBy { it.profileId }

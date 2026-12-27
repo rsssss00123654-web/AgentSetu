@@ -60,7 +60,7 @@ class SmartProviderSetupTest {
 
     @Test fun batchTestsOnlyExplicitSelectedProfileAndRecordsUsage() = runBlocking {
         val journal = ProviderUsageJournal(temp.newFolder())
-        val result = ProviderHealthTest.run(config(), listOf("b"), ProviderResolver { profile ->
+        val result = ProviderHealth.run(config(), listOf("b"), ProviderResolver { profile ->
             assertEquals(b, profile)
             lease { ModelTurn("OK", emptyList(), Usage(4, 1)) }
         }, journal)
@@ -71,12 +71,12 @@ class SmartProviderSetupTest {
 
     @Test fun rejectionThenWorkingAndLimitStopsLaterProbes() = runBlocking {
         val journal = ProviderUsageJournal(temp.newFolder())
-        val result = ProviderHealthTest.run(config(), listOf("a", "b"), ProviderResolver { profile ->
+        val result = ProviderHealth.run(config(), listOf("a", "b"), ProviderResolver { profile ->
             if (profile == a) lease { throw ModelException(403, "paid model") }
             else lease { ModelTurn("OK", emptyList(), Usage(4, 1)) }
         }, journal)
         assertEquals(listOf(ProviderHealthStatus.PAID_ONLY, ProviderHealthStatus.WORKING), result.map { it.status })
-        val limited = ProviderHealthTest.run(config(1), listOf("a", "b"), ProviderResolver {
+        val limited = ProviderHealth.run(config(1), listOf("a", "b"), ProviderResolver {
             lease { ModelTurn("OK", emptyList(), Usage(1, 1)) }
         }, journal)
         assertEquals(listOf(ProviderHealthStatus.WORKING, ProviderHealthStatus.NOT_TESTED), limited.map { it.status })
@@ -84,7 +84,7 @@ class SmartProviderSetupTest {
 
     @Test fun unknownUsageStopsRemainingBatch() = runBlocking {
         var resolved = 0
-        val result = ProviderHealthTest.run(config(), listOf("a", "b"), ProviderResolver {
+        val result = ProviderHealth.run(config(), listOf("a", "b"), ProviderResolver {
             resolved++
             lease { ModelTurn("OK", emptyList(), null) }
         }, ProviderUsageJournal(temp.newFolder()))
@@ -94,7 +94,7 @@ class SmartProviderSetupTest {
 
     @Test fun maintenanceIsDiagnosticButNotSafeToContinue() = runBlocking {
         var resolved = 0
-        val result = ProviderHealthTest.run(config(), listOf("a", "b"), ProviderResolver {
+        val result = ProviderHealth.run(config(), listOf("a", "b"), ProviderResolver {
             resolved++
             lease { throw ModelException(503, "scheduled maintenance") }
         }, ProviderUsageJournal(temp.newFolder()))
