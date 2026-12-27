@@ -456,6 +456,10 @@ def main():
     host = Host(a.workspace,a.repo,a.branch,a.codex,a.codex_home,a.model,a.state_dir,json.loads(a.test_argv),
                 a.allow_push,a.timeout)
     try:
+        # Actual native CLI sandbox probe with a separate empty temporary home.
+        # It does not access the owner's account or actual worktree.
+        from native_sandbox_preflight import run_preflight
+        run_preflight(host.codex, host.state_dir)
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.minimum_version = ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(a.cert,a.key)

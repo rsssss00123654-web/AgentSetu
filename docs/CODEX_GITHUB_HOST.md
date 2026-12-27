@@ -1,6 +1,6 @@
-# Codex / GitHub host (mobile-test only)
+# Codex / GitHub host (experimental Android variants)
 
-The Android test build has an optional **Codex / GitHub execution host** screen. It connects to a single owner-operated HTTPS host and shows the preconfigured repository, feature branch, model, task identity, changed paths, evidence fingerprint and test exit status. The owner can submit a task, refresh the durable host status after reconnect, stop a running process, read a bounded diff preview, request one correction for reviewed evidence or approve a feature-branch commit and push. No main-branch write, force-push, automatic pull request merge, deployment, generic shell RPC or account-token transfer is implemented. All real write requests require explicit scoped approval, and the host rejects unstaged-change evidence outside approved paths or unexpected staging. A correction cannot expand the prior approved scope.
+The Mobile Test, Mobile Agent and Core test builds have an optional **Codex / GitHub execution host** screen. It connects to a single owner-operated HTTPS host and shows the preconfigured repository, feature branch, model, task identity, changed paths, evidence fingerprint and test exit status. The owner can submit a task, refresh the durable host status after reconnect, stop a running process, read a bounded diff preview, request one correction for reviewed evidence or approve a feature-branch commit and push. No main-branch write, force-push, automatic pull request merge, deployment, generic shell RPC or account-token transfer is implemented. All real write requests require explicit scoped approval, and the host rejects unstaged-change evidence outside approved paths or unexpected staging. A correction cannot expand the prior approved scope.
 
 This is a noninteractive Codex CLI route (separate supported host login), not the app-server probe. It recognizes exactly `codex-cli 0.172.0-alpha.2` and the experimental compatibility candidate `codex-cli 0.177.4`; all other versions are blocked. The newer route uses `--strict-config` and retains the existing sandbox/approval restrictions. The owner supplied a successful read-only JSONL smoke test with a tagged final answer and usage counters; this does not verify workspace-write, legacy security settings or end-to-end host operation. Before live coding, confirm the installed version and native sandbox behavior on a disposable host. If strict configuration fails, stop; do not bypass it. See [Codex noninteractive mode](https://developers.openai.com/codex/noninteractive) and [authentication](https://developers.openai.com/codex/auth). The CLI, real account entitlement and sandbox behavior have not been verified on the owner's host. All tests here use fake CLI output and fake remote push; Git checkout/status/diff/staging/commit are exercised in disposable local fixtures.
 
@@ -23,7 +23,7 @@ python3 scripts/host/agentsetu_host.py \
   --cert /absolute/private/host-cert.pem --key /absolute/private/host-key.pem
 ```
 
-6. In the separate mobile-test build, open Execution mode → Connect to host, enter the trusted HTTPS origin and owner pairing token, and verify exact scope/model. Use the matching updated Android APK and host script; old direct-bearer clients are intentionally refused. Submit a harmless bounded task with explicit approved file/directory prefixes (manual and automatic routes). Confirm Codex completion, changed files and test status. View diff preview and compare full diff on host (`git diff HEAD` plus new files); if test fails or correction is needed, approve one correction. Check STOP, reconnect and duplicate/restart handling. A stopped process does not prove provider-side cancellation.
+6. In a supported Mobile Test, Mobile Agent or Core build, open Execution mode → Connect to host, enter the trusted HTTPS origin and owner pairing token, and verify exact scope/model. Use the matching updated Android APK and host script; old direct-bearer clients are intentionally refused. Submit a harmless bounded task with explicit approved file/directory prefixes (manual and automatic routes). Confirm Codex completion, changed files and test status. View diff preview and compare full diff on host (`git diff HEAD` plus new files); if test fails or correction is needed, approve one correction. Check STOP, reconnect and duplicate/restart handling. A stopped process does not prove provider-side cancellation.
 7. After reviewing native sandbox, tests, TLS and actual evidence, restart with explicit `--allow-push` only if the owner wants feature-branch publishing. Configure the host user's ordinary Git credential helper with minimal repo permission; no token is passed from the phone or given as an argument. Review the full diff, load the mobile preview and explicitly approve push. The host rechecks evidence, stages only reviewed paths, creates a commit and pushes a single non-force refspec to the configured feature branch. Check the remote on GitHub. The code does not open/merge PRs; the owner can open one on GitHub. Unknown publication results require manual inspection, not retry.
 
 ## Boundaries and recovery
@@ -40,7 +40,7 @@ python3 scripts/host/agentsetu_host.py \
 python3 -m unittest discover -s scripts/host -v
 ```
 
-CI runs fixture tests without provider/GitHub secrets. Android contract tests compile in both existing builds; the host UI is reachable only under the separate mobile-test app identity.
+CI runs fixture tests without provider/GitHub secrets. Android contract tests run in the supported Android variants; the host UI is reachable under Mobile Test, Mobile Agent and Core app identities, not the offline-only preview.
 
 
 
@@ -170,3 +170,16 @@ CLI, owner account and sandbox, and manually review actual changed content.
 Correction is recorded only when observed; pause/STOP/reconnect and device
 permissions are separate acceptance scenarios. Fixture tests cannot establish
 live provider or device acceptance.
+
+### Native sandbox preflight (no provider invocation)
+
+Before starting the owner host, run the installed CLI's real sandbox command in an isolated disposable directory (not the source checkout or the actual coding workspace):
+
+```sh
+python3 scripts/host/native_sandbox_preflight.py \
+  --codex /absolute/path/to/codex --probe-parent /absolute/private/disposable-dir
+```
+
+The host also runs this probe at startup before opening its HTTPS listener; there is no bypass flag. The probe uses temporary empty HOME and CODEX_HOME, verifies the supported CLI version, attempts writes to disposable paths under both read-only and workspace-write modes, and checks that a private local socket is unreachable from the sandbox. It never signs in, sends a model request, touches the actual repository, or calls any external network service. A refusal, unsupported CLI syntax, unexpected effects or incompatible native sandbox blocks acceptance; do not disable or bypass the sandbox. Passing is only evidence about this limited probe: separately verify the actual noninteractive execution configuration, sandbox behavior and owner account entitlement.
+
+The implementation environment advertised the supported CLI version 0.172.0-alpha.2 but the native runtime refused the probe (bubblewrap could not create a network namespace route socket). No live execution was attempted there. Owner-host sandbox acceptance is still open.

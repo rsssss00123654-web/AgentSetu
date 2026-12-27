@@ -12,6 +12,11 @@ from http.server import ThreadingHTTPServer
 from http.client import HTTPConnection
 import sys
 
+# CI can be substantially slower than local fixtures (durable SQLite fsync + Git subprocesses).
+# Bound fixture synchronization without changing real host deadlines or assertions.
+FIXTURE_WAIT_SECONDS = 60
+
+
 class HostTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -216,7 +221,7 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.finish()["state"],"STOPPED")
         self.assertEqual(self.auto_develops,0)
     def wait_until(self,predicate):
-        deadline=time.monotonic()+5
+        deadline=time.monotonic()+FIXTURE_WAIT_SECONDS
         while time.monotonic()<deadline:
             row=self.host.status()
             if predicate(row): return row
@@ -225,7 +230,7 @@ class HostTest(unittest.TestCase):
     def test_pause_at_safe_boundary_and_resume(self):
         self.auto_mode="pause"; req=self.auto_request()
         self.host.submit(req,automatic=True)
-        self.assertTrue(self.auto_hold.wait(5))
+        self.assertTrue(self.auto_hold.wait(FIXTURE_WAIT_SECONDS))
         self.host.pause_control({"id":req["id"]},True)
         self.auto_release.set()
         row=self.wait_until(lambda r:r.get("paused"))
@@ -237,7 +242,7 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.finish()["state"],"READY_FOR_REVIEW")
     def test_paused_workspace_tamper_blocks_resume(self):
         self.auto_mode="pause"; req=self.auto_request()
-        self.host.submit(req,automatic=True); self.assertTrue(self.auto_hold.wait(5))
+        self.host.submit(req,automatic=True); self.assertTrue(self.auto_hold.wait(FIXTURE_WAIT_SECONDS))
         self.host.pause_control({"id":req["id"]},True); self.auto_release.set()
         self.wait_until(lambda r:r.get("paused"))
         (self.work/"main.txt").write_text("tampered")
@@ -245,7 +250,7 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.finish()["state"],"UNKNOWN")
     def test_stop_while_paused(self):
         self.auto_mode="pause"; req=self.auto_request()
-        self.host.submit(req,automatic=True); self.assertTrue(self.auto_hold.wait(5))
+        self.host.submit(req,automatic=True); self.assertTrue(self.auto_hold.wait(FIXTURE_WAIT_SECONDS))
         self.host.pause_control({"id":req["id"]},True); self.auto_release.set()
         self.wait_until(lambda r:r.get("paused"))
         self.host.request_stop(req["id"])
@@ -318,8 +323,8 @@ class HostTest(unittest.TestCase):
         return {"id":str(uuid.uuid4()),"repository":"owner/repo","branch":"feat/test","goal":goal,
                 "approved":True,"allowedPaths":["main.txt","new.txt"]}
     def finish(self):
-        self.host.thread.join(timeout=10)
-        self.assertFalse(self.host.thread.is_alive())
+        self.host.thread.join(timeout=FIXTURE_WAIT_SECONDS)
+        self.assertFalse(self.host.thread.is_alive(), "fixture worker did not terminate within bounded wait")
         return self.host.status()
     def tearDown(self):
         self.host.close()
