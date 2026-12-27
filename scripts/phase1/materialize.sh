@@ -178,6 +178,51 @@ for old in ('import android.Manifest\n','import android.annotation.SuppressLint\
 p.write_text(s)
 assert not any('import com.google.android.gms.' in f.read_text() for f in (r/'app/src/main/java').rglob('*.kt'))
 
+# Home-screen widgets are not registered in any AgentSetu variant. Remove
+# their UI, worker, lifecycle listener, resources and SDK, preserving the pure
+# helper implementations and regression tests in the pinned source.
+p=r/'app/build.gradle.kts';s=p.read_text()
+old='    // Home-screen widgets (widget/): Glance, and WorkManager for the Today brief\'s background refresh.\n    implementation(libs.glance.appwidget)\n    implementation(libs.glance.material3)\n'
+assert s.count(old)==1
+p.write_text(s.replace(old, '    // WorkManager remains for the independent understanding worker.\n'))
+p=r/'gradle/libs.versions.toml';s=p.read_text()
+for old in ('glance = "1.2.0"\n',
+            'glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }\n',
+            'glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }\n'):
+ assert s.count(old)==1
+ s=s.replace(old,'')
+p.write_text(s)
+widget=r/'app/src/main/java/com/phoneuse/widget'
+for name in ('AskBarWidget','BriefWork','LiveTaskWidget','MemoryWidget','QuickActionsConfigActivity',
+             'QuickAskActivity','RoutinesWidget','TodayBriefWidget','WidgetActions','WidgetSync'):
+ (widget/(name+'.kt')).unlink()
+p=widget/'WidgetUi.kt';s=p.read_text()
+start=s.index('/** Widget wording that does not depend on Glance; pure so it is testable. */')
+end=s.index('/** The glyph drawable of a tile icon. */',start)
+p.write_text('package com.phoneuse.widget\n\nimport com.phoneuse.i18n.Lang\nimport com.phoneuse.i18n.tr\nimport java.time.Instant\nimport java.time.ZoneId\nimport java.time.ZonedDateTime\nimport java.time.format.TextStyle as FormatStyle\nimport java.util.Locale\n\n'+s[start:end])
+p=widget/'QuickActionsWidget.kt';s=p.read_text()
+grid=[line.strip() for line in s.splitlines() if line.strip().startswith('fun grid(')]
+assert len(grid)==1
+p.write_text('package com.phoneuse.widget\n\n/** Pure layout helper retained for the upstream regression suite; no widget is registered. */\nobject QuickActionsWidget {\n    '+grid[0]+'\n}\n')
+p=widget/'WidgetLinks.kt';s=p.read_text()
+start=s.index('    /** Pure check behind [promptOf]:')
+end=s.index('    /** The app on the conversation',start)
+pure=s[start:end].replace('Pure check behind [promptOf]', 'Retained pure signature check')
+p.write_text('package com.phoneuse.widget\n\nimport android.content.Context\nimport android.content.Intent\nimport com.phoneuse.ui.LaunchToken\n\ndata class WidgetPrompt(val text: String, val typed: Boolean, val conversationId: Long? = null)\n\nobject WidgetLinks {\n    const val MAX_PROMPT = 1_000\n    // AgentSetu has no home-screen widget or widget prompt route.\n    fun promptOf(context: Context, intent: Intent?): WidgetPrompt? = null\n\n'+pure+'}\n')
+p=r/'app/src/main/java/com/phoneuse/app/AppGraph.kt';s=p.read_text()
+old='        // Home-screen widgets follow the runner, routines, tiles and memories from here.\n        com.phoneuse.widget.WidgetSync.start(app)\n'
+assert s.count(old)==1
+p.write_text(s.replace(old,''))
+for name in ('actions','ask','brief','live','memory','routines'):
+ (r/'app/src/main/res/xml'/('widget_'+name+'_info.xml')).unlink()
+p=r/'app/src/main/AndroidManifest.xml';s=p.read_text()
+lines=[line for line in s.splitlines(keepends=True) if 'android:name="androidx.glance.' in line or 'android:name="androidx.core.widget.RemoteViewsCompatService"' in line]
+assert len(lines)==7 and all('tools:node="remove"' in line for line in lines)
+for line in lines:
+ s=s.replace(line,'')
+p.write_text(s)
+assert not any('import androidx.glance.' in f.read_text() for f in (r/'app/src/main/java').rglob('*.kt'))
+
 # The offline preview does not have notification permission or a notification UI.
 # Disable dormant upstream posting paths rather than regranting POST_NOTIFICATIONS.
 # Assert exact pinned source snippets so an upstream update cannot silently evade the patch.
@@ -226,3 +271,9 @@ for name in ('ic_launcher_background','ic_launcher_flat','ic_launcher_monochrome
 PY
 # Preserve upstream LICENSE file untouched. Add AgentSetu's own and attribution.
 cp "$root/LICENSE" "$baseline/AGENTSETU-LICENSE"
+# The generated launcher exposes these original notices offline. Resource
+# references keep the raw texts in minified release artifacts.
+mkdir -p "$baseline/app/src/main/res/raw"
+cp "$baseline/LICENSE" "$baseline/app/src/main/res/raw/agentsetu_upstream_license.txt"
+cp "$root/LICENSE" "$baseline/app/src/main/res/raw/agentsetu_own_license.txt"
+cp "$root/THIRD_PARTY_NOTICES" "$baseline/app/src/main/res/raw/agentsetu_third_party_notices.txt"

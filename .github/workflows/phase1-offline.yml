@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'vendor/openphoneuse/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES'
       - 'phase1/**'
       - 'scripts/phase1/**'
       - 'scripts/phase4/**'
@@ -77,6 +79,7 @@ jobs:
           test "${#apks[@]}" -eq 1
           python3 scripts/phase4/release_checks.py apk "${apks[0]}" "$GITHUB_SHA" | tee release-evidence/apk.json
           sha256sum "${apks[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/phase4/apk_notices.py "${apks[0]}" baseline/app/build/generated/aboutLibraries/debug/res/raw/aboutlibraries.json baseline/app/src/main/res/raw | tee release-evidence/apk-notices.json
       - name: Collect current exact-version POM licenses and generated notices
         if: ${{ !cancelled() && hashFiles('release-evidence/resolved.tsv') != '' }}
         run: |

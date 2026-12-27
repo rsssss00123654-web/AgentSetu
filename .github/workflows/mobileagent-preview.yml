@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'vendor/openphoneuse/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES'
       - 'phase1/**'
       - 'scripts/phase1/**'
       - 'scripts/mobileagent/**'

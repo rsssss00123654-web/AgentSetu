@@ -9,6 +9,11 @@ on:
       - 'scripts/mobileagent/**'
       - 'scripts/mobiletest/**'
       - 'scripts/phase1/**'
+      - 'scripts/phase4/**'
+      - 'scripts/phase0/dependency_inventory.init.gradle'
+      - 'docs/audit/evidence/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES'
       - '.github/workflows/stable-release.yml'
       - 'phase1/overlay/**'
   workflow_dispatch:
@@ -57,6 +62,8 @@ jobs:
         run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleRelease --console=plain
       - name: Verify stable manifest
         run: python3 scripts/mobileagent/check_manifest.py baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml --stable
+      - name: Audit actual unsigned release dependencies and packaged notices
+        run: bash scripts/phase4/audit_release_candidate.sh baseline release-evidence
       - name: Stage unsigned candidate
         shell: bash
         run: |
@@ -81,6 +88,7 @@ jobs:
         with:
           name: stable-test-evidence
           path: |
+            release-evidence/
             baseline/app/build/test-results/testDebugUnitTest/
             baseline/app/build/reports/lint-results-*.*
             baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml

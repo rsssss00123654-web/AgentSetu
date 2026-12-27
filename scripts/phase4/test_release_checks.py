@@ -65,6 +65,25 @@ class ReleaseChecksTests(unittest.TestCase):
         actual.write_text(actual.read_text() + "releaseRuntimeClasspath\tcom.google.android.gms\tplay-services-base\t18.9.0\n")
         self.assertTrue(dependency_report(baseline, actual, pom, cross)["added"])
 
+    def test_only_exact_glance_pruning_is_accepted(self):
+        configs = ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")
+        actual = self.inventory("actual")
+        common = actual.read_text()
+        coords = [("androidx.glance", n, "1.2.0") for n in (
+            "glance", "glance-appwidget", "glance-appwidget-external-protobuf",
+            "glance-appwidget-proto", "glance-material3")]
+        coords.append(("androidx.core", "core-remoteviews", "1.1.0"))
+        retained = "".join(f"{c}\tandroidx.work\twork-runtime\t2.12.0\n" for c in configs)
+        actual.write_text(common + retained)
+        baseline = self.write("baseline", common + retained + "".join(
+            f"{c}\t{g}\t{m}\t{v}\n" for c in configs for g,m,v in coords))
+        pom, cross = self.write("pom", "[]"), self.write("cross", "[]")
+        report = dependency_report(baseline, actual, pom, cross)
+        self.assertFalse(report["added"] or report["removed"])
+        self.assertEqual(len(report["planned_pruned_rows"]), 18)
+        actual.write_text(common)
+        self.assertEqual(len(dependency_report(baseline, actual, pom, cross)["removed"]), 3)
+
     def test_only_exact_jackson_upgrade_is_accepted(self):
         configs = ("debugRuntimeClasspath", "releaseRuntimeClasspath", "debugUnitTestRuntimeClasspath")
         common = self.inventory("common").read_text()

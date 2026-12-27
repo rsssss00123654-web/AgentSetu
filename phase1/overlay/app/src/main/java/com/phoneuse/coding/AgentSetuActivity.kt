@@ -32,6 +32,7 @@ class AgentSetuActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var providers by remember { mutableStateOf(false) }
+                var licenses by remember { mutableStateOf(false) }
                 var chat by remember { mutableStateOf(false) }
                 var host by remember { mutableStateOf(false) }
                 var executionModes by remember { mutableStateOf(false) }
@@ -47,6 +48,7 @@ class AgentSetuActivity : ComponentActivity() {
                 val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest" || mobileAgent || core
                 val active = plan
                 when {
+                    licenses -> AgentSetuLicensesScreen { licenses = false }
                     providers -> ProviderSettingsScreen(providerStore, simulationUsage,
                         authorizedPlan = active,
                         catalogFactory = active?.let { session -> { settings: ProviderSettings -> ModelDiscovery.prepare(settings, session, true) } },
@@ -109,7 +111,8 @@ class AgentSetuActivity : ComponentActivity() {
                         } else null,
                         enqueueBackground = if (mobileTest && active != null) { snapshot ->
                             BackgroundMockExecution.enqueue(this, snapshot, deviceVerified = true)
-                        } else null
+                        } else null,
+                        openLicenses = { licenses = true }
                     ) { providers = true }
                 }
             }
@@ -121,6 +124,7 @@ class AgentSetuActivity : ComponentActivity() {
 private fun WorkflowScreen(controller: CoroutineWorkflowController,
     mobileTestControls: (@Composable () -> Unit)? = null,
     enqueueBackground: ((WorkflowSnapshot) -> Unit)? = null,
+    openLicenses: () -> Unit,
     openProviders: () -> Unit) {
     var repository by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("main") }
@@ -185,6 +189,7 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("AgentSetu", style = MaterialTheme.typography.headlineMedium)
             Text("Local coding workflow — simulation only", color = MaterialTheme.colorScheme.primary)
+            OutlinedButton(enabled = !busy && !stopping && (state == null || state?.terminal == true), onClick = openLicenses) { Text("Open-source licenses and notices") }
             if (!busy && !stopping) mobileTestControls?.invoke()
             OutlinedButton(enabled = !busy && !stopping && !storageUnavailable && (state == null || state?.terminal == true), onClick = openProviders) { Text("AI provider settings") }
             OutlinedButton(enabled = !busy && !stopping && !storageUnavailable, onClick = {

@@ -1,0 +1,49 @@
+"""Static generated-source checks, not a substitute for Android compilation."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class GeneratedPruningTest(unittest.TestCase):
+    def test_variants_omit_widgets_but_preserve_upstream_tests_and_work(self):
+        variants = [
+            ("phase1", "scripts/phase1/materialize.sh", []),
+            ("mobiletest", "scripts/mobiletest/materialize.sh", []),
+            ("mobileagent", "scripts/mobileagent/materialize.sh", []),
+            ("release", "scripts/release/materialize.sh", ["10009", "1.0.9"]),
+            ("core", "scripts/release/materialize_core.sh", ["10009", "1.0.9"]),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            for name, script, extra in variants:
+                with self.subTest(variant=name):
+                    dest = Path(directory) / name
+                    subprocess.run(["python3", str(ROOT / "scripts/phase1/vendored_baseline.py"),
+                                    "prepare", str(dest)], check=True, stdout=subprocess.DEVNULL)
+                    subprocess.run(["bash", str(ROOT / script), str(dest), *extra],
+                                   check=True, stdout=subprocess.DEVNULL)
+                    app = dest / "app"
+                    main = app / "src/main"
+                    java = main / "java/com/phoneuse"
+                    gradle = (app / "build.gradle.kts").read_text()
+                    self.assertNotIn("libs.glance.", gradle)
+                    self.assertIn("implementation(libs.work.runtime)", gradle)
+                    self.assertNotIn("androidx.glance.", (main / "AndroidManifest.xml").read_text())
+                    self.assertFalse(list((main / "res/xml").glob("widget_*_info.xml")))
+                    self.assertFalse(any("import androidx.glance." in f.read_text() for f in java.rglob("*.kt")))
+                    self.assertFalse((java / "widget/BriefWork.kt").exists())
+                    self.assertFalse((java / "widget/WidgetSync.kt").exists())
+                    self.assertTrue((java / "understand/UnderstandWorker.kt").is_file())
+                    self.assertIn("WidgetPrompt? = null", (java / "widget/WidgetLinks.kt").read_text())
+                    for name, source in [
+                        ("agentsetu_own_license.txt", ROOT / "LICENSE"),
+                        ("agentsetu_upstream_license.txt", ROOT / "vendor/openphoneuse/LICENSE"),
+                        ("agentsetu_third_party_notices.txt", ROOT / "THIRD_PARTY_NOTICES")
+                    ]:
+                        self.assertEqual(source.read_bytes(), (main / "res/raw" / name).read_bytes())
+                    self.assertIn("R.raw.aboutlibraries", (java / "coding/AgentSetuLicensesScreen.kt").read_text())
+                    tests = "app/src/test/java/com/phoneuse/widget"
+                    for original in (ROOT / "vendor/openphoneuse" / tests).glob("*.kt"):
+                        self.assertEqual(original.read_bytes(), (dest / tests / original.name).read_bytes())
