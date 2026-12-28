@@ -26,6 +26,7 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
     var repo by remember { mutableStateOf("") }
     var workflow by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("feat/agentsetu-test") }
+    var expectedSha by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf("") }
     var candidate by remember { mutableStateOf("") }
@@ -75,7 +76,7 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(enabled = !busy, onClick = { watch = false; token = ""; onBack() }) { Text("Back (does not cancel runner)") }
         Text("GitHub Actions runner", style = MaterialTheme.typography.headlineSmall)
-        Text("VM-free dispatch to an owner-reviewed workflow. The workflow must declare agentsetu_request_id and goal inputs, and use run-name: AgentSetu <request ID>. The workflow determines actual actions, tests and costs. No automatic commit or merge by AgentSetu.")
+        Text("VM-free dispatch to an owner-reviewed workflow. The workflow must declare agentsetu_request_id, expected_sha and goal inputs, and use run-name: AgentSetu <request ID>. The workflow determines actual actions, tests and costs. No automatic commit or merge by AgentSetu.")
         OutlinedTextField(token,{ watch=false; token=it.take(512); consent=false },enabled=!busy,label={ Text("GitHub fine-grained token · session only") },
             visualTransformation=PasswordVisualTransformation(),singleLine=true)
         val r = receipt
@@ -83,10 +84,13 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
             OutlinedTextField(repo,{repo=it.take(150);consent=false},enabled=!busy,label={Text("Repository owner/name")})
             OutlinedTextField(workflow,{workflow=it.take(18);consent=false},enabled=!busy,label={Text("Numeric workflow ID")})
             OutlinedTextField(branch,{branch=it.take(110);consent=false},enabled=!busy,label={Text("Feature branch")})
+            OutlinedTextField(expectedSha,{expectedSha=it.take(40);consent=false},enabled=!busy,
+                label={Text("Reviewed commit SHA (40 lowercase hex characters)")},singleLine=true)
             OutlinedTextField(goal,{goal=it.take(1500);consent=false},enabled=!busy,label={Text("Bounded goal (no secrets)")},minLines=3)
             Row { Checkbox(consent,{consent=it},enabled=!busy); Text("I reviewed this exact workflow AND its feature-branch code, runner permissions, inputs and possible charges. Authorize one dispatch.") }
-            Button(enabled=loaded && !busy && consent && token.isNotBlank() && goal.isNotBlank(),onClick={
-                val intent = runCatching { ActionsReceipt(repo.trim(),workflow.toLong(),branch.trim()).validate() }.getOrNull()
+            Button(enabled=loaded && !busy && consent && token.isNotBlank() && goal.isNotBlank() &&
+                expectedSha.matches(Regex("[0-9a-f]{40}")),onClick={
+                val intent = runCatching { ActionsReceipt(repo.trim(),workflow.toLong(),branch.trim(), expectedSha = expectedSha).validate() }.getOrNull()
                 if(intent == null) notice="Invalid workflow scope."
                 else {
                     val input = goal
@@ -103,6 +107,7 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
             }) { Text("Dispatch once") }
         } else {
             Text("${r.repository} · ${r.branch} · workflow ${r.workflow}")
+            Text(r.expectedSha?.let { "Reviewed commit: $it" } ?: "Legacy receipt without a reviewed commit")
             Text("Correlation: ${r.title}")
             Text("Run ID: ${r.runId ?: "not confirmed"}")
             if(r.runId == null) OutlinedTextField(candidate,{candidate=it.take(18)},enabled=!busy,label={ Text("Run ID from GitHub Actions") })

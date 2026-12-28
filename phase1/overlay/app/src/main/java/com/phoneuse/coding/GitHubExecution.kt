@@ -11,13 +11,14 @@ import java.util.UUID
 
 @Serializable
 internal data class ActionsReceipt(val repository: String, val workflow: Long, val branch: String,
-    val requestId: String = UUID.randomUUID().toString(), val runId: Long? = null) {
+    val requestId: String = UUID.randomUUID().toString(), val runId: Long? = null, val expectedSha: String? = null) {
     fun validate(): ActionsReceipt {
         require(repository.length <= 150 && repository.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) &&
             repository.split('/').none { it in setOf(".", "..") })
         require(workflow > 0 && (runId == null || runId > 0))
         require(branch.matches(Regex("(feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")) &&
             ".." !in branch && !branch.endsWith("/") && !branch.endsWith(".lock"))
+        require(expectedSha == null || expectedSha.matches(Regex("[0-9a-f]{40}")))
         require(UUID.fromString(requestId).toString() == requestId)
         return this
     }
@@ -50,10 +51,11 @@ internal class GitHubExecution(private val token: String) {
     fun dispatch(receipt: ActionsReceipt, goal: String): Long {
         receipt.validate(); require(receipt.runId == null)
         require(goal.length in 1..1500 && goal.none { it == '\u0000' })
+        val reviewedCommit = requireNotNull(receipt.expectedSha) { "A reviewed commit is required" }
         val body = buildJsonObject {
             put("ref",receipt.branch)
             put("return_run_details",true)
-            putJsonObject("inputs") { put("agentsetu_request_id",receipt.requestId); put("goal",goal) }
+            putJsonObject("inputs") { put("agentsetu_request_id",receipt.requestId); put("expected_sha",reviewedCommit); put("goal",goal) }
         }
         val (code, raw) = request(receipt,"workflows/${receipt.workflow}/dispatches",body)
         // 204 or any unexpected response is ambiguous: do not retry.
@@ -98,6 +100,7 @@ internal class GitHubExecution(private val token: String) {
             require(str("head_branch") == r.branch && str("event") == "workflow_dispatch" && str("display_title") == r.title)
             require(o.getValue("repository").jsonObject.getValue("full_name").jsonPrimitive.content.equals(r.repository,ignoreCase=true))
             val sha = str("head_sha").also { require(it.matches(Regex("[0-9a-f]{40}"))) }
+            require(r.expectedSha == null || sha == r.expectedSha) { "Run does not match the reviewed commit" }
             val state = str("status").also { require(it in setOf("queued","in_progress","completed","waiting","requested","pending")) }
             val conclusion = o["conclusion"]?.jsonPrimitive?.contentOrNull
             require((state == "completed") == (conclusion != null))

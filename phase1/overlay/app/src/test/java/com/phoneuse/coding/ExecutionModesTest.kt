@@ -42,6 +42,12 @@ class ExecutionModesTest {
         val r = ActionsReceipt("owner/repo",7,"feat/test","00000000-0000-0000-0000-000000000001",99)
         val json = """{"id":99,"workflow_id":7,"head_branch":"feat/test","event":"workflow_dispatch","display_title":"${r.title}","repository":{"full_name":"owner/repo"},"head_sha":"0000000000000000000000000000000000000000","status":"completed","conclusion":"success"}"""
         assertTrue(GitHubExecution.parseStatus(r,99,json).completed)
+        val bound = r.copy(expectedSha = "0".repeat(40))
+        assertTrue(GitHubExecution.parseStatus(bound, 99, json).completed)
+        assertThrows(IllegalArgumentException::class.java) {
+            GitHubExecution.parseStatus(bound.copy(expectedSha = "a".repeat(40)), 99, json)
+        }
+        assertThrows(IllegalArgumentException::class.java) { r.copy(expectedSha = "main").validate() }
         for (bad in listOf(json.replace("feat/test","main"),json.replace("owner/repo","owner/other"),
             json.replace(r.title,"Other"),json.replace("\"workflow_id\":7","\"workflow_id\":8"),
             json.replace("\"id\":99","\"id\":100"),json.replace("workflow_dispatch","push"))) {
