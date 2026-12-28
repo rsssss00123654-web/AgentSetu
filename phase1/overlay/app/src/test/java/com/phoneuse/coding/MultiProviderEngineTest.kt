@@ -4,6 +4,7 @@ import com.phoneuse.model.*
 import com.phoneuse.security.SecretBox
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
@@ -346,13 +347,123 @@ class MultiProviderEngineTest {
         assertNull(factory.resolve(a)) // missing key; no live request
     }
 
-    @Test fun manualRoleDeadlineIsBoundedAndRequiresApproval() {
+    @Test fun sharedRoleDeadlineIsBoundedAndRequiresApproval() {
         val cfg = settings(ProviderMode.SINGLE)
         assertEquals(30_000L, ProviderAdapterFactory(cfg, liveVerificationApproved = true).requestTimeoutMs)
-        assertThrows(IllegalStateException::class.java) { ProviderAdapterFactory.manualRoleTest(cfg, null, false) }
-        val roleFactory = ProviderAdapterFactory.manualRoleTest(cfg, null, true)
+        assertThrows(IllegalStateException::class.java) { ProviderAdapterFactory.roleRouting(cfg, null, false) }
+        val roleFactory = ProviderAdapterFactory.roleRouting(cfg, null, true)
         assertEquals(90_000L, roleFactory.requestTimeoutMs)
         assertNull(roleFactory.resolve(a))
+    }
+
+    @Test fun parallelSelectionUsesFirstResponseThatPassesTheRelayContract() = runBlocking {
+        val cfg = settings(ProviderMode.PARALLEL, listOf("a", "b"))
+        val result = engine(cfg) { p -> lease { turn(if (p.id == "a") "invalid" else "valid") } }
+            .advise(ProviderRole.PLANNER, "Fixture prompt") { it.takeIf { value -> value == "valid" } }
+        assertEquals("valid", result.selected)
+        assertEquals("Response failed the relay contract", result.attempts.first().diagnosticLabel)
+    }
+
+    @Test fun equivalentStructuredResponsesReachConsensusButConflictingTasksDoNot() = runBlocking {
+        val cfg = settings(ProviderMode.COMBINED, listOf("a", "b"))
+        val request = RelayRequest("run", "nonce", RelayRole.PLANNER, 1, 1, "Fixture prompt")
+        val first = """{"run":"run","nonce":"nonce","role":"PLANNER","task":1,"attempt":1,"decision":"TASK","detail":"Edit fixture","tests":"UNKNOWN"}"""
+        val spaced = first.replace(",", ", ")
+        suspend fun combined(second: String) = engine(cfg) { p -> lease { turn(if (p.id == "a") first else second) } }
+            .advise(ProviderRole.PLANNER, "Fixture prompt") { runCatching { AutomaticUiRelay.parse(request, it) }.getOrNull() }
+        assertEquals(first, combined(spaced).selected)
+        val conflict = combined(spaced.replace("Edit fixture", "Delete fixture"))
+        assertNull(conflict.selected)
+        assertEquals(2, conflict.attempts.size)
+        assertTrue(conflict.routingDiagnostic(ProviderRole.PLANNER, ProviderMode.COMBINED).contains("did not reach"))
+        val invalid = combined(spaced.replace("\"nonce\":\"nonce\"", "\"nonce\":\"wrong\""))
+        assertNull(invalid.selected)
+        assertEquals("Response failed the relay contract", invalid.attempts.last().diagnosticLabel)
+        assertEquals(Usage(10, 5), invalid.attempts.last().usage)
+    }
+
+    @Test fun streamFailureIsDistinctRedactedAndDoesNotTriggerFallback() = runBlocking {
+        for ((failure, diagnostic) in listOf(
+            ModelFailure.STREAM_ENDED to ProviderHealthStatus.INCOMPLETE_STREAM,
+            ModelFailure.STOPPED_EARLY to ProviderHealthStatus.INCOMPLETE_RESPONSE,
+            ModelFailure.BAD_RESPONSE to ProviderHealthStatus.INVALID_RESPONSE,
+            ModelFailure.NETWORK to ProviderHealthStatus.NETWORK_ERROR,
+        )) {
+            val result = engine(settings(ProviderMode.FALLBACK)) {
+                lease { throw ModelException(null, "fixture secret", afterOutput = true, failure = failure) }
+            }.advise(ProviderRole.PLANNER, "Fixture prompt")
+            assertNull(result.selected)
+            assertEquals(ProviderAttemptState.UNKNOWN, result.attempts.single().state)
+            val message = result.routingDiagnostic(ProviderRole.PLANNER, ProviderMode.FALLBACK)
+            assertTrue(message.contains(diagnostic.label))
+            assertTrue(message.contains("usage unknown"))
+            assertFalse(message.contains("fixture secret"))
+        }
+    }
+
+    @Test fun missingUsageKeepsCandidateVisibleWithoutAdoption() = runBlocking {
+        val cfg = settings(ProviderMode.SINGLE).copy(developer = ProviderRoute(profileIds = listOf("a")))
+        for (role in ProviderRole.entries) {
+            val result = engine(cfg) { lease { turn("Fixture advice", usage = null) } }.advise(role, "Same fixture input")
+            assertEquals("Fixture advice", result.attempts.single().value)
+            assertNull(result.selected)
+            assertTrue(result.routingDiagnostic(role, ProviderMode.SINGLE).contains("usage unknown"))
+        }
+    }
+
+    @Test fun readinessSeparatesMissingKeyAllocationAndOptionalAdvice() {
+        val cfg = settings(ProviderMode.FALLBACK).copy(keys = mapOf("b" to "fixture-key"))
+        val fallback = cfg.routeReadiness(ProviderRole.PLANNER, null)
+        assertTrue(fallback.ready)
+        assertTrue(fallback.message.contains("API key missing"))
+        assertFalse(fallback.message.contains("fixture-key"))
+        assertFalse(cfg.copy(maxObservedTokens = 15).routeReadiness(ProviderRole.PLANNER, null).ready)
+        assertFalse(cfg.copy(planner = ProviderRoute(ProviderMode.COMBINED, ids)).routeReadiness(ProviderRole.PLANNER, null).ready)
+        assertFalse(cfg.routeReadiness(ProviderRole.DEVELOPER, null).ready)
+        assertEquals(RouteReadiness(true, "Advice skipped"), cfg.routeReadiness(ProviderRole.DEVELOPER, null, optional = true))
+    }
+
+    @Test fun relayBudgetIncludesCorrectionAndOptionalAdviceFanOut() {
+        val cfg = settings(ProviderMode.PARALLEL, listOf("a", "b"))
+        assertEquals(AdvisoryCallBudget(6, 14), relayCallBudget(cfg))
+        assertEquals(AdvisoryCallBudget(9, 26), relayCallBudget(cfg.copy(
+            developer = ProviderRoute(ProviderMode.COMBINED, ids))))
+    }
+
+    @Test fun unfinishedStreamingTurnExpiresWithoutAdoptingPartialText() = runBlocking {
+        val seen = mutableListOf<String>()
+        val adapter = Phase2ModelAdapter(object : ModelClient {
+            override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                                      onTextDelta: (String) -> Unit): ModelTurn {
+                onTextDelta("partial")
+                awaitCancellation()
+            }
+        }, timeoutMs = 1_000, streamText = { seen += it })
+        val result = engine(settings(ProviderMode.FALLBACK)) { AdapterLease(adapter) }
+            .advise(ProviderRole.PLANNER, "Fixture task")
+        assertEquals(listOf("partial"), seen)
+        assertTrue(result.attempts.single().timedOut)
+        assertNull(result.selected)
+    }
+
+    @Test fun relayAdviceKeepsWholeHintOrRejectsItBeforeDispatch() {
+        val request = RelayRequest("run", "nonce", RelayRole.DEVELOPER, 1, 1, "Fixture task")
+        val advice = "a".repeat(500)
+        assertEquals(advice, relayAdvisoryHint(request, advice))
+        assertThrows(RoutingBlocked::class.java) { relayAdvisoryHint(request, "a".repeat(801)) }
+        assertThrows(RoutingBlocked::class.java) { relayAdvisoryHint(request.copy(prompt = "b".repeat(3100)), advice) }
+    }
+
+    @Test fun oversizedAdvisoryResponseIdentifiesRoleAndStopsBeforeNextSend() = runBlocking {
+        val calls = mutableListOf<ProviderRole>()
+        val recorded = mutableListOf<AdvisoryStage>()
+        val result = runCatching {
+            runDirectAdvisory("Fixture goal", { role, _ -> calls += role; "a".repeat(1201) }, {}, { recorded += it })
+        }
+        val reason = result.exceptionOrNull() as RoutingBlocked
+        assertTrue(reason.diagnostic.startsWith("PLANNER"))
+        assertEquals(listOf(ProviderRole.PLANNER), calls)
+        assertTrue(recorded.isEmpty())
     }
 
     @Test fun encryptedStoreRoundTripAndNoPlaintextFallback() {

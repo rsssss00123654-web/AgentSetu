@@ -49,6 +49,17 @@ class MobileAgentPolicyTest {
         val disabled = view.copy(nodes = view.nodes.map { it.copy(enabled = false) })
         assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.CLICK, 0), disabled, setOf(app), null))
     }
+    @Test fun promptOmitsPassiveAndDisabledLabelsWhilePreservingNodeIndices() {
+        val changed = view.copy(nodes = listOf(
+            PhoneNode(listOf(0), "A private document title", false, false, false, ""),
+            view.nodes[0].copy(enabled = false, label = "A private disabled control"),
+            view.nodes[0],
+        ))
+        val prompt = MobileAgentPolicy.prompt("Continue", changed, setOf(app), false, "none")
+        assertFalse(prompt.contains("A private"))
+        assertTrue(prompt.contains("2 [click ] Send"))
+    }
+
     @Test fun changedOrSensitiveScreenNotEquivalent() {
         val changed = view.copy(window=4)
         assertNotEquals(view, changed)

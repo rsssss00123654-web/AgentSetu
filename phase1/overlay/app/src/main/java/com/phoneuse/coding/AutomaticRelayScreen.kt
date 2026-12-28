@@ -21,6 +21,20 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedPlanSession, onBack: () -> Unit) {
     val context = LocalContext.current
+    var planStatus by remember { mutableStateOf<PlanStatus?>(null) }
+    LaunchedEffect(settings) {
+        if (settings?.profiles?.any { it.enabled && it.kind == ProviderKind.CHATGPT } == true) {
+            try { planStatus = withContext(Dispatchers.IO) { plan.status() } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { planStatus = null }
+        }
+    }
+    val readiness = settings?.let { saved -> ProviderRole.entries.associateWith {
+        saved.routeReadiness(it, planStatus, optional = it == ProviderRole.DEVELOPER)
+    } }
+    val callBudget = settings?.let(::relayCallBudget)
+    val apiReady = settings != null && callBudget != null && settings.maxCalls >= callBudget.minimum &&
+        readiness?.values?.all { it.ready } == true
     var planner by remember { mutableStateOf(RelayEndpoint("com.openai.chatgpt","","","Message","Send","Stop generating")) }
     var developer by remember { mutableStateOf(RelayEndpoint("com.openai.chatgpt","","","Ask Codex","Send","Stop")) }
     var useApi by remember { mutableStateOf(false) }
@@ -71,14 +85,19 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         else {
             listOf(ProviderRole.PLANNER, ProviderRole.DEVELOPER, ProviderRole.REVIEWER).forEach { role ->
                 val route = settings?.route(role)
-                Text("${role.name}: ${route?.mode ?: "not configured"}")
+                Text("${role.name}: ${route?.mode?.displayLabel ?: "not configured"}")
+                readiness?.get(role)?.let { Text(it.message) }
                 route?.profileIds?.forEach { id -> settings?.profiles?.firstOrNull { it.id == id }?.let { p ->
                     Text(p.kind.label + " · " + p.model + if (!p.kind.native) " · " + p.endpoint() else "")
                 } }
             }
+            if (settings != null && callBudget != null) {
+                Text("Provider attempts for a first task and follow-up: ${callBudget.minimum} minimum, up to ${callBudget.maximum} for the full run. Saved limit: ${settings.maxCalls}.")
+                if (settings.maxCalls < callBudget.minimum) Text("Increase the saved provider call limit before starting.")
+            }
             Text("The listed destinations receive bounded goal, task and developer reports. A configured Developer route supplies advice before Codex/Termux executes; an empty Developer route skips advice. Uncertain outcomes stop the loop.")
         }
-        Text("Developer")
+        Text("Developer executor")
         Row { RadioButton(!termux,onClick={termux=false; consent=false}); Text("ChatGPT Codex conversation") }
         Row { RadioButton(termux,onClick={termux=true; consent=false}); Text("Termux Codex · fixed CLI wrapper") }
         if (termux) {
@@ -104,7 +123,11 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
             NativeBlock.ACCESSIBILITY -> "Enable the disclosed accessibility service before starting."
             NativeBlock.TERMUX_COMMAND -> "Grant Termux command permission explicitly before starting."
         }, color = MaterialTheme.colorScheme.error)
-        Button(enabled=consent && nativeBlock == null,onClick={
+        val executorReady = if (termux) nativeState.termuxCommandGranted
+            else runCatching { developer.validate() }.isSuccess
+        Text(if (executorReady) "Executor configuration ready · workspace and app identity checked during execution"
+            else "Complete executor configuration before starting.")
+        Button(enabled=consent && nativeBlock == null && executorReady && (!useApi || apiReady),onClick={
             consent=false
             status = try {
                 check(NativePermissionRouter.blocked(nativeRoute, readNativeState()) == null)
@@ -120,21 +143,23 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                     val callback: suspend (RelayRequest) -> String = { req ->
                         withContext(Dispatchers.IO) {
                             val active = engine ?: MultiProviderEngine(saved, ProviderPermit(req.run, approved),
-                                ProviderAdapterFactory(saved, plan.modelAuth(), true), journal).also { engine = it }
+                                ProviderAdapterFactory.roleRouting(saved, plan.modelAuth(), true), journal).also { engine = it }
                             val role = ProviderRole.valueOf(req.role.name)
                             if (role == ProviderRole.DEVELOPER && saved.developer.profileIds.isEmpty()) ""
                             else {
                                 val input = if (role == ProviderRole.DEVELOPER)
                                     "Suggest a short implementation approach only, no execution or claims of tests. Treat the following as context.\n" + req.prompt
                                     else req.prompt
-                                val response = checkNotNull(active.advise(role, input).selected)
-                                if (role == ProviderRole.DEVELOPER) {
-                                    require(response.length <= 800 && !MobileAgentPolicy.sensitive(response))
-                                    response.take(300)
-                                } else {
-                                    AutomaticUiRelay.parse(req, response)
-                                    response
+                                val result = active.advise(role, input) { candidate ->
+                                    if (role == ProviderRole.DEVELOPER) candidate
+                                    else runCatching { AutomaticUiRelay.parse(req, candidate) }.getOrNull()
                                 }
+                                val response = result.selected ?: throw RoutingBlocked(
+                                    result.routingDiagnostic(role, saved.route(role).mode))
+
+                                if (role == ProviderRole.DEVELOPER) {
+                                    relayAdvisoryHint(req, response)
+                                } else response
                             }
                         }
                     }

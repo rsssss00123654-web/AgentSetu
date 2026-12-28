@@ -75,9 +75,17 @@ internal class MultiProviderEngine(
     }
 
     /** Text-only role advice. No code execution, tools or cross-provider history. */
-    suspend fun advise(role: ProviderRole, prompt: String): ProviderResult<String> {
+    suspend fun advise(role: ProviderRole, prompt: String, consensusKey: (String) -> Any? = { it }): ProviderResult<String> {
         require(prompt.isNotBlank() && prompt.length <= 3800)
-        val result = run(settings.route(role)) { it.chat("Role: ${role.name}. Advisory only.\n$prompt", emptyList()) }
+        val route = settings.route(role)
+        val raw = run(route, consensusKey) { it.chat("Role: ${role.name}. Advisory only.\n$prompt", emptyList()) }
+        val attempts = raw.attempts.map { attempt ->
+            if (attempt.value != null && consensusKey(attempt.value) == null)
+                attempt.copy(diagnosticLabel = "Response failed the relay contract")
+            else attempt
+        }
+        val selected = raw.selected?.takeIf { consensusKey(it) != null }
+        val result = raw.copy(selected = selected, attempts = attempts)
         // Do not automatically consume a reply when delivery/usage is uncertain.
         return if (result.usage.values.any { it.unknownUsage || it.limitReached }) result.copy(selected = null) else result
     }
@@ -156,6 +164,7 @@ internal class MultiProviderEngine(
 
     private suspend fun <T : Any> run(
         route: ProviderRoute,
+        consensusKey: (T) -> Any? = { it },
         call: suspend (Phase2ModelAdapter) -> Phase2ModelAdapter.Result<T>,
     ): ProviderResult<T> = lock.withLock {
         require(route.profileIds.isNotEmpty()) { "No route configured" }
@@ -217,11 +226,14 @@ internal class MultiProviderEngine(
         val selected = when (route.mode) {
             // Parallel returns all candidates in configured order and chooses the first valid result.
             // If another branch is ambiguous, keep candidates but withhold automatic selection.
-            ProviderMode.PARALLEL -> if (attempts.any { it.state == ProviderAttemptState.UNKNOWN }) null else successes.firstOrNull()
+            ProviderMode.PARALLEL -> if (attempts.any { it.state == ProviderAttemptState.UNKNOWN }) null
+                else successes.firstOrNull { consensusKey(it) != null }
             // Combined is deliberately strict: all configured providers must agree on the entire
             // typed output; no additional paid synthesizer and no unsafe majority override.
             ProviderMode.COMBINED -> successes.firstOrNull()?.takeIf {
-                successes.size == route.profileIds.size && successes.all { other -> other == it }
+                val key = consensusKey(it)
+                key != null && successes.size == route.profileIds.size &&
+                    successes.drop(1).all { other -> consensusKey(other) == key }
             }
             else -> successes.firstOrNull()
         }

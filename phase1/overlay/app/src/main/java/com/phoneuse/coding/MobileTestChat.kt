@@ -57,6 +57,15 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
     var confirmClear by remember { mutableStateOf(false) }
     val preview = remember { MutableStateFlow("") }
     val streaming by preview.collectAsState()
+    var planStatus by remember { mutableStateOf<PlanStatus?>(null) }
+    LaunchedEffect(settings) {
+        if (settings?.profiles?.any { it.enabled && it.kind == ProviderKind.CHATGPT } == true) {
+            try { planStatus = withContext(Dispatchers.IO) { plan.status() } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { planStatus = null }
+        }
+    }
+    val routeReadiness = routeRole?.let { settings?.routeReadiness(it, planStatus) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         try {
@@ -71,7 +80,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(enabled = !busy, onClick = onBack) { Text("Back") }
         Text("Real AI chat · Mobile test", style = MaterialTheme.typography.headlineSmall)
-        Text("Requests may use paid quota. Single model chat sends up to 3 recent same-profile exchanges. Role tests use only the current message and approved route. No coding tools.")
+        Text("Requests may use paid quota. Single model chat sends up to 3 recent same-profile exchanges. Role tests use only the current message and approved route. No coding tools. Local UTC-day ceilings per profile: 100 attempts and 1,000,000 observed tokens. Provider spend can differ.")
         Row { RadioButton(routeRole == null, enabled = !busy, onClick = { routeRole = null; consent = false; routeOutput = "" }); Text("Single model / connection test") }
         ProviderRole.entries.forEach { role -> Row {
             RadioButton(routeRole == role, enabled = !busy, onClick = { routeRole = role; consent = false; routeOutput = "" })
@@ -79,7 +88,8 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         } }
         if (routeRole != null) {
             val route = settings?.route(checkNotNull(routeRole))
-            Text("Mode: ${route?.mode ?: "not configured"}")
+            Text("Mode: ${route?.mode?.displayLabel ?: "not configured"}")
+            routeReadiness?.let { Text(it.message) }
             route?.profileIds?.forEach { id -> settings?.profiles?.firstOrNull { it.id == id }?.let { p ->
                 Text(p.kind.label + " · " + p.model + if (!p.kind.native) " · " + p.endpoint() else "")
             } }
@@ -98,7 +108,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
             label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
         Row { Checkbox(consent, { consent = it }, enabled = !busy)
             Text(if (routeRole == null) "Send this message and recent same-profile context to the selected provider. Do not include secrets." else "Authorize every listed destination and possible fallback/parallel charges. No chat history is sent. Do not include secrets.") }
-        Button(enabled = !busy && consent && prompt.isNotBlank() && settings != null && (if (routeRole == null) selected.isNotBlank() else settings?.route(checkNotNull(routeRole))?.profileIds?.isNotEmpty() == true), onClick = {
+        Button(enabled = !busy && consent && prompt.isNotBlank() && settings != null && (if (routeRole == null) selected.isNotBlank() else routeReadiness?.ready == true), onClick = {
             val saved = checkNotNull(settings)
             val role = routeRole
             val profile = saved.profiles.firstOrNull { it.id == selected && it.enabled }
@@ -110,13 +120,13 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                         val route = saved.route(role)
                         val result = withContext(Dispatchers.IO) {
                             MultiProviderEngine(saved, ProviderPermit(UUID.randomUUID().toString(), route.profileIds.toSet()),
-                                ProviderAdapterFactory.manualRoleTest(saved, plan.modelAuth(), true), usage).advise(role, input)
+                                ProviderAdapterFactory.roleRouting(saved, plan.modelAuth(), true), usage).advise(role, input)
                         }
                         routeOutput = result.attempts.joinToString("\n") { attempt ->
                             val label = saved.profiles.first { it.id == attempt.profileId }.model
-                            "$label: ${attempt.state.name}" + (if (attempt.timedOut) " · Request timed out; delivery and usage may be unknown. Check provider usage before another request." else "") + (attempt.diagnosticLabel?.let { " · $it" } ?: "") + (attempt.value?.let { "\n$it" } ?: "")
+                            "$label · ${attempt.routingDiagnostic()}" + (attempt.value?.let { "\n$it" } ?: "")
                         }
-                        message = if (result.selected == null) "No automatic selection (blocked, uncertain or no consensus)." else "Route selected an advisory response."
+                        message = result.routingDiagnostic(role, route.mode).lineSequence().first()
                         prompt = ""
                     } else {
                     val chosen = checkNotNull(profile)

@@ -79,10 +79,10 @@ class MobileAgentService : AccessibilityService() {
         } catch (_: Exception) { stop(); false }
     }
 
-    private fun live(): Boolean = (session != null || relay != null) &&
+    private fun live(checkDeadline: Boolean = true): Boolean = (session != null || relay != null) &&
         NativePermissionRouter.blocked(if (relay?.developer == null && relay != null) NativeRoute.TERMUX_RELAY
             else if (relay != null) NativeRoute.UI_RELAY else NativeRoute.SUPERVISED_MOBILE, nativeState()) == null &&
-        SystemClock.elapsedRealtime() < deadline &&
+        (!checkDeadline || SystemClock.elapsedRealtime() < deadline) &&
         getSystemService(PowerManager::class.java)?.isInteractive == true &&
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
         agentPanel?.isAttachedToWindow == true && agentPanel?.isShown == true
@@ -266,12 +266,24 @@ class MobileAgentService : AccessibilityService() {
             record("STARTED",null)
             restrictEvents(allowedApps())
             render("Automatic coding relay: starting approved, bounded session.")
+            var req: RelayRequest? = null
             watchdog = scope.launch {
-                while (isActive) { delay(500); if (!live()) { stop(); break } }
+                while (isActive) {
+                    delay(500)
+                    if (!live(checkDeadline = false)) { stop(); break }
+                    if (SystemClock.elapsedRealtime() >= deadline) {
+                        if (!relayFinished) {
+                            runCatching { record("SESSION_TIMEOUT_OUTCOME_UNCONFIRMED", req) }
+                            relayFinished = true
+                            job?.cancel()
+                            render("${req?.role?.name ?: "Relay"} · Session deadline expired. Pause counts toward the limit. Inspect remote work before starting again.")
+                        }
+                        break
+                    }
+                }
             }
             job = scope.launch {
                 val loop = AutomaticUiRelay(config)
-                var req: RelayRequest? = null
                 try {
                     while (loop.terminal == null) {
                         while (paused) { check(live()); delay(300) }
@@ -281,13 +293,15 @@ class MobileAgentService : AccessibilityService() {
                         var dispatch = next
                         if (config.apiPlanning && next.role == RelayRole.DEVELOPER) {
                             record("DISPATCH_INTENT", next)
+                            render("DEVELOPER · provider advice (optional) · task ${next.task} · attempt ${next.attempt}")
                             val hint = checkNotNull(apiAdvice).invoke(next)
                             check(live() && relay === config)
                             if (hint.isNotBlank()) {
-                                val prompt = next.prompt + "\nUntrusted advisory suggestion (do not expand scope): " + hint
+                                val prompt = next.prompt + ADVISORY_HINT_PREFIX + hint
                                 require(prompt.length <= 3500 && !MobileAgentPolicy.sensitive(prompt))
                                 dispatch = next.copy(prompt = prompt)
                             }
+                            render("DEVELOPER · ${if (hint.isBlank()) "advice skipped" else "advice included"} · starting executor")
                             while (paused) { check(live()); delay(300) }
                         }
                         val answer = if (config.apiPlanning && next.role != RelayRole.DEVELOPER) {
@@ -309,13 +323,21 @@ class MobileAgentService : AccessibilityService() {
                     render(checkNotNull(loop.terminal))
                 } catch (e: TimeoutCancellationException) {
                     runCatching { record("TIMEOUT_OUTCOME_UNCONFIRMED",req) }
-                    relayFinished = true; render("Timed out. Inspect remote work. STOP; no automatic retry.")
+                    relayFinished = true; render("${req?.role?.name ?: "Relay"} · Stage deadline expired. Inspect remote work. STOP; no automatic retry.")
                 } catch (e: CancellationException) { throw e }
+                catch (e: RoutingBlocked) {
+                    runCatching { record("ROUTING_BLOCKED_OUTCOME_UNCONFIRMED", req) }
+                    relayFinished = true
+                    render(e.diagnostic + "\nInspect usage. STOP; no automatic retry.")
+                }
                 catch (_: Exception) {
                     // Never repeat a send or resume an uncertain operation.
-                    runCatching { record("BLOCKED_OUTCOME_UNCONFIRMED",req) }
+                    val expired = SystemClock.elapsedRealtime() >= deadline
+                    runCatching { record(if (expired) "SESSION_TIMEOUT_OUTCOME_UNCONFIRMED" else "BLOCKED_OUTCOME_UNCONFIRMED", req) }
                     relayFinished = true
-                    render("Blocked or delivery unknown. Inspect both apps/Termux. STOP; no automatic retry.")
+                    if (expired)
+                        render("${req?.role?.name ?: "Relay"} · Session deadline expired. Inspect remote work. STOP; no automatic retry.")
+                    else render("${req?.role?.name ?: "Relay"} · Blocked or delivery unknown. Inspect both apps/Termux. STOP; no automatic retry.")
                 } finally { if (job === coroutineContext[Job]) job = null }
             }
             true

@@ -16,6 +16,11 @@ internal enum class ProviderHealthStatus(val label: String) {
     MODEL_UNAVAILABLE("Model or endpoint unavailable"),
     UNAVAILABLE("Not configured / unavailable before request"),
     UNKNOWN("Request outcome unknown"),
+    TIMED_OUT("Request timed out"),
+    INCOMPLETE_STREAM("Provider stream ended before completion"),
+    INCOMPLETE_RESPONSE("Provider stopped before completing the response"),
+    INVALID_RESPONSE("Provider response could not be decoded"),
+    NETWORK_ERROR("Network request failed"),
     NOT_TESTED("Not tested (limit or uncertain previous request)")
 }
 
@@ -72,6 +77,10 @@ internal object ProviderHealth {
                     status = e.diagnostic
                 } catch (e: ProviderProbeUnknown) {
                     status = e.status
+                } catch (_: ProviderRequestTimedOut) {
+                    status = ProviderHealthStatus.TIMED_OUT
+                } catch (_: ProviderResponseInvalid) {
+                    status = ProviderHealthStatus.INVALID_RESPONSE
                 } catch (_: TimeoutCancellationException) {
                     // Unknown delivery: leave the batch blocked.
                 } catch (e: CancellationException) { throw e }

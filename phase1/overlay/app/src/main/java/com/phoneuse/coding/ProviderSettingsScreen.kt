@@ -407,7 +407,7 @@ internal fun ProviderSettingsScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(maxTokens, { maxTokens = it }, label = { Text("Observed token stop threshold") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                Text("First selected model is the default. Smart auto uses the approved order and falls back only after definite rejection or unavailability. Parallel sends the same bounded data to each approved destination. Combined requires exact agreement. Token monitoring is not a hard billing cap.")
+                Text("First selected model is the default. Smart auto uses the approved order and falls back only after definite rejection or unavailability. Parallel sends the same bounded data to each approved destination. Combined requires all providers to agree on the full answer or structured relay decision. Token monitoring is not a hard billing cap.")
                 OutlinedButton(onClick = {
                     try {
                         val draft = settings.copy(maxCalls = maxCalls.toInt(), maxObservedTokens = maxTokens.toLong())
@@ -461,7 +461,7 @@ private fun ProviderChoice(label: String, choices: List<String>, choose: (Int) -
 @Composable
 private fun RouteEditor(label: String, route: ProviderRoute, profiles: List<ProviderProfile>, change: (ProviderRoute) -> Unit) {
     Text(label, style = MaterialTheme.typography.titleMedium)
-    ProviderChoice(route.mode.name, ProviderMode.entries.map { it.name }) { i ->
+    ProviderChoice(route.mode.displayLabel, ProviderMode.entries.map { it.displayLabel }) { i ->
         val mode = ProviderMode.entries[i]
         change(route.copy(mode = mode, profileIds = if (mode == ProviderMode.SINGLE) route.profileIds.take(1) else route.profileIds))
     }

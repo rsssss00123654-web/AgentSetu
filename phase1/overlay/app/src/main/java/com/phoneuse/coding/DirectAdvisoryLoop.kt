@@ -35,7 +35,8 @@ internal suspend fun runDirectAdvisory(
         require(prompt.length <= 3800)
         val text = checkNotNull(call(role,prompt)) { "No confirmed advisory result" }
         // Never truncate a reply and treat it as complete.
-        require(text.isNotBlank() && text.length <= 1200 && !text.any { it == '\u0000' })
+        if (text.isBlank() || text.length > 1200 || '\u0000' in text)
+            throw RoutingBlocked("${role.name} · Response failed the advisory text contract (maximum 1200 characters).")
         val stage = AdvisoryStage(role,text)
         stages += stage; record(stage)
         return text
