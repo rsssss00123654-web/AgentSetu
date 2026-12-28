@@ -105,6 +105,20 @@ p.write_text(s)
 for path,old,new in [('auth/PlanAuth.kt','const val AGENT_NAME = "OpenPhoneUse"','const val AGENT_NAME = "AgentSetu"'),
  ('security/SecretBox.kt','"phoneuse_secrets"','"agentsetu_secrets"')]:
  p=r/'app/src/main/java/com/phoneuse'/path;s=p.read_text();assert old in s;p.write_text(s.replace(old,new))
+# Bound decoded HTTP bodies before SSE parsing or error decoding.
+for name in ('OpenAiResponsesClient.kt', 'ChatCompletionsClient.kt'):
+    p = r / 'app/src/main/java/com/phoneuse/model' / name
+    s = p.read_text()
+    old = 'val source = response.body?.source() ?: throw ModelException'
+    assert s.count(old) == 1, name
+    s = s.replace(old, 'val rawSource = response.body?.source() ?: throw ModelException')
+    old = '                val parser = SseParser()'
+    assert s.count(old) == 1, name
+    s = s.replace(old, '                val source = modelStreamSource(rawSource)\n' + old)
+    old = 'response.body?.string().orEmpty() } catch (e: IOException) { "" }'
+    assert s.count(old) == 1, name
+    s = s.replace(old, 'response.peekBody(16L * 1024).string() } catch (e: IOException) { "" }')
+    p.write_text(s)
 # Strict API-key text-route allocation: keep upstream source pristine, apply an
 # audited exact patch to the disposable build and never send a cap to SIWC.
 p=r/'app/src/main/java/com/phoneuse/model/ModelTypes.kt';s=p.read_text()
