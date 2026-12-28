@@ -59,7 +59,7 @@ internal class ProviderAdapterFactory private constructor(
         val outputCap = if (profile.kind in setOf(ProviderKind.GROQ, ProviderKind.CEREBRAS, ProviderKind.DEEPSEEK, ProviderKind.OPENROUTER)) {
             AgentSetuChatOutputCap(profile.endpoint(), allocation.coerceAtMost(4096), profile.requireProviderSpendCap)
         } else null
-        val options = ModelOptions(profile.model, false, "low", webSearch = false,
+        val options = ModelOptions(profile.model, false, "low", webSearch = false, allowCompatibilityRetry = false,
             strictTurnTokens = strictAllocation, chatOutputCap = outputCap)
         val key = settings.keys[profile.id].orEmpty()
         val backend = when (profile.kind) {

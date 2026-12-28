@@ -137,7 +137,7 @@ p.write_text(s.replace(old, 'parse(r.body?.source()?.let { com.phoneuse.model.mo
 p=r/'app/src/main/java/com/phoneuse/model/ModelTypes.kt';s=p.read_text()
 old='    val verbosity: String? = null,\n)'
 assert s.count(old)==1
-p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n    val chatOutputCap: AgentSetuChatOutputCap? = null,\n)'))
+p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n    val chatOutputCap: AgentSetuChatOutputCap? = null,\n    val allowCompatibilityRetry: Boolean = true,\n)'))
 p=r/'app/src/main/java/com/phoneuse/model/OpenAiResponsesClient.kt';s=p.read_text()
 old='                val turn = send(body(instructions, input, tools, verbosity, carry, searchSources), onTextDelta, onSearch)'
 assert s.count(old)==1
@@ -176,6 +176,9 @@ s=s.replace(old,'''                    val code = runCatching {
 p.write_text(s)
 # Exact fixed-provider output ceilings; don't retry by dropping parameters.
 p=r/'app/src/main/java/com/phoneuse/model/ChatCompletionsClient.kt';s=p.read_text()
+old = '                if (e.status != 400) throw e'
+assert s.count(old) == 1
+s = s.replace(old, '                if (!options.allowCompatibilityRetry || e.status != 400 || e.afterOutput) throw e')
 old='''        var effort = options.effort.takeIf { effortKey() !in noEffort }'''
 assert s.count(old)==1
 s=s.replace(old,'''        options.chatOutputCap?.let { cap ->

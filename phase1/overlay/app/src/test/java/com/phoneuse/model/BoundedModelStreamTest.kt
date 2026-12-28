@@ -28,6 +28,23 @@ class BoundedModelStreamTest {
         }
     }
 
+    @Test fun budgetedAdapterDoesNotRetryRejectedOptionalParameters() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(400)
+                .setBody("""{"error":{"message":"stream_options unsupported"}}"""))
+            server.enqueue(MockResponse().setResponseCode(500))
+            val endpoint = ChatCompletionsClient.Endpoint(server.url("/v1/").toString(), "Unauthorized")
+            val client = ChatCompletionsClient(endpoint, "", ModelOptions(
+                "fixture", fast = false, effort = "low", allowCompatibilityRetry = false,
+            ), OkHttpClient())
+            val failure = assertThrows(ModelException::class.java) {
+                runBlocking { client.next("Fixture", listOf(InputItem.UserText("Run")), emptyList()) {} }
+            }
+            assertEquals(400, failure.status)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
     @Test fun exactLimitCanEndNormally() {
         val source = modelStreamSource(Buffer().writeUtf8("a\nb\n"), limit = 4)
         assertEquals("a", source.readUtf8Line())
