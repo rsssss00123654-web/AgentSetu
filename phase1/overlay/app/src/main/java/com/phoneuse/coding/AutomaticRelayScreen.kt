@@ -43,12 +43,18 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
     var branch by remember { mutableStateOf("feat/relay-test") }
     var goal by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
+    var recoveryRequired by remember { mutableStateOf(false) }
+    var recoveryConfirmed by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     fun readNativeState() = NativePermissionState(MobileAgentService.instance != null,
         context.checkSelfPermission(TermuxRelay.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
     var nativeState by remember { mutableStateOf(readNativeState()) }
     val nativeRoute = if (termux) NativeRoute.TERMUX_RELAY else NativeRoute.UI_RELAY
     val nativeBlock = NativePermissionRouter.blocked(nativeRoute, nativeState)
+    LaunchedEffect(nativeState) {
+        recoveryRequired = MobileAgentService.instance?.pendingRelayRecovery() == true
+        recoveryConfirmed = false
+    }
     LaunchedEffect(Unit) {
         while (true) {
             val fresh = readNativeState()
@@ -127,10 +133,30 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
             else runCatching { developer.validate() }.isSuccess
         Text(if (executorReady) "Executor configuration ready · workspace and app identity checked during execution"
             else "Complete executor configuration before starting.")
-        Button(enabled=consent && nativeBlock == null && executorReady && (!useApi || apiReady),onClick={
+        if (recoveryRequired) {
+            Text("The previous relay may still have work in flight. Inspect the conversation or Termux before starting again.",
+                color = MaterialTheme.colorScheme.error)
+            Row {
+                Checkbox(recoveryConfirmed, onCheckedChange = { recoveryConfirmed = it })
+                Text("I inspected the remote executor and reconciled the previous attempt.")
+            }
+            OutlinedButton(enabled = recoveryConfirmed, onClick = {
+                consent = false
+                recoveryConfirmed = false
+                if (MobileAgentService.instance?.acknowledgeRelayRecovery() == true) {
+                    recoveryRequired = false
+                    status = "Previous relay acknowledged."
+                } else {
+                    status = "Acknowledgment unavailable. Stop the prior local relay first."
+                }
+            }) { Text("Acknowledge prior relay") }
+        }
+        Button(enabled=consent && !recoveryRequired && nativeBlock == null && executorReady && (!useApi || apiReady),onClick={
             consent=false
             status = try {
                 check(NativePermissionRouter.blocked(nativeRoute, readNativeState()) == null)
+                recoveryRequired = MobileAgentService.instance?.pendingRelayRecovery() == true
+                check(!recoveryRequired)
                 val cfg=RelayConfig(planner,if(termux)null else developer,repo.trim(),branch.trim(),goal.trim(), apiPlanning = useApi)
                 cfg.validate()
                 val advice: (suspend (RelayRequest) -> String)? = if (useApi) {
@@ -169,7 +195,7 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                 else "Start blocked. Enable accessibility and check endpoints."
             } catch (_: Exception) { "Invalid scope, link or selectors. No relay started." }
         }) { Text("Authorize and start automatic loop") }
-        OutlinedButton(onClick={MobileAgentService.instance?.stop(); status="STOP requested; inspect any in-flight remote work."}) { Text("STOP") }
+        OutlinedButton(onClick={MobileAgentService.instance?.stop(); recoveryRequired = MobileAgentService.instance?.pendingRelayRecovery() == true; status="STOP requested; inspect any in-flight remote work."}) { Text("STOP") }
         if(status.isNotBlank()) Text(status)
     }
 }

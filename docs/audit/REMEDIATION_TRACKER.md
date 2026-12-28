@@ -12,7 +12,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: Role-specific diagnostics and executor context shown in direct and automatic paths.
-- Commit: Pending.
+- Commit: cff0a14.
 - Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
@@ -27,7 +27,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: Readiness now checks routes, profile availability, credentials and allocation before dispatch.
-- Commit: Pending.
+- Commit: cff0a14.
 - Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
@@ -42,7 +42,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: Manual, direct, and relay API roles share a 90-second per-request deadline. Whole-session and UI exchange limits remain bounded.
-- Commit: Pending.
+- Commit: cff0a14.
 - Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
@@ -57,7 +57,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: The relay identifies skipped advice or accepted advisory hints separately from executor dispatch.
-- Commit: Pending.
+- Commit: cff0a14.
 - Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
@@ -102,7 +102,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: Ordered fallback labels describe actual behavior. Structured relay consensus compares parsed decisions and parallel routing can select a later eligible response.
-- Commit: Pending.
+- Commit: cff0a14.
 - Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: CODE_FIXED
@@ -206,13 +206,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Solution and changed files: Catalog HTTP paths for compatible and OpenAI/ChatGPT now bound decoded body bytes before JSON parsing.
+- Commit: 855b3d2.
+- Regression tests and results: 23 targeted JVM tests passed, including oversized catalogs served over HTTP.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Provider-specific pagination and Claude SDK body limits remain open.
 
 ## AS-15 — High
 
@@ -252,7 +252,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: ProviderUsageJournal.kt prunes entire settled runs older than 30 days on a successful live reservation. Unresolved entries and all rows from their runs remain. The journal still fails closed at its bounded capacity.
-- Commit: Pending.
+- Commit: a5df561.
 - Regression tests and results: 53 targeted JVM tests passed. AdvancedReuseTest covers orphan recovery, active ownership, single reconciliation, UTC rollover and retention.
 - CI evidence: Pending.
 - Code completion status: CODE_FIXED
@@ -266,13 +266,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Solution and changed files: Budgeted AgentSetu provider routes no longer resend after optional-parameter rejection.
+- Commit: 781714a.
+- Regression tests and results: 24 targeted JVM tests passed, including the one-request HTTP contract.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Live provider compatibility matrix and explicit capability configuration remain open.
 
 ## AS-19 — High
 
@@ -341,13 +341,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live, physical वैकल्पिक
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Solution and changed files: Android receipts bind a reviewed SHA. Both supplied GitHub workflows check the expected SHA before executing, and status verification rejects a mismatch.
+- Commit: 5093f23.
+- Regression tests and results: 7 runner tests and the full local JVM suite passed. GitHub runner contract workflow 52411933756 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Live dispatch and existing third-party workflow upgrades remain open.
 
 ## AS-24 — High
 
@@ -476,13 +476,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: Automatic relay checks the prior AtomicFile marker at startup, preserves the last request identity on STOP, and requires owner acknowledgment before overwriting uncertain work.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: 2053 JVM tests passed, 1 skipped. AutomaticUiRelayTest covers interrupted, terminal, owner-reconciled and malformed records.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: No automatic process-death resume. Multi-run receipt retention and physical process-death verification remain open.
 
 ## AS-33 — Medium
 
@@ -492,7 +492,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: Relay watchdog distinguishes deadline expiry and retains terminal diagnostics. The operator can inspect the phase before STOP.
-- Commit: Pending.
+- Commit: cff0a14.
 - Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
@@ -702,7 +702,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Confirmed the fixture uses one deadline for process startup, durable journal writes and protocol IO.
 - Root cause: Historical failure cause remains unconfirmed.
 - Solution and changed files: fixture_runner.py and fixture_cli.py share a 10-second fixture default. protocol_session.py records deadline expiry separately from disconnect.
-- Commit: Pending.
+- Commit: fee4a16.
 - Regression tests and results: 78/78 Phase 2 tests passed. The one-second explicit deadline test asserts the persisted reason.
 - CI evidence: Pending.
 - Code completion status: CODE_FIXED
@@ -716,13 +716,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Solution and changed files: Device acceptance can compare supplied CI BUILD.txt and SHA256SUMS.txt against the observed APK version, signer, hash and expected source. Owner attestations remain separate.
+- Commit: a2da6c6.
+- Regression tests and results: 36 Phase 4 tests passed, including a mismatched source, version, checksum or signer.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: CODE_FIXED
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Physical acceptance and independently authenticated artifact retrieval remain open.
 
 ## AS-49 — Medium
 
@@ -747,7 +747,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: Generated Chat Completions and Responses HTTP streams enforce a decoded 2 MiB body limit and 16 KiB error read limit.
-- Commit: Pending.
+- Commit: 3ebe74c.
 - Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
@@ -777,7 +777,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
 - Solution and changed files: Supervised prompts omit passive and disabled nodes, preserve original node indices, suppress editable text, and bound control labels.
-- Commit: Pending.
+- Commit: cff0a14.
 - Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS

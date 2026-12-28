@@ -12,6 +12,16 @@ class AutomaticUiRelayTest {
         put("run",req.run); put("nonce",req.nonce); put("role",req.role.name); put("task",req.task)
         put("attempt",req.attempt); put("decision",decision); put("detail","Fixture report"); put("tests",tests)
     }.toString()
+    @Test fun interruptedOrUnknownMarkersRequireExplicitRecovery() {
+        for (state in listOf("STARTED", "DISPATCH_INTENT", "REPLY_ACCEPTED",
+            "STOPPED_OUTCOME_UNCONFIRMED", "SESSION_TIMEOUT_OUTCOME_UNCONFIRMED", "")) {
+            assertTrue(state, relayRequiresRecovery("$state run nonce PLANNER 1 1"))
+        }
+        assertFalse(relayRequiresRecovery("OWNER_RECONCILED    0 0"))
+        assertFalse(relayRequiresRecovery("AI_REPORTED_TERMINAL run nonce REVIEWER 1 1"))
+        assertTrue(relayRequiresRecovery("AI_REPORTED_TERMINAL truncated"))
+    }
+
     @Test fun planDevelopReviewAndComplete() {
         val l=loop()
         var r=l.next(); assertEquals(RelayRole.PLANNER,r.role); l.accept(r,reply(r,"TASK"))

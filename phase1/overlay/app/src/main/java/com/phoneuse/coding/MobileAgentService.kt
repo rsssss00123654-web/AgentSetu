@@ -35,6 +35,7 @@ class MobileAgentService : AccessibilityService() {
     private var relay: RelayConfig? = null
     private var relayFinished = false
     private var relayJournal: AtomicFile? = null
+    private var lastRelayRequest: RelayRequest? = null
     private var agentPanel: LinearLayout? = null
     private var buffer: String? = null
     private var pending: Pair<PhoneView, PhoneStep>? = null
@@ -242,8 +243,42 @@ class MobileAgentService : AccessibilityService() {
         }
     }
 
+    internal fun pendingRelayRecovery(): Boolean {
+        val journal = AtomicFile(File(filesDir, "agentsetu-ui-relay-state"))
+        return try {
+            journal.openRead().use { input ->
+                val bounded = ByteArray(1025)
+                var size = 0
+                while (size < bounded.size) {
+                    val count = input.read(bounded, size, bounded.size - size)
+                    if (count < 0) break
+                    size += count
+                }
+                size > 1024 || relayRequiresRecovery(bounded.decodeToString(endIndex = size))
+            }
+        } catch (_: java.io.FileNotFoundException) {
+            journal.baseFile.exists()
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    internal fun acknowledgeRelayRecovery(): Boolean {
+        if (relay != null || job?.isCompleted == false || !pendingRelayRecovery()) return false
+        relayJournal = AtomicFile(File(filesDir, "agentsetu-ui-relay-state"))
+        return try {
+            record("OWNER_RECONCILED", null)
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            relayJournal = null
+        }
+    }
+
     private fun record(state: String, req: RelayRequest?) {
         val journal = checkNotNull(relayJournal)
+        if (req != null) lastRelayRequest = req
         val stream = journal.startWrite()
         try {
             stream.write(("$state ${req?.run.orEmpty()} ${req?.nonce.orEmpty()} " +
@@ -253,7 +288,7 @@ class MobileAgentService : AccessibilityService() {
     }
 
     internal fun startAutomatic(config: RelayConfig, apiAdvice: (suspend (RelayRequest) -> String)? = null): Boolean {
-        if (session != null || relay != null || job?.isCompleted == false) return false
+        if (session != null || relay != null || job?.isCompleted == false || pendingRelayRecovery()) return false
         return try {
             config.validate()
             check((config.apiPlanning || config.planner.pkg != packageName) && config.developer?.pkg != packageName)
@@ -419,8 +454,9 @@ class MobileAgentService : AccessibilityService() {
 
     internal fun stop() {
         job?.cancel(); watchdog?.cancel(); watchdog = null
-        if (relay != null && !relayFinished) runCatching { record("STOPPED_OUTCOME_UNCONFIRMED", null) }
+        if (relay != null && !relayFinished) runCatching { record("STOPPED_OUTCOME_UNCONFIRMED", lastRelayRequest) }
         session = null; relay = null; relayFinished = false; relayJournal = null
+        lastRelayRequest = null
         pending = null; buffer = null; paused = false; previous = "none"
         runCatching { restrictEvents(emptySet()) }
         agentPanel?.let { runCatching { getSystemService(WindowManager::class.java)?.removeView(it) } }

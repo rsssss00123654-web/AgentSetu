@@ -4,6 +4,13 @@ import kotlinx.serialization.json.*
 import java.net.URI
 import java.util.UUID
 
+internal fun relayRequiresRecovery(record: String): Boolean =
+    record != "OWNER_RECONCILED    0 0" && !terminalRelayRecord.matches(record)
+
+private val terminalRelayRecord =
+    Regex("AI_REPORTED_TERMINAL [A-Za-z0-9_-]{1,64} [A-Za-z0-9_-]{1,64} (PLANNER|DEVELOPER|REVIEWER) [1-3] [1-2]")
+
+
 internal enum class RelayRole { PLANNER, DEVELOPER, REVIEWER }
 internal data class RelayEndpoint(val pkg: String, val link: String, val anchor: String,
     val input: String, val send: String, val busy: String) {
