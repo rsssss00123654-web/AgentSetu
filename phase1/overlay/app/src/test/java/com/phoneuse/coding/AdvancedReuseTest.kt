@@ -89,6 +89,41 @@ class AdvancedReuseTest {
         assertNotNull(reopened.reserve("next", listOf("a"), 4, 100))
     }
 
+    @Test fun liveLedgerRecoversOrphanedReservationsButPreservesActiveOnes() {
+        val root = tmp.newFolder()
+        val old = journal(File(root, "agentsetu-live-usage"))
+        val orphan = checkNotNull(old.reserve("orphan", listOf("a"), 4, 100))
+        val live = ProviderUsageJournal.live(root)
+        assertEquals(orphan.tickets.single(), live.unresolvedUsage().single().ticket)
+        val active = checkNotNull(live.reserve("active", listOf("b"), 4, 100))
+        val reopened = ProviderUsageJournal.live(root)
+        assertEquals(1, reopened.unresolvedUsage().size)
+        assertThrows(IllegalStateException::class.java) { reopened.reconcile(active.tickets.single(), 0) }
+        reopened.reconcile(orphan.tickets.single(), 37)
+        assertThrows(IllegalStateException::class.java) { live.reconcile(orphan.tickets.single(), 50) }
+        assertEquals(37L, live.summary().getValue("a").observedTokens)
+    }
+
+    @Test fun dailyBudgetAndRetentionSurviveFreshRuns() {
+        val root = tmp.newFolder()
+        val day = 86_400_000L
+        var now = 50 * day
+        val live = ProviderUsageJournal.live(root) { now }
+        val first = checkNotNull(live.reserve("first", listOf("a"), 4, 100))
+        live.finish(first, listOf(ProviderAttempt("a", ProviderAttemptState.SUCCESS,
+            "fixture", Usage(1_000_000, 0))))
+        assertNull(live.reserve("second", listOf("a"), 4, 100))
+        val orphan = checkNotNull(live.reserve("old", listOf("b"), 4, 100))
+        live.finish(orphan, listOf(ProviderAttempt<String>("b", ProviderAttemptState.UNKNOWN)))
+        now += day
+        val tomorrow = checkNotNull(live.reserve("second", listOf("a"), 4, 100))
+        live.finish(tomorrow, listOf(ProviderAttempt<String>("a", ProviderAttemptState.REJECTED)))
+        now += 31 * day
+        assertNotNull(live.reserve("recent", listOf("a"), 4, 100))
+        assertEquals(1, live.summary().getValue("a").attempts)
+        assertEquals(orphan.tickets.single(), live.unresolvedUsage().single().ticket)
+    }
+
     @Test fun journalRejectsDuplicateFinishAndWrongIdentity() {
         val j = journal()
         val b = checkNotNull(j.reserve("run", listOf("a"), 2, 10))

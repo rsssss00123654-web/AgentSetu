@@ -13,13 +13,16 @@ import java.util.UUID
 @Serializable
 internal data class UsageEntry(val ticket: String, val run: String, val profile: String,
                                val maxCalls: Int, val maxTokens: Long,
-                               val state: String = "PENDING", val tokens: Long? = null)
+                               val state: String = "PENDING", val tokens: Long? = null,
+                               val recordedAt: Long? = null)
 internal data class UsageBatch(val run: String, val tickets: List<String>)
 
 /** Durable per-profile usage/reservation ledger. Pending or unknown cannot silently be retried after process death. */
 internal class ProviderUsageJournal(
     private val directory: File,
     private val legacyDirectories: List<File> = emptyList(),
+    private val sharedLiveLedger: Boolean = false,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val json = Json { encodeDefaults = true }
     private val data = File(directory, "usage.json")
@@ -27,13 +30,41 @@ internal class ProviderUsageJournal(
         check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
         FileChannel.open(File(directory, "usage.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { ch ->
             ch.lock().use {
-                if (!data.exists() && legacyDirectories.isNotEmpty()) {
-                    write(legacyDirectories.flatMap { read(File(it, "usage.json")) })
-                }
+                if (sharedLiveLedger) initializeLiveLedger()
                 block()
             }
         }
     }
+    private fun initializeLiveLedger() {
+        val path = directory.canonicalFile
+        if (path in liveOwners) return
+        val owner = FileChannel.open(File(path, "owner.lock").toPath(),
+            StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+        try {
+            checkNotNull(owner.tryLock()) { "Usage ledger already has an active owner" }
+            val existing = if (data.exists()) read() else legacyDirectories.flatMap { read(File(it, "usage.json")) }
+            val now = clock()
+            write(existing.map {
+                it.copy(
+                    state = if (it.state == "PENDING") "UNKNOWN" else it.state,
+                    recordedAt = it.recordedAt ?: now,
+                )
+            })
+            liveOwners[path] = owner
+        } catch (failure: Throwable) {
+            owner.close()
+            throw failure
+        }
+    }
+
+    private fun retainedRows(rows: List<UsageEntry>, now: Long): List<UsageEntry> {
+        val cutoff = now - RETENTION_DAYS * DAY_MS
+        val retainedRuns = rows.filter {
+            it.recordedAt == null || it.recordedAt >= cutoff || it.state == "PENDING" || canReconcile(it)
+        }.mapTo(mutableSetOf()) { it.run }
+        return rows.filter { it.run in retainedRuns }
+    }
+
     private fun read(data: File = this.data): List<UsageEntry> {
         if (!data.exists()) return emptyList()
         check(data.length() <= 3_072_000)
@@ -47,7 +78,7 @@ internal class ProviderUsageJournal(
         }
     }
     private fun write(rows: List<UsageEntry>) {
-        check(rows.size <= MAX_ROWS)
+        check(rows.size <= MAX_ROWS && rows.map { it.ticket }.distinct().size == rows.size)
         val tmp = File.createTempFile("usage-", ".tmp", directory)
         try {
             FileOutputStream(tmp).use {
@@ -60,8 +91,18 @@ internal class ProviderUsageJournal(
     fun reserve(run: String, profiles: List<String>, maxCalls: Int, maxTokens: Long): UsageBatch? = locked {
         require(valid(run) && profiles.isNotEmpty() && profiles.size <= 4 && profiles.distinct() == profiles && profiles.all { valid(it) })
         require(maxCalls in 1..40 && maxTokens in 1..1_000_000)
-        val all = read()
+        val now = clock()
+        val existing = read()
+        val all = if (sharedLiveLedger) retainedRows(existing, now) else existing
         val rows = all.filter { it.run == run }
+        if (sharedLiveLedger) {
+            val startOfDay = now - Math.floorMod(now, DAY_MS)
+            val todayByProfile = all.filter { (it.recordedAt ?: now) >= startOfDay }.groupBy { it.profile }
+            if (profiles.any { profile ->
+                    val today = todayByProfile[profile].orEmpty()
+                    today.size >= DAILY_ATTEMPTS || today.sumOf { it.tokens ?: 0L } >= DAILY_OBSERVED_TOKENS
+                }) return@locked null
+        }
         if (rows.any { it.maxCalls != maxCalls || it.maxTokens != maxTokens }) return@locked null
         if (all.any { it.profile in profiles &&
                 (it.state in setOf("PENDING", "UNKNOWN") || (it.state == "SUCCESS" && it.tokens == null)) }) {
@@ -70,7 +111,7 @@ internal class ProviderUsageJournal(
         if (rows.any { it.state in setOf("PENDING", "UNKNOWN", "LIMIT_REACHED") || (it.state == "SUCCESS" && it.tokens == null) } ||
             rows.size + profiles.size > maxCalls || rows.sumOf { it.tokens ?: 0L } >= maxTokens || all.size + profiles.size > MAX_ROWS)
             return@locked null
-        val add = profiles.map { UsageEntry(UUID.randomUUID().toString(), run, it, maxCalls, maxTokens) }
+        val add = profiles.map { UsageEntry(UUID.randomUUID().toString(), run, it, maxCalls, maxTokens, recordedAt = now) }
         write(all + add)
         UsageBatch(run, add.map { it.ticket })
     }
@@ -111,12 +152,19 @@ internal class ProviderUsageJournal(
     }
     companion object {
         private const val MAX_ROWS = 6000
+        private const val DAY_MS = 86_400_000L
+        private const val RETENTION_DAYS = 30L
+        internal const val DAILY_ATTEMPTS = 100
+        internal const val DAILY_OBSERVED_TOKENS = 1_000_000L
+        private val liveOwners = mutableMapOf<File, FileChannel>()
 
-        fun live(filesDir: File): ProviderUsageJournal = ProviderUsageJournal(
+        fun live(filesDir: File, clock: () -> Long = System::currentTimeMillis): ProviderUsageJournal = ProviderUsageJournal(
             File(filesDir, "agentsetu-live-usage"),
             listOf("agentsetu-mobile-agent-usage", "agentsetu-relay-provider-usage",
                 "agentsetu-provider-health", "agentsetu-direct-advisory-usage",
                 "agentsetu-real-chat-usage").map { File(filesDir, it) },
+            sharedLiveLedger = true,
+            clock = clock,
         )
 
 

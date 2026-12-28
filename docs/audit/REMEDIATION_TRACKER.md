@@ -236,13 +236,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: ProviderUsageJournal.kt now blocks unresolved usage for the same profile across runs in the same journal. All live app entry points now share one ledger with legacy import. MobileTestChat.kt records operator-verified counts for completed attempts with unknown usage.
+- Solution and changed files: Live ledger acquires exclusive process ownership before converting orphaned PENDING entries to UNKNOWN. Reconciliation still requires operator-confirmed provider usage and updates exactly one ticket under the journal lock. Per-profile UTC-day limits are 100 reserved attempts and 1,000,000 observed tokens.
 - Commit: 6abd74c and the shared-ledger change in this PR.
-- Regression tests and results: 2035 JVM tests passed, 1 skipped. AdvancedReuseTest covers migration, duplicate prevention, and reconciliation.
+- Regression tests and results: 53 targeted JVM tests passed. AdvancedReuseTest covers orphan recovery, active ownership, single reconciliation, UTC rollover and retention.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining work: Recover reservations orphaned by process death. Provider-side confirmation and physical-device verification remain open.
+- Remaining work: Provider-side account totals and physical verification remain open. The observed token limit does not guarantee a hard billing cap.
 
 ## AS-17 — Medium
 
@@ -251,13 +251,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: ProviderUsageJournal.kt prunes entire settled runs older than 30 days on a successful live reservation. Unresolved entries and all rows from their runs remain. The journal still fails closed at its bounded capacity.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: 53 targeted JVM tests passed. AdvancedReuseTest covers orphan recovery, active ownership, single reconciliation, UTC rollover and retention.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: CODE_FIXED
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Long-term retention under high volume and physical-device storage measurements remain open.
 
 ## AS-18 — Medium
 
