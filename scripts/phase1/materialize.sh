@@ -119,6 +119,19 @@ for name in ('OpenAiResponsesClient.kt', 'ChatCompletionsClient.kt'):
     assert s.count(old) == 1, name
     s = s.replace(old, 'response.peekBody(16L * 1024).string() } catch (e: IOException) { "" }')
     p.write_text(s)
+
+# Bound catalog bodies before loading IDs into memory.
+p = r / 'app/src/main/java/com/phoneuse/model/ChatCompletionsClient.kt'
+s = p.read_text()
+old = 'val body = response.body?.string().orEmpty()'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'val body = response.body?.source()?.let { modelStreamSource(it).readUtf8() }.orEmpty()'))
+p = r / 'app/src/main/java/com/phoneuse/auth/PlanAuth.kt'
+s = p.read_text()
+old = 'parse(r.body?.string().orEmpty())'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'parse(r.body?.source()?.let { com.phoneuse.model.modelStreamSource(it).readUtf8() }.orEmpty())'))
+
 # Strict API-key text-route allocation: keep upstream source pristine, apply an
 # audited exact patch to the disposable build and never send a cap to SIWC.
 p=r/'app/src/main/java/com/phoneuse/model/ModelTypes.kt';s=p.read_text()
