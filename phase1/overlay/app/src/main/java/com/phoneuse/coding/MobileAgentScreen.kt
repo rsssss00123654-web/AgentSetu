@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
-import java.io.File
 import java.util.UUID
 
 /** Provider calls share the existing adapter and durable per-run usage reservation, not chat history. */
@@ -125,7 +124,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
             val chosen = saved.profiles.singleOrNull { it.id == profileId && it.enabled } ?: return@Button
             val run = UUID.randomUUID().toString()
             val limit = minOf(saved.maxCalls, MobileAgentPolicy.MAX_STEPS)
-            val usage = ProviderUsageJournal(File(context.filesDir, "agentsetu-mobile-agent-usage"))
+            val usage = ProviderUsageJournal.live(context.filesDir)
             val service = MobileAgentService.instance
             consent = false
             val session = MobileAgentService.Session(selected.toSet(), goal.trim()) { prompt ->

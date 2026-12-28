@@ -236,13 +236,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: ProviderUsageJournal.kt now blocks unresolved usage for the same profile across runs in the same journal. AdvancedReuseTest.kt covers pending and unknown entries.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Solution and changed files: ProviderUsageJournal.kt now blocks unresolved usage for the same profile across runs in the same journal. All live app entry points now share one ledger with legacy import. MobileTestChat.kt records operator-verified counts for completed attempts with unknown usage.
+- Commit: 6abd74c and the shared-ledger change in this PR.
+- Regression tests and results: 2035 JVM tests passed, 1 skipped. AdvancedReuseTest covers migration, duplicate prevention, and reconciliation.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining work: Shared ledger across entry points, reconciliation, and live verification.
+- Remaining work: Recover reservations orphaned by process death. Provider-side confirmation and physical-device verification remain open.
 
 ## AS-17 — Medium
 

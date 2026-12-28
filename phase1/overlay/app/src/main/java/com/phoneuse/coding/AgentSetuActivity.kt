@@ -28,7 +28,7 @@ class AgentSetuActivity : ComponentActivity() {
         val controller = CoroutineWorkflowController(CodingOrchestrator(WorkflowStore(File(filesDir, "agentsetu-workflow"))))
         val providerStore = ProviderSettingsStore(this)
         val simulationUsage = ProviderUsageJournal(File(filesDir, "agentsetu-simulation-usage"))
-        val healthJournal = ProviderUsageJournal(File(filesDir, "agentsetu-provider-health"))
+        val healthJournal = ProviderUsageJournal.live(filesDir)
         setContent {
             MaterialTheme {
                 var providers by remember { mutableStateOf(false) }
@@ -62,7 +62,7 @@ class AgentSetuActivity : ComponentActivity() {
                     host && mobileTest -> HostExecutionScreen { host = false; executionModes = true }
                     actions && mobileTest -> GitHubExecutionScreen { actions = false; executionModes = true }
                     advisory && mobileTest && active != null -> DirectAdvisoryScreen(providerStore, active,
-                        remember { ProviderUsageJournal(File(filesDir, "agentsetu-direct-advisory-usage")) }) { advisory = false; executionModes = true }
+                        remember { ProviderUsageJournal.live(filesDir) }) { advisory = false; executionModes = true }
                     executionModes && mobileTest -> ExecutionModeScreen(
                         liveAiEnabled = active != null, mobileAgent = mobileAgent,
                         onBack = { executionModes = false },
@@ -74,7 +74,7 @@ class AgentSetuActivity : ComponentActivity() {
                     )
                     phoneAgent && mobileAgent && active != null -> MobileAgentScreen(providerStore, active) { phoneAgent = false }
                     chat && active != null -> MobileTestChat(providerStore, active, remember { MobileChatHistory(this) },
-                        remember { ProviderUsageJournal(File(filesDir, "agentsetu-real-chat-usage")) }) { chat = false }
+                        remember { ProviderUsageJournal.live(filesDir) }) { chat = false }
                     else -> WorkflowScreen(controller,
                         mobileTestControls = if (mobileTest) {
                             {

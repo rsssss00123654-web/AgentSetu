@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.io.File
 
 @Composable
 internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedPlanSession, onBack: () -> Unit) {
@@ -116,7 +115,7 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                     saved.validate()
                     check(saved.planner.profileIds.isNotEmpty() && saved.reviewer.profileIds.isNotEmpty())
                     val approved = (saved.planner.profileIds + saved.developer.profileIds + saved.reviewer.profileIds).toSet()
-                    val journal = ProviderUsageJournal(File(context.filesDir, "agentsetu-relay-provider-usage"))
+                    val journal = ProviderUsageJournal.live(context.filesDir)
                     var engine: MultiProviderEngine? = null
                     val callback: suspend (RelayRequest) -> String = { req ->
                         withContext(Dispatchers.IO) {

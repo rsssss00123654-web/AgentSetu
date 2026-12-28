@@ -52,6 +52,8 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
     var consent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf("") }
+    var reconciliation by remember { mutableStateOf<UsageEntry?>(null) }
+    var verifiedTokens by remember { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
     val preview = remember { MutableStateFlow("") }
     val streaming by preview.collectAsState()
@@ -165,6 +167,51 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         recordedUsage.forEach { (id, count) ->
             val label = settings?.profiles?.firstOrNull { it.id == id }?.let { it.kind.label + " · " + it.model } ?: "Removed profile"
             Text("$label: ${count.attempts} attempts, ${count.observedTokens} observed tokens" + (if (count.unknownUsage) " · unknown usage" else "") + (if (count.limitReached) " · provider limit reached" else ""))
+        }
+        OutlinedButton(enabled = !busy, onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    reconciliation = withContext(Dispatchers.IO) { usage.unresolvedUsage().firstOrNull() }
+                    verifiedTokens = ""
+                    if (reconciliation == null) message = "No completed request with unknown usage is eligible."
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { message = "Usage ledger unavailable." }
+                finally { busy = false }
+            }
+        }) { Text("Reconcile recorded usage") }
+        reconciliation?.let { entry ->
+            val tokens = verifiedTokens.toLongOrNull()
+            AlertDialog(
+                onDismissRequest = { reconciliation = null },
+                title = { Text("Verify provider usage") },
+                text = {
+                    Column {
+                        Text("Profile ${entry.profile} · run ${entry.run} · attempt ${entry.ticket}")
+                        Text("Enter the total tokens confirmed by provider records for this attempt. Use zero only if records confirm no usage.")
+                        OutlinedTextField(verifiedTokens, { verifiedTokens = it.take(10) },
+                            label = { Text("Verified tokens") }, singleLine = true)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = tokens != null && tokens in 0..4_294_967_294L, onClick = {
+                        reconciliation = null
+                        busy = true
+                        scope.launch {
+                            try {
+                                recordedUsage = withContext(Dispatchers.IO) {
+                                    usage.reconcile(entry.ticket, checkNotNull(tokens))
+                                    usage.summary()
+                                }
+                                message = "Provider usage recorded."
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { message = "Usage reconciliation failed." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Record verified usage") }
+                },
+                dismissButton = { TextButton(onClick = { reconciliation = null }) { Text("Cancel") } },
+            )
         }
         OutlinedButton(enabled = !busy && settings != null, onClick = { confirmClear = true }) { Text("Clear all local chat history") }
         if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Delete local chat history?") },

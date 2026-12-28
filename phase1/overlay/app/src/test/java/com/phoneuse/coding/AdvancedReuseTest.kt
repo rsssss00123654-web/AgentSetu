@@ -72,6 +72,23 @@ class AdvancedReuseTest {
         assertNotNull(journal(directory).reserve("third", listOf("b"), 4, 100))
     }
 
+    @Test fun sharedJournalMigratesOnceAndReconcilesOnlyCompletedUnknownUsage() {
+        val root = tmp.newFolder()
+        val old = journal(File(root, "agentsetu-real-chat-usage"))
+        val unknown = checkNotNull(old.reserve("old", listOf("a"), 4, 100))
+        old.finish(unknown, listOf(ProviderAttempt<String>("a", ProviderAttemptState.UNKNOWN)))
+        val shared = ProviderUsageJournal.live(root)
+        assertNull(shared.reserve("next", listOf("a"), 4, 100))
+        val pending = checkNotNull(shared.reserve("pending", listOf("b"), 4, 100))
+        assertThrows(IllegalStateException::class.java) { shared.reconcile(pending.tickets.single(), 1) }
+        val entry = shared.unresolvedUsage().single()
+        shared.reconcile(entry.ticket, 37)
+        val reopened = ProviderUsageJournal.live(root)
+        assertEquals(37L, reopened.summary().getValue("a").observedTokens)
+        assertTrue(reopened.unresolvedUsage().isEmpty())
+        assertNotNull(reopened.reserve("next", listOf("a"), 4, 100))
+    }
+
     @Test fun journalRejectsDuplicateFinishAndWrongIdentity() {
         val j = journal()
         val b = checkNotNull(j.reserve("run", listOf("a"), 2, 10))
