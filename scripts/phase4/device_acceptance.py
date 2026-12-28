@@ -56,7 +56,9 @@ def inspect_device(serial, apk, cert, variant):
     abi = run(*adb, "shell", "getprop", "ro.product.cpu.abi")
     sdk = run(*adb, "shell", "getprop", "ro.build.version.sdk")
     require(abi == "arm64-v8a" and sdk.isdigit() and int(sdk) >= 30, "Expected physical ARM64 Android 11+")
-    require(f"package: name='{pkg}'" in run("aapt", "dump", "badging", str(apk)), "Unexpected APK identity")
+    badging = run("aapt", "dump", "badging", str(apk))
+    version_codes = re.findall(r"^package: name='" + re.escape(pkg) + r"' versionCode='([0-9]+)'", badging, re.M)
+    require(len(version_codes) == 1, "Unexpected APK identity")
     signature = run("apksigner", "verify", "--verbose", "--print-certs", str(apk))
     certs = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([a-fA-F0-9]{64})$", signature, re.M)
     require(len(certs) == 1 and certs[0].lower() == cert, "Candidate certificate mismatch")
@@ -69,10 +71,35 @@ def inspect_device(serial, apk, cert, variant):
         run(*adb, "pull", installed[0][len("package:"):], str(copy))
         require(file_hash(copy) == digest, "Installed APK does not exactly match candidate")
     return {"package": pkg, "sdk": int(sdk), "abi": abi,
-            "apkSha256": digest, "certificateSha256": cert, "installedApkMatches": True}
+            "apkSha256": digest, "certificateSha256": cert, "installedApkMatches": True,
+            "versionCode": int(version_codes[0])}
 
 
-def record(variant, source, observed, answers):
+def verify_artifact_metadata(build_info, checksums, variant, source, observed):
+    for path in (build_info, checksums):
+        require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 4096,
+                "Expected bounded regular CI metadata files")
+    build = build_info.read_text(encoding="utf-8")
+    expected = {
+        "Source": source,
+        "Certificate SHA-256": observed["certificateSha256"],
+        "Version code": str(observed["versionCode"]),
+    }
+    for label, value in expected.items():
+        require(re.findall(r"^" + re.escape(label) + r": (.*)$", build, re.M) == [value],
+                "CI build metadata mismatch")
+    name = "AgentSetu-Core.apk" if variant == "core" else "AgentSetu.apk"
+    require(checksums.read_text(encoding="utf-8").splitlines() == [f'{observed["apkSha256"]}  {name}'],
+            "CI APK checksum mismatch")
+    return {
+        "sourceCommit": source,
+        "apkSha256": observed["apkSha256"],
+        "buildInfoSha256": file_hash(build_info),
+        "checksumsSha256": file_hash(checksums),
+    }
+
+
+def record(variant, source, observed, answers, artifact_metadata=None):
     required = CHECKS["common"] + CHECKS[variant]
     require(set(answers) == set(required) and set(answers.values()) <= {"PASS", "FAIL", "NOT_RUN"},
             "Acceptance answers incomplete")
@@ -88,6 +115,7 @@ def record(variant, source, observed, answers):
             "recordedAt": datetime.now(timezone.utc).isoformat(),
             "observedDeviceChecks": observed,
             "ownerAttestations": answers,
+            "suppliedCiArtifactMetadata": artifact_metadata,
             "acceptance": "OWNER_ATTESTED_PASS" if device_verified and all(v == "PASS" for v in answers.values()) else "INCOMPLETE",
             "limitations": "Owner attestation is not independent provider/security clearance or cryptographic source provenance."}
 
@@ -99,6 +127,8 @@ def main():
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--cert-sha256", required=True)
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--build-info", type=Path, help="BUILD.txt from the trusted signed CI artifact")
+    parser.add_argument("--checksums", type=Path, help="SHA256SUMS.txt from the same CI artifact")
     parser.add_argument("--record", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -108,6 +138,10 @@ def main():
         require(args.apk.is_file() and not args.apk.is_symlink(), "Expected regular APK")
         require(not args.record.exists() and not args.record.is_symlink(), "Choose a new evidence path")
         observed = inspect_device(args.owner_authorized_device, args.apk, cert, args.variant)
+        require((args.build_info is None) == (args.checksums is None), "Supply both CI metadata files")
+        artifact_metadata = verify_artifact_metadata(
+            args.build_info, args.checksums, args.variant, args.source_commit, observed
+        ) if args.build_info is not None else None
         print("Installed APK checksum and signer verified on ARM64 device. Manually exercise each item now.")
         answers = {}
         for item in CHECKS["common"] + CHECKS[args.variant]:
@@ -116,7 +150,7 @@ def main():
                 if response in ("PASS", "FAIL", "NOT_RUN"):
                     answers[item] = response
                     break
-        evidence = record(args.variant, args.source_commit, observed, answers)
+        evidence = record(args.variant, args.source_commit, observed, answers, artifact_metadata)
         with args.record.open("x", encoding="utf-8") as f:
             json.dump(evidence, f, indent=2)
             f.write("\n")

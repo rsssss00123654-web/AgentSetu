@@ -1,5 +1,7 @@
+from pathlib import Path
+import tempfile
 import unittest
-from device_acceptance import CHECKS, PACKAGES, record
+from device_acceptance import CHECKS, PACKAGES, record, verify_artifact_metadata
 
 
 class DeviceAcceptanceTest(unittest.TestCase):
@@ -20,3 +22,19 @@ class DeviceAcceptanceTest(unittest.TestCase):
         result = record("mobileagent", "a"*40, observed, answers)
         self.assertEqual(result["acceptance"], "OWNER_ATTESTED_PASS")
         self.assertIn("Owner attestation", result["limitations"])
+
+    def test_ci_metadata_must_match_installed_apk_source_signer_and_version(self):
+        source, digest, cert = "a" * 40, "b" * 64, "c" * 64
+        observed = {"apkSha256": digest, "certificateSha256": cert, "versionCode": 10042}
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory, "BUILD.txt")
+            checksums = Path(directory, "SHA256SUMS.txt")
+            build.write_text(f"Source: {source}\nCertificate SHA-256: {cert}\nVersion code: 10042\n")
+            checksums.write_text(f"{digest}  AgentSetu-Core.apk\n")
+            evidence = verify_artifact_metadata(build, checksums, "core", source, observed)
+            self.assertEqual(evidence["apkSha256"], digest)
+            for key, value in (("apkSha256", "d" * 64), ("certificateSha256", "e" * 64), ("versionCode", 10043)):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    verify_artifact_metadata(build, checksums, "core", source, {**observed, key: value})
+            with self.assertRaises(ValueError):
+                verify_artifact_metadata(build, checksums, "core", "d" * 40, observed)
