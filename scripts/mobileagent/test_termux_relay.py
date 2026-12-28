@@ -7,8 +7,57 @@ import sys
 import tempfile
 import unittest
 import uuid
+from unittest.mock import patch
+
+if __package__:
+    from . import termux_relay
+else:
+    import termux_relay
 
 SCRIPT = Path(__file__).with_name("termux_relay.py")
+
+class TermuxResourceTests(unittest.TestCase):
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.work = Path(workspace.name)
+
+    def run_child(self, script, timeout=5, stdin=None):
+        return termux_relay.run([sys.executable, "-c", script], self.work, timeout, stdin)
+
+    def test_exact_stream_limits_and_bidirectional_io(self):
+        payload = b"x" * 200_000
+        script = (
+            "import sys\n"
+            "sys.stderr.buffer.write(b'e' * 200_000)\n"
+            "sys.stdout.buffer.write(sys.stdin.buffer.read())\n"
+        )
+        with patch.object(termux_relay, "MAX_OUTPUT", len(payload)):
+            self.assertEqual(self.run_child(script, stdin=payload), (0, payload.decode()))
+
+    def test_aborts_running_child_when_either_stream_overflows(self):
+        with patch.object(termux_relay, "MAX_OUTPUT", 1024):
+            for fd in (1, 2):
+                with self.subTest(fd=fd), self.assertRaisesRegex(ValueError, "relay guard"):
+                    self.run_child(f"import os, time; os.write({fd}, b'x' * 1025); time.sleep(30)")
+
+    def test_deadline_applies_after_output_streams_close(self):
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.run_child("import os, time; os.close(1); os.close(2); time.sleep(30)", timeout=0.5)
+
+    def test_early_stdin_close_keeps_child_status_and_output(self):
+        script = "import os; os.close(0); print('done'); raise SystemExit(7)"
+        self.assertEqual(self.run_child(script, stdin=b"x" * 200_000), (7, "done\n"))
+
+    def test_full_ledger_keeps_existing_receipts(self):
+        ledger = self.work / "relay-intents"
+        with patch.object(termux_relay, "MAX_INTENTS", 1):
+            termux_relay.record_intent(ledger, "original", "run")
+            with self.assertRaisesRegex(ValueError, "relay guard"):
+                termux_relay.record_intent(ledger, "new", "run")
+        self.assertEqual([path.name for path in ledger.iterdir()], ["original.intent"])
+        self.assertEqual((ledger / "original.intent").read_text(), "run\n")
+
 
 class TermuxRelayTests(unittest.TestCase):
     def setUp(self):

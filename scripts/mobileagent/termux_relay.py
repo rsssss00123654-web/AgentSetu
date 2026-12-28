@@ -4,29 +4,73 @@ import json
 import os
 from pathlib import Path
 import re
+import selectors
 import subprocess
 import sys
-import tempfile
+import time
 import fcntl
 import signal
+from itertools import islice
 
 ROOT = Path.home() / ".agentsetu"
 MAX_OUTPUT = 2_000_000
+IO_CHUNK = 16_384
+MAX_INTENTS = 1000
 
 def require(ok):
     if not ok:
         raise ValueError("relay guard")
 
 def run(argv, cwd, timeout, stdin=None):
-    # Redirect to private temporary files, not Termux callback/logcat. Bound reads and time.
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
-                             stdout=out, stderr=err, start_new_session=True)
+    deadline = time.monotonic() + timeout
+    with selectors.DefaultSelector() as streams, subprocess.Popen(
+        argv, cwd=cwd,
+        stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
+    ) as p:
         try:
-            p.communicate(input=stdin, timeout=timeout)
-            require(out.tell() <= MAX_OUTPUT and err.tell() <= MAX_OUTPUT)
-            out.seek(0)
-            return p.returncode, out.read().decode("utf-8", errors="strict")
+            output = bytearray()
+            error_size = 0
+            for stream in (p.stdout, p.stderr):
+                os.set_blocking(stream.fileno(), False)
+                streams.register(stream, selectors.EVENT_READ)
+            if stdin:
+                pending = memoryview(stdin)
+                os.set_blocking(p.stdin.fileno(), False)
+                streams.register(p.stdin, selectors.EVENT_WRITE)
+            elif p.stdin is not None:
+                p.stdin.close()
+
+            while streams.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(argv, timeout)
+                for key, event in streams.select(remaining):
+                    stream = key.fileobj
+                    try:
+                        if event == selectors.EVENT_WRITE:
+                            pending = pending[os.write(key.fd, pending[:IO_CHUNK]):]
+                            if pending:
+                                continue
+                        else:
+                            chunk = os.read(key.fd, IO_CHUNK)
+                            if chunk:
+                                if stream is p.stdout:
+                                    require(len(output) + len(chunk) <= MAX_OUTPUT)
+                                    output.extend(chunk)
+                                else:
+                                    error_size += len(chunk)
+                                    require(error_size <= MAX_OUTPUT)
+                                continue
+                    except BlockingIOError:
+                        continue
+                    except BrokenPipeError:
+                        if stream is not p.stdin:
+                            raise
+                    streams.unregister(stream)
+                    stream.close()
+
+            return p.wait(timeout=max(0, deadline - time.monotonic())), output.decode("utf-8")
         finally:
             # Timeout or completion must not leave descendants running.
             try:
@@ -34,6 +78,26 @@ def run(argv, cwd, timeout, stdin=None):
             except ProcessLookupError:
                 pass
             p.wait()
+
+def sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+def record_intent(ledger, nonce, run_id):
+    ledger.mkdir(mode=0o700, exist_ok=True)
+    # Older requests carry no enforceable expiry, so retain their replay receipts.
+    with os.scandir(ledger) as entries:
+        require(sum(1 for _ in islice(entries, MAX_INTENTS)) < MAX_INTENTS)
+    fd = os.open(ledger / (nonce + ".intent"), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w") as receipt:
+        receipt.write(run_id + "\n")
+        receipt.flush()
+        os.fsync(receipt.fileno())
+    sync_directory(ledger)
+    sync_directory(ledger.parent)
 
 def git(work, *args):
     code, out = run(["git", *args], work, 10)
@@ -67,12 +131,7 @@ def main(argv):
         version = version.strip()
         require(version_exit == 0 and version in ("codex-cli 0.172.0-alpha.2","codex-cli 0.177.4"))
         # Persist the nonce before dispatch. A failed/unknown request cannot be retried.
-        ledger = ROOT / "relay-intents"
-        ledger.mkdir(mode=0o700,exist_ok=True)
-        require(len(list(ledger.iterdir())) < 1000)
-        fd = os.open(ledger / (nonce + ".intent"),os.O_CREAT | os.O_EXCL | os.O_WRONLY,0o600)
-        with os.fdopen(fd,"w") as receipt:
-            receipt.write(run_id + "\n"); receipt.flush(); os.fsync(receipt.fileno())
+        record_intent(ROOT / "relay-intents", nonce, run_id)
         command = [str(codex),"exec","--json","--ephemeral","--ignore-user-config",
                    "--sandbox","workspace-write","-c",'approval_policy="never"',
                    "-c","sandbox_workspace_write.network_access=false",
