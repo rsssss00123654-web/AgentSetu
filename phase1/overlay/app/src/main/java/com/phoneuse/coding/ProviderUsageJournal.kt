@@ -55,6 +55,10 @@ internal class ProviderUsageJournal(private val directory: File) {
         val all = read()
         val rows = all.filter { it.run == run }
         if (rows.any { it.maxCalls != maxCalls || it.maxTokens != maxTokens }) return@locked null
+        if (all.any { it.profile in profiles &&
+                (it.state in setOf("PENDING", "UNKNOWN") || (it.state == "SUCCESS" && it.tokens == null)) }) {
+            return@locked null
+        }
         if (rows.any { it.state in setOf("PENDING", "UNKNOWN", "LIMIT_REACHED") || (it.state == "SUCCESS" && it.tokens == null) } ||
             rows.size + profiles.size > maxCalls || rows.sumOf { it.tokens ?: 0L } >= maxTokens || all.size + profiles.size > 1000)
             return@locked null

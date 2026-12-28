@@ -236,13 +236,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: ProviderUsageJournal.kt now blocks unresolved usage for the same profile across runs in the same journal. AdvancedReuseTest.kt covers pending and unknown entries.
 - Commit: Pending.
 - Regression tests and results: Pending.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining work: Shared ledger across entry points, reconciliation, and live verification.
 
 ## AS-17 — Medium
 

@@ -62,6 +62,16 @@ class AdvancedReuseTest {
         assertNotNull(journal(dir).reserve("run", listOf("c"), 4, 100))
     }
 
+    @Test fun unresolvedProfileUsageBlocksFreshRunsInTheSameJournal() {
+        val directory = tmp.newFolder()
+        val journal = journal(directory)
+        val pending = checkNotNull(journal.reserve("first", listOf("a"), 4, 100))
+        assertNull(journal(directory).reserve("second", listOf("a"), 4, 100))
+        journal.finish(pending, listOf(ProviderAttempt<String>("a", ProviderAttemptState.UNKNOWN)))
+        assertNull(journal(directory).reserve("third", listOf("a"), 4, 100))
+        assertNotNull(journal(directory).reserve("third", listOf("b"), 4, 100))
+    }
+
     @Test fun journalRejectsDuplicateFinishAndWrongIdentity() {
         val j = journal()
         val b = checkNotNull(j.reserve("run", listOf("a"), 2, 10))
