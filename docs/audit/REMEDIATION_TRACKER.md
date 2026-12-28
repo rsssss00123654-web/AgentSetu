@@ -11,13 +11,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: Role-specific diagnostics and executor context shown in direct and automatic paths.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Live Planner/Developer diagnosis still open.
 
 ## AS-02 — High
 
@@ -26,13 +26,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: Readiness now checks routes, profile availability, credentials and allocation before dispatch.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Live provider readiness and actual affected configuration remain unverified.
 
 ## AS-03 — High
 
@@ -41,13 +41,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: Manual, direct, and relay API roles share a 90-second per-request deadline. Whole-session and UI exchange limits remain bounded.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Verify elapsed behavior and interrupted delivery on device and live providers.
 
 ## AS-04 — High
 
@@ -56,13 +56,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: The relay identifies skipped advice or accepted advisory hints separately from executor dispatch.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Executor readiness and authenticated Codex and Termux verification remain open.
 
 ## AS-05 — High
 
@@ -101,13 +101,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: Ordered fallback labels describe actual behavior. Structured relay consensus compares parsed decisions and parallel routing can select a later eligible response.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: CODE_FIXED
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Live provider interoperability remains open.
 
 ## AS-08 — High
 
@@ -491,13 +491,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: Relay watchdog distinguishes deadline expiry and retains terminal diagnostics. The operator can inspect the phase before STOP.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Physical lifecycle and persisted terminal recovery remain open.
 
 ## AS-34 — Medium
 
@@ -656,13 +656,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Solution and changed files: Explicit emulator preview workflow covers API 30 and 34 through 36.
+- Commit: 203324a.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
+- CI evidence: Phase 2 and Phase 4 checks passed on 203324a. Android builds were in progress at last check.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Running the signed emulator matrix requires approval.
 
 ## AS-45 — Medium
 
@@ -686,13 +686,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + CI
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Solution and changed files: Stable and Core path filters now also run applicable checks on main pushes.
+- Commit: 203324a.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
+- CI evidence: Phase 2 and Phase 4 checks passed on 203324a. Android builds were in progress at last check.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Required branch checks and consolidated status still need verification.
 
 ## AS-47 — Medium
 
@@ -731,13 +731,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + CI
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Solution and changed files: Generated release builds omit credential loading and signing configuration. PR previews build unsigned artifacts. Emulator APK signing and release signing require explicit dispatch.
+- Commit: 203324a.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
+- CI evidence: Phase 2 and Phase 4 checks passed on 203324a. Android builds were in progress at last check.
+- Code completion status: CODE_FIXED
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Exact-commit CI is running.
 
 ## AS-50 — Medium
 
@@ -746,13 +746,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: Generated Chat Completions and Responses HTTP streams enforce a decoded 2 MiB body limit and 16 KiB error read limit.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Other provider transports and smaller event-specific limits remain open.
 
 ## AS-51 — Medium
 
@@ -761,13 +761,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Solution and changed files: termux_relay.py drains nonblocking pipes with independent stdout and stderr byte limits. Timeout and overflow stop the process group. Replay receipts and their directory are synchronized before dispatch.
+- Commit: 3afe264.
+- Regression tests and results: 12/12 Termux relay tests passed, including both stream overflows and fail-closed receipt capacity.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining work: Safe receipt rotation requires an enforceable request expiry protocol. Physical Termux validation remains open.
 
 ## AS-52 — Medium
 
@@ -776,13 +776,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Solution and changed files: Supervised prompts omit passive and disabled nodes, preserve original node indices, suppress editable text, and bound control labels.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Clickable labels can still contain private content. Physical data-sharing review remains open.
 
 ## AS-53 — Medium
 
@@ -806,13 +806,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code
 - Current source verification: Advisory workflow has five stages and parallel routes reserve every destination.
 - Root cause: Start action did not compare configured attempt limit to minimum required attempts.
-- Solution and changed files: DirectAdvisoryLoop.kt and DirectAdvisoryScreen.kt calculate and display minimum and maximum call attempts before start.
+- Solution and changed files: Direct advisory and relay paths calculate provider attempt bounds and gate launch on the minimum.
 - Commit: fd07d19.
-- Regression tests and results: ExecutionModesTest 5/5 and MultiProviderEngineTest 32/32 passed locally.
+- Regression tests and results: Integrated Android JVM suite: 2050 passed, 1 skipped. Local Python suites: 214 passed.
 - CI evidence: Pending.
 - Code completion status: CODE_FIXED
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: CI and live/device verification pending.
+- Remaining blocker: Live routes remain unverified.
 
 ## AS-55 — High
 
