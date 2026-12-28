@@ -3,6 +3,8 @@ package com.phoneuse.coding
 import com.phoneuse.app.AuthMode
 import com.phoneuse.app.ModelBackend
 import com.phoneuse.model.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.*
@@ -61,6 +63,31 @@ class Phase2ModelAdapterTest {
             }
         }
     }
+    @Test fun ownDeadlineIsUnknownNotSilentCancellation() {
+        val slow = Phase2ModelAdapter(object : ModelClient {
+            override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                                      onTextDelta: (String) -> Unit): ModelTurn {
+                delay(1_000)
+                return ModelTurn("late", emptyList(), Usage(1, 1))
+            }
+        }, timeoutMs = 10)
+        assertThrows(ProviderRequestTimedOut::class.java) {
+            runBlocking { slow.chat("Fixture", emptyList()) }
+        }
+    }
+
+    @Test fun externalCancellationStillPropagates() {
+        val cancelled = Phase2ModelAdapter(object : ModelClient {
+            override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                                      onTextDelta: (String) -> Unit): ModelTurn {
+                throw CancellationException("fixture")
+            }
+        })
+        assertThrows(CancellationException::class.java) {
+            runBlocking { cancelled.chat("Fixture", emptyList()) }
+        }
+    }
+
     @Test fun liveGateAndPaidFallbackDenied() {
         val backend = ModelBackend.Claude("synthetic-not-a-key")
         val options = ModelOptions("synthetic-model", false, "low")

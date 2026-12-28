@@ -10,10 +10,21 @@ import com.phoneuse.model.ModelOptions
 import com.phoneuse.model.ModelTurn
 import com.phoneuse.model.Usage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+
+/** The local deadline expired; remote delivery and usage are not known. */
+internal class ProviderRequestTimedOut : IllegalStateException("Model request timed out; outcome unknown")
+
+internal enum class InvalidProviderResponse(val label: String) {
+    EMPTY_TEXT("Provider returned no usable text"),
+    TEXT_TOO_LONG("Provider response exceeded the 8000-character safety limit"),
+    UNEXPECTED_TOOLS("Provider returned unexpected tools or search output"),
+    INVALID_USAGE("Provider returned invalid token usage")
+}
+internal class ProviderResponseInvalid(val reason: InvalidProviderResponse) : IllegalArgumentException(reason.label)
 
 /** This adapter is not connected to the offline launcher. No tool calls, fallback or live UI. */
 class Phase2ModelAdapter internal constructor(
@@ -90,8 +101,10 @@ class Phase2ModelAdapter internal constructor(
     private suspend fun askItems(instructions: String, input: List<InputItem>): ModelTurn {
         val preview = ModelStreamPreview(streamProgress, streamText)
         val turn = try {
-            withTimeout(timeoutMs) { client.next(instructions, input, emptyList(), preview::delta) }
+            withTimeoutOrNull(timeoutMs) { client.next(instructions, input, emptyList(), preview::delta) }
+                ?: throw ProviderRequestTimedOut()
         } catch (e: CancellationException) { throw e }
+        catch (e: ProviderRequestTimedOut) { throw e }
         catch (e: ModelException) {
             // Do not repeat a partial/ambiguous request. Only definite HTTP rejection
             // before output is eligible for explicitly authorized cross-provider fallback.
@@ -102,15 +115,17 @@ class Phase2ModelAdapter internal constructor(
         }
         catch (_: Exception) { throw IllegalStateException("Model request failed; outcome unknown") }
         finally { preview.close() }
-        require(turn.calls.isEmpty() && turn.searches.isEmpty() && turn.citations.isEmpty() &&
-            turn.deferredSearchResults.isEmpty()) { "Unexpected tool or search output" }
-        turn.usage?.let { require(it.inputTokens >= 0 && it.outputTokens >= 0 && it.cachedTokens in 0..it.inputTokens) }
+        if (turn.calls.isNotEmpty() || turn.searches.isNotEmpty() || turn.citations.isNotEmpty() ||
+            turn.deferredSearchResults.isNotEmpty()) throw ProviderResponseInvalid(InvalidProviderResponse.UNEXPECTED_TOOLS)
+        turn.usage?.let { if (it.inputTokens < 0 || it.outputTokens < 0 || it.cachedTokens !in 0..it.inputTokens)
+            throw ProviderResponseInvalid(InvalidProviderResponse.INVALID_USAGE) }
         return turn
     }
 
     private fun text(turn: ModelTurn): String {
-        val value = requireNotNull(turn.text)
-        require(value.isNotBlank() && value.length <= 8_000)
+        val value = turn.text
+        if (value.isNullOrBlank()) throw ProviderResponseInvalid(InvalidProviderResponse.EMPTY_TEXT)
+        if (value.length > 8_000) throw ProviderResponseInvalid(InvalidProviderResponse.TEXT_TOO_LONG)
         return value
     }
 

@@ -108,11 +108,11 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                         val route = saved.route(role)
                         val result = withContext(Dispatchers.IO) {
                             MultiProviderEngine(saved, ProviderPermit(UUID.randomUUID().toString(), route.profileIds.toSet()),
-                                ProviderAdapterFactory(saved, plan.modelAuth(), true), usage).advise(role, input)
+                                ProviderAdapterFactory.manualRoleTest(saved, plan.modelAuth(), true), usage).advise(role, input)
                         }
                         routeOutput = result.attempts.joinToString("\n") { attempt ->
                             val label = saved.profiles.first { it.id == attempt.profileId }.model
-                            "$label: ${attempt.state.name}" + (attempt.value?.let { "\n$it" } ?: "")
+                            "$label: ${attempt.state.name}" + (if (attempt.timedOut) " · Request timed out; delivery and usage may be unknown. Check provider usage before another request." else "") + (attempt.diagnosticLabel?.let { " · $it" } ?: "") + (attempt.value?.let { "\n$it" } ?: "")
                         }
                         message = if (result.selected == null) "No automatic selection (blocked, uncertain or no consensus)." else "Route selected an advisory response."
                         prompt = ""
@@ -130,14 +130,34 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                     recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
                 } catch (e: CancellationException) { throw e }
                 catch (e: ProviderRejected) {
-                    message = if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) "Provider spend or plan limit reached. Review provider usage before starting another run." else "Provider rejected the request."
+                    message = if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) "Provider spend or plan limit reached. Review provider usage before starting another run." else "Provider rejected the request: ${e.diagnostic.label}."
                     recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
                 }
-                catch (_: Exception) { message = "Request or save failed. Delivery may be unknown; no automatic retry." }
+                catch (e: ProviderResponseInvalid) {
+                    message = "${e.reason.label}. Delivery and usage may be unknown; no automatic retry."
+                    recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
+                }
+                catch (e: ProviderProbeUnknown) {
+                    message = "${e.status.label}. Delivery and usage may be unknown; no automatic retry."
+                    recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
+                }
+                catch (_: ProviderRequestTimedOut) {
+                    message = "Request timed out. Delivery and usage may be unknown; check provider usage before another request. No automatic retry."
+                    recordedUsage = withContext(Dispatchers.IO) { usage.summary() }
+                }
+                catch (_: Exception) {
+                    message = "Request or save failed. Delivery may be unknown; no automatic retry."
+                    try { recordedUsage = withContext(Dispatchers.IO) { usage.summary() } }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { /* Preserve the original sanitized request error. */ }
+                }
                 finally { busy = false; preview.value = "" }
             }
         }) { Text("Send to selected AI") }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (routeRole != null) Text("Waiting for role response · up to 90 seconds per attempted destination. No automatic retry of an unknown outcome.")
+        }
         if (streaming.isNotBlank()) { Text("Live preview"); Text(streaming) }
         if (message.isNotBlank()) Text(message)
         if (routeOutput.isNotBlank()) Text(routeOutput)

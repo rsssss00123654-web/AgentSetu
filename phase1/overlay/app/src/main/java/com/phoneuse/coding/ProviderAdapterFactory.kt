@@ -11,21 +11,36 @@ import com.phoneuse.model.ModelOptions
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
+internal const val MANUAL_ROLE_TEST_TIMEOUT_MS = 90_000L
+
 /**
  * Reuse the pinned upstream clients. Intentionally not wired to the offline UI.
  * Explicit owner live-verification authorization and app-owned PlanAuth are required.
  */
-internal class ProviderAdapterFactory(
+internal class ProviderAdapterFactory private constructor(
     settings: ProviderSettings,
-    private val planAuth: PlanAuth? = null,
-    liveVerificationApproved: Boolean = false,
-    private val onStreamProgress: (String, Int) -> Unit = { _, _ -> },
-    private val onStreamText: (String, String) -> Unit = { _, _ -> },
+    private val planAuth: PlanAuth?,
+    liveVerificationApproved: Boolean,
+    private val onStreamProgress: (String, Int) -> Unit,
+    private val onStreamText: (String, String) -> Unit,
+    internal val requestTimeoutMs: Long,
 ) : ProviderResolver {
+    constructor(settings: ProviderSettings, planAuth: PlanAuth? = null, liveVerificationApproved: Boolean = false,
+        onStreamProgress: (String, Int) -> Unit = { _, _ -> }, onStreamText: (String, String) -> Unit = { _, _ -> }) :
+        this(settings, planAuth, liveVerificationApproved, onStreamProgress, onStreamText, 30_000L)
+
+    companion object {
+        /** Longer bounded deadline only for an explicitly authorized manual role test. */
+        fun manualRoleTest(settings: ProviderSettings, planAuth: PlanAuth?, liveVerificationApproved: Boolean): ProviderAdapterFactory =
+            ProviderAdapterFactory(settings, planAuth, liveVerificationApproved, { _, _ -> }, { _, _ -> }, MANUAL_ROLE_TEST_TIMEOUT_MS)
+    }
     private val settings = settings.copy(profiles = settings.profiles.toList(), keys = settings.keys.toMap())
     // Fresh client, no inherited interceptors or credential-logging configuration.
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).callTimeout(35, TimeUnit.SECONDS).build()
+        .retryOnConnectionFailure(false).apply {
+            callTimeout(requestTimeoutMs + 5_000L, TimeUnit.MILLISECONDS)
+            if (requestTimeoutMs == MANUAL_ROLE_TEST_TIMEOUT_MS) readTimeout(requestTimeoutMs, TimeUnit.MILLISECONDS)
+        }.build()
 
     init {
         check(liveVerificationApproved) { "Provider live verification not authorized" }
@@ -60,12 +75,12 @@ internal class ProviderAdapterFactory(
                 // A separate SDK client per lease; upstream shared cache closes old keys,
                 // which would corrupt concurrent requests across multiple Claude profiles.
                 val sdk = ClaudeClient.build(key)
-                return AdapterLease(Phase2ModelAdapter(ClaudeClient(sdk, options), streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) })) { sdk.close() }
+                return AdapterLease(Phase2ModelAdapter(ClaudeClient(sdk, options), timeoutMs = requestTimeoutMs, streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) })) { sdk.close() }
             }
             ProviderKind.GEMINI -> ModelBackend.Chat(AuthMode.GEMINI, checkNotNull(ModelProviders.endpoint(AuthMode.GEMINI)), key)
             ProviderKind.GROK -> ModelBackend.Chat(AuthMode.GROK, checkNotNull(ModelProviders.endpoint(AuthMode.GROK)), key)
             else -> ModelBackend.Chat(AuthMode.COMPATIBLE, ModelProviders.compatibleEndpoint(profile.endpoint()), key)
         }
-        return AdapterLease(Phase2ModelAdapter(backend.client(options, http), streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) }))
+        return AdapterLease(Phase2ModelAdapter(backend.client(options, http), timeoutMs = requestTimeoutMs, streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) }))
     }
 }

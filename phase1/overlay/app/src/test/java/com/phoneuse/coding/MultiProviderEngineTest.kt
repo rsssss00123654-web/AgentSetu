@@ -85,6 +85,51 @@ class MultiProviderEngineTest {
         assertEquals(listOf("b", "c"), result.attempts.map { it.profileId })
     }
 
+    @Test fun everyRoleUsesItsSavedProfileAndSameBoundedPrompt() = runBlocking {
+        val cfg = settings(ProviderMode.SINGLE).copy(
+            developer = ProviderRoute(ProviderMode.SINGLE, listOf("b")),
+            reviewer = ProviderRoute(ProviderMode.SINGLE, listOf("c")))
+        val expectedIds = mapOf(ProviderRole.PLANNER to "a", ProviderRole.DEVELOPER to "b", ProviderRole.REVIEWER to "c")
+        for (role in ProviderRole.entries) {
+            val expectedId = checkNotNull(expectedIds[role])
+            var calls = 0
+            val resolver = ProviderResolver { profile ->
+                assertEquals(expectedId, profile.id)
+                calls++
+                AdapterLease(Phase2ModelAdapter(object : ModelClient {
+                    override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                                              onTextDelta: (String) -> Unit): ModelTurn {
+                        assertEquals(listOf(InputItem.UserText("Role: ${role.name}. Advisory only.\nReply only OK.")), input)
+                        assertTrue(tools.isEmpty())
+                        return turn("OK")
+                    }
+                }))
+            }
+            val result = MultiProviderEngine(cfg, ProviderPermit("run", setOf(expectedId)), resolver)
+                .advise(role, "Reply only OK.")
+            assertEquals("OK", result.selected)
+            assertEquals(expectedId, result.attempts.single().profileId)
+            assertEquals(15L, result.usage.getValue(expectedId).observedTokens)
+            assertEquals(1, calls)
+        }
+    }
+
+    @Test fun roleDiagnosticsAreSanitizedAndUnknownDoesNotFallback() = runBlocking {
+        val cfg = settings(ProviderMode.FALLBACK)
+        var calls = 0
+        val e = engine(cfg) { calls++; lease { turn("x".repeat(8001)) } }
+        val result = e.advise(ProviderRole.PLANNER, "Fixture task")
+        assertNull(result.selected)
+        assertEquals(ProviderAttemptState.UNKNOWN, result.attempts.single().state)
+        assertEquals(InvalidProviderResponse.TEXT_TOO_LONG.label, result.attempts.single().diagnosticLabel)
+        assertTrue(result.usage.getValue("a").unknownUsage)
+        assertEquals(1, calls)
+        val rejected = engine(settings(ProviderMode.SINGLE)) { lease { throw ModelException(429, "private fixture body") } }
+            .advise(ProviderRole.REVIEWER, "Fixture task")
+        assertEquals(ProviderHealthStatus.RATE_LIMITED.label, rejected.attempts.single().diagnosticLabel)
+        assertFalse(rejected.toString().contains("private fixture body"))
+    }
+
     @Test fun roleAdviceUnknownUsageWithholdsSelection() = runBlocking {
         val result = engine(settings(ProviderMode.SINGLE)) { lease { turn("Fixture advice", null) } }
             .advise(ProviderRole.PLANNER, "Fixture task")
@@ -169,6 +214,29 @@ class MultiProviderEngineTest {
         assertTrue(first.usage.getValue("a").unknownUsage)
         assertTrue(e.plan(snapshot).budgetBlocked)
         assertEquals(1, count)
+    }
+
+    @Test fun roleTimeoutIsExplicitUnknownAndNeverFallsBack() = runBlocking {
+        val directory = java.nio.file.Files.createTempDirectory("provider-timeout").toFile()
+        try {
+            var calls = 0
+            val cfg = settings(ProviderMode.FALLBACK)
+            val journal = ProviderUsageJournal(directory)
+            val resolver = ProviderResolver {
+                calls++
+                lease { throw ProviderRequestTimedOut() }
+            }
+            val result = MultiProviderEngine(cfg, ProviderPermit("run", ids.toSet()), resolver, journal)
+                .advise(ProviderRole.PLANNER, "Fixture task")
+            assertNull(result.selected)
+            assertEquals(ProviderAttemptState.UNKNOWN, result.attempts.single().state)
+            assertTrue(result.attempts.single().timedOut)
+            assertTrue(journal.summary("run").getValue("a").unknownUsage)
+            val restarted = MultiProviderEngine(cfg, ProviderPermit("run", ids.toSet()), resolver, ProviderUsageJournal(directory))
+                .advise(ProviderRole.PLANNER, "Fixture task")
+            assertTrue(restarted.budgetBlocked)
+            assertEquals(1, calls)
+        } finally { directory.deleteRecursively() }
     }
 
     @Test fun partialOutputWithHttpStatusDoesNotFallback() = runBlocking {
@@ -270,6 +338,15 @@ class MultiProviderEngineTest {
         assertThrows(IllegalStateException::class.java) { ProviderAdapterFactory(settings(ProviderMode.SINGLE)) }
         val factory = ProviderAdapterFactory(settings(ProviderMode.SINGLE), liveVerificationApproved = true)
         assertNull(factory.resolve(a)) // missing key; no live request
+    }
+
+    @Test fun manualRoleDeadlineIsBoundedAndRequiresApproval() {
+        val cfg = settings(ProviderMode.SINGLE)
+        assertEquals(30_000L, ProviderAdapterFactory(cfg, liveVerificationApproved = true).requestTimeoutMs)
+        assertThrows(IllegalStateException::class.java) { ProviderAdapterFactory.manualRoleTest(cfg, null, false) }
+        val roleFactory = ProviderAdapterFactory.manualRoleTest(cfg, null, true)
+        assertEquals(90_000L, roleFactory.requestTimeoutMs)
+        assertNull(roleFactory.resolve(a))
     }
 
     @Test fun encryptedStoreRoundTripAndNoPlaintextFallback() {

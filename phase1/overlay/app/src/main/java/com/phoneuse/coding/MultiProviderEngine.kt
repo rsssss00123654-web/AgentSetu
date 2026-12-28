@@ -32,6 +32,8 @@ data class ProviderAttempt<T>(
     val value: T? = null,
     val usage: Usage? = null,
     val retryDelayMs: Long? = null,
+    val timedOut: Boolean = false,
+    val diagnosticLabel: String? = null,
 )
 
 data class ProviderUsageSummary(val attempts: Int, val observedTokens: Long, val unknownUsage: Boolean, val limitReached: Boolean = false)
@@ -142,9 +144,12 @@ internal class MultiProviderEngine(
             ProviderAttempt(id, ProviderAttemptState.SUCCESS, r.value, r.usage)
         } catch (e: CancellationException) { throw e }
         catch (e: ProviderRejected) {
-            if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttempt(id, ProviderAttemptState.LIMIT_REACHED)
-            else ProviderAttempt(id, ProviderAttemptState.REJECTED, retryDelayMs = e.retryDelayMs)
+            if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttempt(id, ProviderAttemptState.LIMIT_REACHED, diagnosticLabel = e.diagnostic.label)
+            else ProviderAttempt(id, ProviderAttemptState.REJECTED, retryDelayMs = e.retryDelayMs, diagnosticLabel = e.diagnostic.label)
         }
+        catch (_: ProviderRequestTimedOut) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN, timedOut = true) }
+        catch (e: ProviderResponseInvalid) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN, diagnosticLabel = e.reason.label) }
+        catch (e: ProviderProbeUnknown) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN, diagnosticLabel = e.status.label) }
         catch (_: Exception) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN) }
         finally { runCatching { lease.close() } }
     }
