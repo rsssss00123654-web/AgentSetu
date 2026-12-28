@@ -7,7 +7,10 @@ from fixture_transport import fixture_transport, SCENARIOS
 TERMINAL = (State.COMPLETED_REPORTED, State.FAILED, State.INTERRUPTED, State.BLOCKED)
 
 
-def run_fixture(directory, scenario="completed", timeout=2):
+DEFAULT_FIXTURE_TIMEOUT = 10
+
+
+def run_fixture(directory, scenario="completed", timeout=DEFAULT_FIXTURE_TIMEOUT):
     if scenario not in SCENARIOS:
         raise ValueError("Unknown fixture")
     # A single absolute deadline bounds the entire fixture run, even on noisy output.
@@ -45,9 +48,12 @@ def run_fixture(directory, scenario="completed", timeout=2):
                         send(session.interrupt())
                     else:
                         advance()
-        except (TimeoutError, EOFError, OSError, UnicodeError, ValueError):
+        except (EOFError, OSError, UnicodeError, ValueError) as error:
             # Do not log raw exception data, or infer successful cleanup remotely.
             if session.state not in TERMINAL:
-                session.disconnected()
+                if isinstance(error, TimeoutError):
+                    session.disconnected(deadline_expired=True)
+                else:
+                    session.disconnected()
                 persist()
         return run_id, journal.summary(run_id)

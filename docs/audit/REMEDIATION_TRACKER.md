@@ -699,15 +699,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Phase 2 local fixtures कभी-कभी BLOCKED हुए और isolated retry में pass हुए। Child process bootstrap और protocol exchange shared 2 s default deadline पर हैं, stderr discarded है। First-run छह failures के exact cause का proof नहीं मिला। [scripts/phase2/fixture_runner.py:10](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase2/fixture_runner.py#L10) [scripts/phase2/fixture_runner.py:25](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase2/fixture_runner.py#L25) [scripts/phase2/fixture_transport.py:18](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase2/fixture_transport.py#L18)
 - Proposed remediation: Fixture boot versus protocol timeout अलग करें, redacted failure evidence दें और slow CI timing पर deterministic regression रखें।
 - Verification required: Code
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Current source verification: Audited commit matches current main. Confirmed the fixture uses one deadline for process startup, durable journal writes and protocol IO.
+- Root cause: Historical failure cause remains unconfirmed.
+- Solution and changed files: fixture_runner.py and fixture_cli.py share a 10-second fixture default. protocol_session.py records deadline expiry separately from disconnect.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: 78/78 Phase 2 tests passed. The one-second explicit deadline test asserts the persisted reason.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: CODE_FIXED
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Historical failure cause remains unconfirmed.
 
 ## AS-48 — Medium
 
@@ -807,7 +807,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Advisory workflow has five stages and parallel routes reserve every destination.
 - Root cause: Start action did not compare configured attempt limit to minimum required attempts.
 - Solution and changed files: DirectAdvisoryLoop.kt and DirectAdvisoryScreen.kt calculate and display minimum and maximum call attempts before start.
-- Commit: Pending.
+- Commit: fd07d19.
 - Regression tests and results: ExecutionModesTest 5/5 and MultiProviderEngineTest 32/32 passed locally.
 - CI evidence: Pending.
 - Code completion status: CODE_FIXED

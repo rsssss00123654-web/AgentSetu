@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from fixture_runner import run_fixture
+from fixture_runner import DEFAULT_FIXTURE_TIMEOUT, run_fixture
 from fixture_transport import SCENARIOS
 from run_journal import open_journal
 
@@ -13,7 +13,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="action", required=True)
     run = sub.add_parser("run", help="Start one synthetic session")
     run.add_argument("--scenario", choices=sorted(SCENARIOS), default="completed")
-    run.add_argument("--timeout", type=int, choices=range(1, 181), default=2, metavar="SECONDS")
+    run.add_argument("--timeout", type=int, choices=range(1, 181), default=DEFAULT_FIXTURE_TIMEOUT, metavar="SECONDS")
     sub.add_parser("recover", help="Block a prior unresolved fixture; never resend")
     ack = sub.add_parser("acknowledge", help="Close only an explicitly acknowledged blocked fixture")
     ack.add_argument("--run-id", required=True)

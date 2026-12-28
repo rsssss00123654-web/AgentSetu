@@ -72,6 +72,7 @@ class RunnerTests(unittest.TestCase):
         start = time.monotonic()
         _, result = run_fixture(self.path, "timeout", timeout=1)
         self.assertEqual(result["state"], "BLOCKED")
+        self.assertTrue(result["reason"].startswith("Deadline reached"))
         self.assertLess(time.monotonic() - start, 4)
 
     def test_intent_persisted_before_send_even_when_write_fails(self):
