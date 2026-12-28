@@ -128,7 +128,9 @@ class Host:
         self.git_env = {**self.env, "HOME": str(Path.home())}
         self.validate_scope()
         old = self.status()
-        if old and old["state"] in ("RUNNING", "PUBLISHING", "STOP_REQUESTED"):
+        if old and old["state"] == "PUBLISHING" and old.get("commit") and self.remote_confirms_publication(old["commit"]):
+            self.update(old, state="PUSHED", reason="Remote branch matches the reviewed commit after host restart")
+        elif old and old["state"] in ("RUNNING", "PUBLISHING", "STOP_REQUESTED"):
             self.update(old, state="UNKNOWN", reason="Host restarted; inspect workspace and remote before any new run",
                         **({"paused":False,"pauseRequested":False,"relayId":""} if old.get("automatic") else {}))
     def close(self):
@@ -386,10 +388,24 @@ class Host:
             commit = self.validate_scope()
             require(self.git("rev-parse","HEAD^").decode().strip() == row["base"], "unexpected commit parent")
             require(not self.git("status","--porcelain=v1","-z","--untracked-files=all"), "dirty after commit")
-            self.git("push","--porcelain","origin","HEAD:refs/heads/"+self.branch, timeout=60)
-            self.update(row,state="PUSHED",reason="Git push reported success; inspect remote branch",commit=commit)
+            ref = "refs/heads/" + self.branch
+            row = self.update(row, commit=commit, reason="Reviewed commit recorded; one push attempt")
+            self.git("push", "--porcelain", "origin", commit + ":" + ref, timeout=60)
+            self.update(row, state="PUSHED", reason="Git push reported success; inspect remote branch")
         except Exception:
-            self.update(row,state="UNKNOWN",reason="Publication outcome unconfirmed; inspect local and remote; no retry")
+            if row.get("commit") and self.remote_confirms_publication(row["commit"]):
+                self.update(row, state="PUSHED", reason="Remote branch matches the reviewed commit after ambiguous push")
+            else:
+                self.update(row, state="UNKNOWN", reason="Publication outcome unconfirmed; inspect local and remote; no retry")
+
+    def remote_confirms_publication(self, commit):
+        try:
+            require(self.allow_push and self.validate_scope() == commit, "publication scope changed")
+            ref = "refs/heads/" + self.branch
+            observed = self.git("ls-remote", "--exit-code", "--refs", "origin", ref)
+            return observed.decode("ascii").splitlines() == [commit + "\t" + ref]
+        except Exception:
+            return False
 
 def make_handler(host, secret, *, auth=None):
     sessions = auth or DeviceSessionAuth(secret)
