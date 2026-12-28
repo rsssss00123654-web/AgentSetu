@@ -5,6 +5,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ExecutionModesTest {
+    @Test fun backgroundMockIsRestrictedToTheMobileTestPackage() {
+        val base = "io.github.rsssss00123654_web.agentsetu"
+        assertTrue(supportsBackgroundMock("$base.mobiletest"))
+        assertFalse(supportsBackgroundMock("$base.mobiletest.mobileagent"))
+        assertFalse(supportsBackgroundMock("$base.mobileagent"))
+        assertFalse(supportsBackgroundMock("$base.core"))
+        assertFalse(supportsBackgroundMock(base))
+    }
+
     @Test fun advisoryBudgetAccountsForFanOutAndFallback() {
         val profiles = listOf(
             ProviderProfile("one", ProviderKind.GROQ, "model"),

@@ -793,7 +793,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Root cause: Confirmed by source and audit evidence.
 - Solution and changed files: The background mock queue is offered only for the mobiletest package supported by the worker. Physical-device validation remains pending.
 - Commit: 096686342c7584fac70f3ac7570a813033de5d33.
-- Regression tests and results: stable and mobile agent CI builds passed; physical UI verification pending.
+- Regression tests and results: stable and mobile agent CI builds passed on 0966863. The follow-up shared package predicate is covered by ExecutionModesTest (6/6 passed locally). Physical UI verification pending.
 - CI evidence: PR workflows on 0966863 completed successfully, including stable and mobile agent builds.
 - Code completion status: CI_VERIFIED
 - Physical/live verification status: NOT_STARTED

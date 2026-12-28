@@ -109,7 +109,7 @@ class AgentSetuActivity : ComponentActivity() {
                                 }
                             }
                         } else null,
-                        enqueueBackground = if (packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest" && active != null) { snapshot ->
+                        enqueueBackground = if (supportsBackgroundMock(packageName) && active != null) { snapshot ->
                             BackgroundMockExecution.enqueue(this, snapshot, deviceVerified = true)
                         } else null,
                         openLicenses = { licenses = true }
