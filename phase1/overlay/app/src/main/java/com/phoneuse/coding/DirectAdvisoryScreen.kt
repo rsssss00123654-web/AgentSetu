@@ -50,10 +50,20 @@ internal fun DirectAdvisoryScreen(store: ProviderSettingsStore, plan: Authorized
                 }
             }
         }
+        val callBudget = saved?.let {
+            runCatching { advisoryCallBudget(it) }.getOrNull()
+        }
+        if (callBudget != null) {
+            Text("Provider attempts: ${callBudget.minimum} minimum, up to ${callBudget.maximum} with fallback.")
+            if (saved.maxCalls < callBudget.minimum) {
+                Text("Increase the call limit to at least ${callBudget.minimum} before starting.",
+                    color = MaterialTheme.colorScheme.error)
+            }
+        }
         Text("Five bounded stages; saved provider attempt/token limits apply across the run. Role fallback may send prior output to other disclosed providers. A completed turn may exceed its remaining budget; no hard monetary cap.")
         OutlinedTextField(goal,{goal=it.take(600);approved=false},enabled=!busy,label={Text("Implementation goal (no private data)")},minLines=3)
         Row { Checkbox(approved,{approved=it},enabled=!busy);Text("Authorize all listed destinations and costs, including prior advisory output and fallback. Inspect any earlier unconfirmed request first.") }
-        Button(enabled=!busy && approved && goal.isNotBlank() && saved!=null && ProviderRole.entries.all { saved.route(it).profileIds.isNotEmpty() },
+        Button(enabled=!busy && approved && goal.isNotBlank() && saved!=null && callBudget != null && saved.maxCalls >= callBudget.minimum,
             onClick={
                 val config=checkNotNull(saved)
                 val input=goal

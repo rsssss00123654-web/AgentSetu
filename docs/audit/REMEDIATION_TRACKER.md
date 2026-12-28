@@ -792,10 +792,10 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Confirmed source defect.
 - Root cause: Confirmed by source and audit evidence.
 - Solution and changed files: The background mock queue is offered only for the mobiletest package supported by the worker. Physical-device validation remains pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: IN_PROGRESS
+- Commit: 096686342c7584fac70f3ac7570a813033de5d33.
+- Regression tests and results: stable and mobile agent CI builds passed; physical UI verification pending.
+- CI evidence: PR workflows on 0966863 completed successfully, including stable and mobile agent builds.
+- Code completion status: CI_VERIFIED
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Regression and external verification pending.
 
@@ -804,15 +804,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Provider maxCalls default 8 है। Direct advisory पाँच stages चलाती है। सभी roles दो-profile PARALLEL में हों तो कम से कम दस reservations चाहिए और default में final stage block होती है। Automatic relay में correction और optional advice भी साझा engine budget लेती है। [A/ProviderProfiles.kt:88](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderProfiles.kt#L88) [A/DirectAdvisoryLoop.kt:26](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/DirectAdvisoryLoop.kt#L26) [A/MultiProviderEngine.kt:195](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MultiProviderEngine.kt#L195) [A/AutomaticRelayScreen.kt:119](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AutomaticRelayScreen.kt#L119)
 - Proposed remediation: Run start से पहले minimum/worst-case budget feasibility दिखाएँ और user से bounded limits चुनवाएँ।
 - Verification required: Code
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
+- Current source verification: Advisory workflow has five stages and parallel routes reserve every destination.
+- Root cause: Start action did not compare configured attempt limit to minimum required attempts.
+- Solution and changed files: DirectAdvisoryLoop.kt and DirectAdvisoryScreen.kt calculate and display minimum and maximum call attempts before start.
 - Commit: Pending.
-- Regression tests and results: Pending.
+- Regression tests and results: ExecutionModesTest 5/5 and MultiProviderEngineTest 32/32 passed locally.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: CODE_FIXED
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: CI and live/device verification pending.
 
 ## AS-55 — High
 
@@ -822,9 +822,9 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: Audited commit matches current main. Confirmed source defect.
 - Root cause: Confirmed by source and audit evidence.
 - Solution and changed files: Mistral base changed to /v1/ and an endpoint contract regression test added. Authenticated inference remains unverified.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: IN_PROGRESS
+- Commit: 096686342c7584fac70f3ac7570a813033de5d33.
+- Regression tests and results: MultiProviderEngineTest local run passed; authenticated Mistral contract remains pending.
+- CI evidence: PR workflows on 0966863 completed successfully, including stable and mobile agent builds.
+- Code completion status: CI_VERIFIED
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Regression and external verification pending.

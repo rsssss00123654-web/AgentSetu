@@ -3,6 +3,23 @@ package com.phoneuse.coding
 
 internal data class AdvisoryStage(val role: ProviderRole, val text: String)
 
+internal data class AdvisoryCallBudget(val minimum: Int, val maximum: Int)
+
+internal fun advisoryCallBudget(settings: ProviderSettings): AdvisoryCallBudget {
+    val stages = listOf(ProviderRole.PLANNER, ProviderRole.DEVELOPER, ProviderRole.REVIEWER,
+        ProviderRole.DEVELOPER, ProviderRole.REVIEWER)
+    var minimum = 0
+    var maximum = 0
+    for (role in stages) {
+        val route = settings.route(role)
+        require(route.profileIds.isNotEmpty()) { "Every advisory role needs a route" }
+        val fanOut = route.mode in setOf(ProviderMode.PARALLEL, ProviderMode.COMBINED)
+        minimum += if (fanOut) route.profileIds.size else 1
+        maximum += route.profileIds.size
+    }
+    return AdvisoryCallBudget(minimum, maximum)
+}
+
 /** Draft and review text only. No repository access, execution, test evidence or automatic acceptance. */
 internal suspend fun runDirectAdvisory(
     goal: String,

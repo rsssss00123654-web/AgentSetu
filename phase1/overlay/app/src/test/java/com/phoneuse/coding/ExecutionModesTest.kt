@@ -5,6 +5,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ExecutionModesTest {
+    @Test fun advisoryBudgetAccountsForFanOutAndFallback() {
+        val profiles = listOf(
+            ProviderProfile("one", ProviderKind.GROQ, "model"),
+            ProviderProfile("two", ProviderKind.GROQ, "model")
+        )
+        val single = ProviderRoute(ProviderMode.SINGLE, listOf("one"))
+        val parallel = ProviderRoute(ProviderMode.PARALLEL, listOf("one", "two"))
+        val fallback = ProviderRoute(ProviderMode.FALLBACK, listOf("one", "two"))
+        val settings = ProviderSettings(profiles = profiles, planner = parallel,
+            developer = fallback, reviewer = single)
+        assertEquals(AdvisoryCallBudget(6, 8), advisoryCallBudget(settings))
+        assertThrows(IllegalArgumentException::class.java) {
+            advisoryCallBudget(settings.copy(planner = ProviderRoute()))
+        }
+    }
+
     @Test fun selectionIsPreflightOnlyAndPreservesTaskKind() {
         val order = listOf(ExecutionRoute.ACTIONS, ExecutionRoute.HOST, ExecutionRoute.ADVISORY)
         assertEquals(ExecutionRoute.HOST, selectExecution(true,order,setOf(ExecutionRoute.HOST),false))
