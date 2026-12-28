@@ -14,7 +14,7 @@ enum class ProviderKind(val label: String, val fixedBase: String? = null, val ke
     DEEPSEEK("DeepSeek", "https://api.deepseek.com/"),
     GROQ("Groq", "https://api.groq.com/openai/v1/"),
     OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1/"),
-    MISTRAL("Mistral", "https://api.mistral.ai/openai/v1/"),
+    MISTRAL("Mistral", "https://api.mistral.ai/v1/"),
     QWEN("Qwen (Alibaba Cloud)"),
     NVIDIA("NVIDIA NIM"),
     CEREBRAS("Cerebras", "https://api.cerebras.ai/v1/"),

@@ -51,6 +51,12 @@ class MultiProviderEngineTest {
             "b".repeat(32) + "/ai/v1/").validate()
     }
 
+    @Test fun mistralUsesDocumentedModelsAndChatEndpoints() {
+        val base = ProviderProfile("mistral", ProviderKind.MISTRAL, "mistral-small").endpoint()
+        assertEquals("https://api.mistral.ai/v1/models", base + "models")
+        assertEquals("https://api.mistral.ai/v1/chat/completions", base + "chat/completions")
+    }
+
     @Test fun insecureOrCredentialBearingEndpointsRefused() {
         for (url in listOf("http://fixture.example/v1", "https://user:pass@fixture.example/v1",
             "https://fixture.example/v1?key=secret", "https://fixture.example/v1#secret",
