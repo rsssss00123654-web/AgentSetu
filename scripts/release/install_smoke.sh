@@ -4,7 +4,7 @@ set -euo pipefail
 api="${1:?API level required}"
 candidate="$(realpath "${2:?APK required}")"
 previous="${3:-}"
-[[ "$api" =~ ^(34|35|36)$ ]]
+[[ "$api" =~ ^(30|34|35|36)$ ]]
 if [[ -n "$previous" ]]; then previous="$(realpath "$previous")"; fi
 pkg="${AGENTSETU_INSTALL_PACKAGE:-io.github.rsssss00123654_web.agentsetu.mobileagent}"
 case "$pkg" in

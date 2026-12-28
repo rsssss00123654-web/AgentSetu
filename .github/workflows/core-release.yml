@@ -3,8 +3,9 @@ name: AgentSetu Core release
 on:
   pull_request:
     branches: ['main']
-    paths:
+    paths: &android_paths
       - 'vendor/openphoneuse/**'
+      - 'scripts/build_android.sh'
       - 'scripts/release/**'
       - 'scripts/mobileagent/**'
       - 'scripts/mobiletest/**'
@@ -16,8 +17,15 @@ on:
       - 'THIRD_PARTY_NOTICES'
       - '.github/workflows/core-release.yml'
       - 'phase1/overlay/**'
+  push:
+    branches: ['main']
+    paths: *android_paths
   workflow_dispatch:
     inputs:
+      preview_install:
+        description: 'Authorize emulator smoke tests with APK signing using a disposable CI key'
+        type: boolean
+        default: false
       publish:
         description: 'Publish signed Core distribution from main (owner approval required)'
         type: boolean
@@ -160,14 +168,14 @@ jobs:
           retention-days: 3
 
   preview-install:
-    if: github.event_name != 'workflow_dispatch' || inputs.publish != true
+    if: github.event_name == 'workflow_dispatch' && inputs.preview_install == true && inputs.publish != true
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 35, 36]
+        api: [30, 34, 35, 36]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

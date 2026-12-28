@@ -30,10 +30,27 @@ if 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin
  raise ValueError('Unexpected Gradle wrapper distribution configuration')
 props.write_text(s+'distributionSha256Sum=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b\n')
 p=r/'app/build.gradle.kts'; s=p.read_text()
-for a,b in [('applicationId = "com.phoneuse"','applicationId = "io.github.rsssss00123654_web.agentsetu"'),('versionCode = 10','versionCode = 1'),('versionName = "0.0.10"','versionName = "0.1.0-dev"'),('.openphoneuse/keystore.properties','.agentsetu/keystore.properties')]:
+for a,b in [('applicationId = "com.phoneuse"','applicationId = "io.github.rsssss00123654_web.agentsetu"'),('versionCode = 10','versionCode = 1'),('versionName = "0.0.10"','versionName = "0.1.0-dev"')]:
  assert a in s,a
  s=s.replace(a,b)
-p.write_text(s)
+# Release packaging never loads signing credentials. Dedicated release jobs
+# use apksigner on the resulting unsigned artifact.
+import_line = 'import java.util.Properties\n\n'
+assert s.startswith(import_line)
+s = s.removeprefix(import_line)
+start = s.index('    // The release key stays outside the repository:')
+end = s.index('    buildTypes {', start)
+s = s[:start] + s[end:]
+old = '            signingConfig = signingConfigs.findByName("release")'
+assert s.count(old) == 1
+s = s.replace(old, '            signingConfig = null')
+old = '    buildTypes {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '''    buildTypes {
+        if (providers.gradleProperty("agentsetuUnsignedDebug").orNull == "true") {
+            getByName("debug").signingConfig = null
+        }
+'''))
 # Remediate actual OSV matches in the root buildscript classpath, not the APK.
 # Resolve aligned Bouncy Castle modules together; keep exact versions until
 # the full Android build and plugin audit verify compatibility.

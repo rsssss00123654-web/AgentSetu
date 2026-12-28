@@ -6,6 +6,11 @@ on:
       - '.github/workflows/phase0-baseline.yml'
       - 'scripts/phase0/**'
   workflow_dispatch:
+    inputs:
+      build_signed_debug:
+        description: 'Authorize building a debug-signed upstream APK'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,8 +50,10 @@ jobs:
         run: |
           sdkmanager --list_installed
           test -f "${ANDROID_HOME}/platforms/android-37.0/android.jar" || test -f "${ANDROID_HOME}/platforms/android-37/android.jar"
-      - name: Run pristine upstream build and collect evidence
-        run: bash scripts/phase0/verify_baseline.sh "$GITHUB_WORKSPACE/baseline" "$RUNNER_TEMP/phase0-evidence"
+      - name: Run pristine upstream checks and collect evidence
+        env:
+          BUILD_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed_debug && 'signed-debug' || 'checks-only' }}
+        run: bash scripts/phase0/verify_baseline.sh "$GITHUB_WORKSPACE/baseline" "$RUNNER_TEMP/phase0-evidence" "$BUILD_MODE"
       - name: Upload verification evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

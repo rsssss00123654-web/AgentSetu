@@ -36,6 +36,12 @@ class GeneratedPruningTest(unittest.TestCase):
                     main = app / "src/main"
                     java = main / "java/com/phoneuse"
                     gradle = (app / "build.gradle.kts").read_text()
+                    self.assertIn('            signingConfig = null', gradle)
+                    self.assertIn('if (providers.gradleProperty("agentsetuUnsignedDebug").orNull == "true") {\n'
+                                  '            getByName("debug").signingConfig = null', gradle)
+                    for implicit_signing_input in ("signingConfigs", "RELEASE_STORE_", "RELEASE_KEY_",
+                                                   "keystore.properties", "java.util.Properties"):
+                        self.assertNotIn(implicit_signing_input, gradle)
                     root_gradle = (dest / "build.gradle.kts").read_text()
                     for pin in ("guava:33.7.2-jre", "commons-lang3:3.18.0", "jose4j:0.9.6",
                                 "bcpkix-jdk18on:1.85", "bcprov-jdk18on:1.85",
