@@ -41,6 +41,7 @@ class HostTest(unittest.TestCase):
         self.pushes = 0
         self.push_exit = 0
         self.remote_sha = None
+        self.write_ignored = False
         self.test_exit = 0
         self.test_candidates = []
         self.block = False
@@ -77,6 +78,8 @@ class HostTest(unittest.TestCase):
                 raise InterruptedError()
             (self.work / "main.txt").write_text("changed")
             (self.work / "new.txt").write_text("new")
+            if self.write_ignored:
+                (self.work / "unreviewed-output").write_text("fixture")
             return 0,b'{"type":"turn.completed"}\n'
         if args[0] == "/usr/bin/bwrap":
             self.assertEqual(env, {})
@@ -118,6 +121,8 @@ class HostTest(unittest.TestCase):
             self.auto_develops += 1
             path = "outside.txt" if self.auto_mode == "scope" else "main.txt"
             (self.work/path).write_text("change "+str(self.auto_develops))
+            if self.write_ignored:
+                (self.work / "unreviewed-output").write_text("fixture")
             return 0,b'{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":10,"cached_input_tokens":5}}\n'
         self.assertIn("read-only",args)
         if "Propose one small" in instructions:
@@ -149,6 +154,30 @@ class HostTest(unittest.TestCase):
         (self.work / "bad-link").symlink_to(self.test_runner)
         with self.assertRaisesRegex(ValueError, "ordinary files"):
             self.host.run_tests(10)
+        self.assertEqual(self.test_candidates, [])
+
+    def test_existing_ignored_output_blocks_dispatch(self):
+        (self.work / ".git" / "info" / "exclude").write_text("unreviewed-output\n")
+        (self.work / "unreviewed-output").write_text("fixture")
+        for automatic in (False, True):
+            request = self.auto_request() if automatic else self.submit()
+            with self.assertRaisesRegex(ValueError, "ignored files present"):
+                self.host.submit(request, automatic=automatic)
+        self.assertEqual(self.invocations, 0)
+
+    def test_ignored_output_blocks_manual_review(self):
+        (self.work / ".git" / "info" / "exclude").write_text("unreviewed-output\n")
+        self.write_ignored = True
+        self.host.submit(self.submit())
+        self.assertEqual(self.finish()["state"], "UNKNOWN")
+        self.assertEqual(self.test_candidates, [])
+
+    def test_ignored_output_blocks_automatic_review(self):
+        (self.work / ".git" / "info" / "exclude").write_text("unreviewed-output\n")
+        self.auto_mode = "happy"
+        self.write_ignored = True
+        self.host.submit(self.auto_request(), automatic=True)
+        self.assertEqual(self.finish()["state"], "UNKNOWN")
         self.assertEqual(self.test_candidates, [])
 
     def test_test_sandbox_preflight_fails_closed_on_missing_probe_result(self):

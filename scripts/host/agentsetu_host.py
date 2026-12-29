@@ -155,6 +155,10 @@ class Host:
         head = self.git("rev-parse", "HEAD").decode().strip()
         require(SHA_RE.fullmatch(head), "invalid HEAD")
         return head
+    def require_no_ignored_files(self):
+        require(not self.git("ls-files", "--others", "--ignored", "--exclude-standard", "-z"),
+                "ignored files present; use a clean disposable clone")
+
     def scope(self):
         return {"repository": self.repo, "branch": self.branch, "model": self.model, "allowPush": self.allow_push}
     def status(self):
@@ -192,6 +196,7 @@ class Host:
             existing = self.status()
             require(self.db.execute("SELECT count(*) FROM job").fetchone()[0] < 100, "host journal limit reached")
             base = self.validate_scope()
+            self.require_no_ignored_files()
             if correction:
                 require(existing and not existing.get("automatic") and existing["state"] in ("READY_FOR_REVIEW", "FAILED") and existing["id"] == body["previousId"]
                         and existing["digest"] == body["digest"] and existing["digest"] and existing["attempt"] == 1
@@ -224,6 +229,7 @@ class Host:
             return row
     def evidence(self, base):
         require(self.validate_scope() == base, "HEAD changed during task")
+        self.require_no_ignored_files()
         tracked = self.git("diff","--name-only","--no-renames","-z",base).split(b"\0")
         untracked = self.git("ls-files","--others","--exclude-standard","-z").split(b"\0")
         paths = sorted(set(p for p in tracked + untracked if p))
