@@ -39,6 +39,7 @@ class FinalReceiptTests(unittest.TestCase):
                 at = argv.index("/candidate")
                 self.assertEqual(argv[at - 2], "--ro-bind")
                 self.assertFalse((Path(argv[at - 1]) / "private-fixture").exists())
+                self.assertEqual(Path(argv[at - 1]).parent.stat().st_mode & 0o777, 0o711)
                 if argv[argv.index("--") + 1] == "python3":
                     self.assertNotIn("unittest", argv[-1])
                     return subprocess.CompletedProcess(argv, 0)

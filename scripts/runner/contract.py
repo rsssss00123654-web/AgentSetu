@@ -81,7 +81,11 @@ def apply_candidate(root, raw, base):
 def isolated_tests(root):
     """Only disposable GitHub Linux runners. Candidate code sees a read-only copy and a private tmpfs."""
     with tempfile.TemporaryDirectory(prefix="agentsetu-test-") as tmp:
-        scratch = Path(tmp) / "candidate"
+        staging = Path(tmp)
+        # Bubblewrap resolves the mount after changing UID. Allow traversal of this
+        # random directory without allowing enumeration of its contents.
+        staging.chmod(0o711)
+        scratch = staging / "candidate"
         scratch.mkdir(mode=0o755)
         for name in ("host", "mobileagent"):
             source = root / "scripts" / name
