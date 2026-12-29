@@ -49,6 +49,10 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
     var inputRate by remember { mutableStateOf("") }
     var outputRate by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val recoveryStore = remember(context) { HostRecoveryStore(context) }
+    var recovery by remember { mutableStateOf<HostRecoveryReceipt?>(null) }
+    var recoveryReady by remember { mutableStateOf(false) }
+    var recoveryReadFailed by remember { mutableStateOf(false) }
     var criteria by remember { mutableStateOf("") }
     var allowedPaths by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
@@ -57,6 +61,17 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
     var uncertain by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(recoveryStore) {
+        try {
+            recovery = withContext(Dispatchers.IO) { recoveryStore.load() }
+            endpoint = recovery?.origin.orEmpty()
+            recoveryReady = true
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) {
+            recoveryReadFailed = true
+            notice = "Saved host receipt unavailable. Clear it before starting a new pairing."
+        }
+    }
     fun update(next: HostStatus) {
         val old = status
         require(old == null || old.scope == next.scope) { "Host scope changed" }
@@ -68,13 +83,35 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
             publishConsent = false; review = null
         }
     }
+    suspend fun rememberVerifiedStatus(connected: HostClient, next: HostStatus) {
+        val prior = recovery
+        if (prior != null && !prior.matchesScope(connected.origin, next.scope)) {
+            uncertain = true
+            notice = "Host scope changed. Inspect the host before clearing the saved receipt and pairing again."
+            return
+        }
+        if (status == null && prior?.origin == connected.origin && prior.jobId != null && prior.jobId != next.job?.id) {
+            uncertain = true
+            notice = "The saved task is no longer the current host task. Inspect its receipt on the host."
+            return
+        }
+        update(next)
+        val saved = HostRecoveryReceipt(connected.origin, next.scope, next.job?.id)
+        if (saved == prior) return
+        try {
+            withContext(Dispatchers.IO) { recoveryStore.save(saved) }
+            recovery = saved
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { notice = "Host status received. Recovery receipt could not be saved." }
+    }
     fun call(action: String, payload: JsonObject? = null) {
         val connected = client ?: return
         if (busy) return
         busy = true; notice = ""
         scope.launch {
             try {
-                update(withContext(Dispatchers.IO) { connected.request(action,payload) })
+                val next = withContext(Dispatchers.IO) { connected.request(action,payload) }
+                rememberVerifiedStatus(connected, next)
                 if (action == "task" || action == "correct" || action == "auto") {
                     goal = ""
                     projectContext = ""
@@ -110,8 +147,8 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
         busy = true
         scope.launch {
             try {
-                update(withContext(Dispatchers.IO) { connected.renew(); connected.request("status") })
                 notice = "Host session renewed."
+                rememberVerifiedStatus(connected, withContext(Dispatchers.IO) { connected.renew(); connected.request("status") })
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { uncertain = true; notice = "Session renewal unconfirmed. Disconnect and pair again; do not resend tasks." }
             finally { busy = false; consent = false; publishConsent = false }
@@ -123,7 +160,7 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
             delay(2000)
             if (!busy && !uncertain && status?.job?.state in setOf("RUNNING","STOP_REQUESTED","PUBLISHING")) {
                 busy = true
-                try { update(withContext(Dispatchers.IO) { connected.request("status") }) }
+                try { rememberVerifiedStatus(connected, withContext(Dispatchers.IO) { connected.request("status") }) }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { uncertain = true; notice = "Status unavailable; refresh or reconnect before further actions." }
                 finally { busy = false }
@@ -134,14 +171,26 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(enabled = !busy, onClick = { disconnect(back = true) }) { Text("Back") }
         Text("Codex execution host", style = MaterialTheme.typography.headlineSmall)
-        Text("Test-only. Connect only to an owner-configured HTTPS host with a trusted certificate. Tasks leave this phone; Codex usage may be billed. The first pairing pins this app's Android Keystore key until the host restarts. Renewing rotates its session, not the key. A new device or app reinstall requires the owner to restart the host with a fresh pairing token. No automatic merge or deployment.")
+        Text("Connect only to an owner-configured HTTPS host with a trusted certificate. Tasks leave this phone and Codex usage may be billed. The host retains this app’s enrolled device key across restarts. Replacing the device key requires the host operator.")
         if (client == null) {
+            recovery?.jobId?.let { Text("Last verified host task: $it") }
+            if (recovery != null || recoveryReadFailed) OutlinedButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { recoveryStore.save(null) }
+                        recovery = null; recoveryReady = true; recoveryReadFailed = false; notice = "Saved host receipt cleared."
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { notice = "Saved host receipt could not be cleared." }
+                    finally { busy = false }
+                }
+            }) { Text("Forget saved host receipt") }
             OutlinedTextField(endpoint, { endpoint = it.take(500) }, label = { Text("HTTPS host origin") }, singleLine = true)
             OutlinedTextField(bearer, { bearer = it.take(128) }, label = { Text("Owner pairing token") },
                 singleLine = true, visualTransformation = PasswordVisualTransformation())
-            OutlinedButton(enabled = !busy, onClick = {
+            OutlinedButton(enabled = !busy && recoveryReady, onClick = {
                 try { client = HostClient(endpoint.trim(), bearer); bearer = ""; call("status") }
-                catch (_: Exception) { notice = "Host pairing not confirmed. Check HTTPS origin and token; a different pinned device requires an owner restart with a fresh token." }
+                catch (_: Exception) { notice = "Host pairing not confirmed. Check the HTTPS origin, owner token and host device enrollment." }
             }) { Text("Pair and read scope") }
         } else {
             OutlinedButton(enabled = !busy, onClick = { call("status") }) { Text("Refresh host status") }

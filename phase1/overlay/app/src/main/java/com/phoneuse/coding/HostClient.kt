@@ -117,10 +117,14 @@ internal data class HostSession(val token: String, val ttlSeconds: Int, val scop
 }
 
 /** HTTPS with platform trust, explicit session rotation, no retries or persisted credentials. */
+internal fun validatedHostOrigin(base: String) = requireNotNull(base.toHttpUrlOrNull()).also {
+    require(base.length <= 500 && it.isHttps && it.username.isEmpty() && it.password.isEmpty() &&
+        it.encodedPath == "/" && it.query == null && it.fragment == null)
+}
+
 internal class HostClient(base: String, token: String) {
-    private val url = requireNotNull(base.toHttpUrlOrNull()).also {
-        require(it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.encodedPath == "/" && it.query == null && it.fragment == null)
-    }
+    private val url = validatedHostOrigin(base)
+    val origin: String get() = url.toString()
     init { require(token.matches(Regex("[A-Za-z0-9_-]{43,128}"))) }
     private val http = secureProviderHttp().newBuilder()
         .retryOnConnectionFailure(false).callTimeout(35, TimeUnit.SECONDS).build()
