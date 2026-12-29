@@ -212,6 +212,7 @@ internal fun ProviderSettingsScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(p.kind.label + " · " + p.model)
+                            Text(p.kind.tokenCoverage.label)
                             Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in: ${planState?.name ?: "not enabled"}"
                                 else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
                             if (p.kind == ProviderKind.CHATGPT) {

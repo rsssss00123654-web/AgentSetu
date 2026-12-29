@@ -16,6 +16,13 @@ import org.junit.Test
 import java.util.concurrent.TimeUnit
 
 class ProviderTokenCapTest {
+    @Test fun tokenCoverageMatchesTheRequestCaps() {
+        assertEquals(ProviderTokenCoverage.INPUT_COUNT_AND_OUTPUT_CAP, ProviderKind.OPENAI.tokenCoverage)
+        assertEquals(ProviderTokenCoverage.ESTIMATED_INPUT_AND_OUTPUT_CAP, ProviderKind.CLAUDE.tokenCoverage)
+        assertEquals(ProviderTokenCoverage.OUTPUT_CAP_ONLY, ProviderKind.OPENROUTER.tokenCoverage)
+        assertEquals(ProviderTokenCoverage.OBSERVED_ONLY, ProviderKind.CHATGPT.tokenCoverage)
+        assertEquals(ProviderTokenCoverage.OBSERVED_ONLY, ProviderKind.CUSTOM.tokenCoverage)
+    }
     private fun auth(server: MockWebServer, plan: Boolean = false) = object : ModelAuth {
         override val baseUrl = server.url("/v1/").toString()
         override val unauthorizedMessage = "fixture"

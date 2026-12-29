@@ -52,10 +52,9 @@ internal class ProviderAdapterFactory private constructor(
         // reserved calls. OpenAI pre-counts input; Claude uses an estimated count
         // with headroom. Both cap output on the provider request.
         val allocation = (settings.maxObservedTokens / settings.maxCalls).toInt()
-        val strictAllocation = if (profile.kind in setOf(ProviderKind.OPENAI, ProviderKind.CLAUDE)) {
-            allocation
-        } else null
-        val outputCap = if (profile.kind in setOf(ProviderKind.GROQ, ProviderKind.CEREBRAS, ProviderKind.DEEPSEEK, ProviderKind.OPENROUTER)) {
+        val coverage = profile.kind.tokenCoverage
+        val strictAllocation = allocation.takeIf { coverage.usesInputPreflight }
+        val outputCap = if (coverage == ProviderTokenCoverage.OUTPUT_CAP_ONLY) {
             AgentSetuChatOutputCap(profile.endpoint(), allocation.coerceAtMost(4096), profile.requireProviderSpendCap)
         } else null
         val options = ModelOptions(profile.model, false, "low", webSearch = false, allowCompatibilityRetry = false,
