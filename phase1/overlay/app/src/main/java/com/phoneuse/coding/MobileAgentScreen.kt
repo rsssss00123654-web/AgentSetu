@@ -2,9 +2,6 @@ package com.phoneuse.coding
 
 import android.content.Intent
 import android.provider.Settings
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,10 +48,10 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
     var message by remember { mutableStateOf("") }
     var ready by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
-    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
-            goal = it.take(MobileAgentPolicy.MAX_GOAL); consent = false
-        }
+    val stopMobile = {
+        MobileAgentService.instance?.stop()
+        consent = false
+        message = "STOP requested; no new actions."
     }
     LaunchedEffect(Unit) {
         try {
@@ -94,14 +91,8 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         }) { Text("Open Android Accessibility settings") }
         OutlinedTextField(goal, { goal = it.take(MobileAgentPolicy.MAX_GOAL); consent = false },
             label = { Text("What should AgentSetu do?") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = {
-            try {
-                voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
-            } catch (_: Exception) { message = "Speech service unavailable; type the goal instead." }
-        }) { Text("Speak in Hindi (system speech service)") }
+        MobileVoiceControls(MobileAgentPolicy.MAX_GOAL, onGoal = { goal = it; consent = false },
+            onStop = stopMobile, onStatus = { message = it })
         Text("Select AI provider")
         settings?.profiles?.filter { it.enabled }?.forEach { p -> Row {
             RadioButton(profileId == p.id, onClick = { profileId = p.id; consent = false })
@@ -133,7 +124,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
             message = if (service?.start(session, selected.first()) == true) "Session started. Use the visible STOP control."
                 else "Start blocked; check selected apps and permissions."
         }) { Text("Start supervised mobile session") }
-        OutlinedButton(onClick = { MobileAgentService.instance?.stop(); message = "STOP requested; no new actions." }) { Text("STOP mobile agent") }
+        OutlinedButton(onClick = stopMobile) { Text("STOP mobile agent") }
         if (message.isNotBlank()) Text(message)
     }
 }

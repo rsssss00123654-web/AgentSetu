@@ -1,0 +1,7 @@
+<resources>
+    <string name="agentsetu_voice_disclosure">Android आवाज़ पहचानता है और नेटवर्क सेवा का उपयोग कर सकता है। स्थानीय कार्रवाइयाँ रोकने के लिए वॉइस STOP मोड में “रुको” कहें।</string>
+    <string name="agentsetu_voice_dictate">बोलकर लक्ष्य लिखें</string>
+    <string name="agentsetu_voice_stop">बोलकर रोकें</string>
+    <string name="agentsetu_voice_unrecognized">आवाज़ पहचानी नहीं गई। लक्ष्य लिखें या STOP दबाएँ।</string>
+    <string name="agentsetu_voice_unavailable">आवाज़ पहचानने की सेवा उपलब्ध नहीं है। लक्ष्य लिखें या STOP दबाएँ।</string>
+</resources>

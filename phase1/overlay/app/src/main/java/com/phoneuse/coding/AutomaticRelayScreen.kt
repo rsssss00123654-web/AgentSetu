@@ -3,7 +3,6 @@ package com.phoneuse.coding
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -65,10 +64,11 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         nativeState = readNativeState(); consent = false
     }
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
-            goal = it.take(500); consent = false
-        }
+    val stopMobile = {
+        MobileAgentService.instance?.stop()
+        recoveryRequired = MobileAgentService.instance?.pendingRelayRecovery() == true
+        consent = false
+        status = "STOP requested; inspect any in-flight remote work."
     }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -78,12 +78,8 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         OutlinedTextField(repo,{repo=it.take(150); consent=false},label={Text("Repository owner/name")})
         OutlinedTextField(branch,{branch=it.take(85); consent=false},label={Text("Feature branch")})
         OutlinedTextField(goal,{goal=it.take(500); consent=false},label={Text("Project goal")},minLines=2)
-        OutlinedButton(onClick={
-            try { speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"hi-IN")) }
-            catch (_: Exception) { status="Speech recognition unavailable. Enter the goal." }
-        }) { Text("Speak goal in Hindi") }
+        MobileVoiceControls(500, onGoal = { goal = it; consent = false },
+            onStop = stopMobile, onStatus = { status = it })
         Text("Planner / Reviewer")
         Row { RadioButton(!useApi,onClick={useApi=false; consent=false}); Text("Existing ChatGPT conversation") }
         Row { RadioButton(useApi,onClick={useApi=true; consent=false}); Text("Saved AI provider routes") }
@@ -195,7 +191,7 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                 else "Start blocked. Enable accessibility and check endpoints."
             } catch (_: Exception) { "Invalid scope, link or selectors. No relay started." }
         }) { Text("Authorize and start automatic loop") }
-        OutlinedButton(onClick={MobileAgentService.instance?.stop(); recoveryRequired = MobileAgentService.instance?.pendingRelayRecovery() == true; status="STOP requested; inspect any in-flight remote work."}) { Text("STOP") }
+        OutlinedButton(onClick = stopMobile) { Text("STOP") }
         if(status.isNotBlank()) Text(status)
     }
 }
