@@ -37,6 +37,7 @@ class MobileAgentService : AccessibilityService() {
     private var relayFinished = false
     private var relayJournal: AtomicFile? = null
     private var relayRunId: String? = null
+    private var relayRecoveryPending = false
     private var lastRelayRequest: RelayRequest? = null
     private var agentPanel: LinearLayout? = null
     private var buffer: String? = null
@@ -49,7 +50,11 @@ class MobileAgentService : AccessibilityService() {
     private var deadline = 0L
 
     internal data class Session(val apps: Set<String>, val goal: String, val ask: suspend (String) -> String)
-    override fun onServiceConnected() { super.onServiceConnected(); if (runCatching { restrictEvents(emptySet()) }.isSuccess) instance = this else disableSelf() }
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        relayRecoveryPending = readRelayMarker()?.let(::relayRequiresRecovery) == true
+        if (runCatching { restrictEvents(emptySet()) }.isSuccess) instance = this else disableSelf()
+    }
 
     // This is an additional OS event-delivery filter, not an authorization boundary.
     // The active-root package checks remain mandatory for every read/action.
@@ -268,7 +273,7 @@ class MobileAgentService : AccessibilityService() {
         }
     }
 
-    internal fun pendingRelayRecovery(): Boolean = relay == null && readRelayMarker()?.let(::relayRequiresRecovery) == true
+    internal fun pendingRelayRecovery(): Boolean = relay == null && relayRecoveryPending
 
     internal fun pendingRelayRecoveryIds(): List<String> =
         if (relay != null) emptyList() else readRelayMarker()?.takeIf(::relayRequiresRecovery)?.let(::relayRecoveryIds).orEmpty()
@@ -278,6 +283,7 @@ class MobileAgentService : AccessibilityService() {
         val marker = readRelayMarker()?.takeIf(::relayRequiresRecovery) ?: return false
         return try {
             writeRelayMarker(AtomicFile(File(filesDir, "agentsetu-ui-relay-state")), reconciledRelayMarker(marker))
+            relayRecoveryPending = false
             true
         } catch (_: Exception) {
             false
@@ -300,7 +306,9 @@ class MobileAgentService : AccessibilityService() {
     }
 
     internal fun startAutomatic(config: RelayConfig, apiAdvice: (suspend (RelayRequest) -> String)? = null): Boolean {
-        if (session != null || relay != null || job?.isCompleted == false || pendingRelayRecovery()) return false
+        if (session != null || relay != null || job?.isCompleted == false) return false
+        relayRecoveryPending = readRelayMarker()?.let(::relayRequiresRecovery) == true
+        if (pendingRelayRecovery()) return false
         return try {
             config.validate()
             check((config.apiPlanning || config.planner.pkg != packageName) && config.developer?.pkg != packageName)
@@ -482,8 +490,10 @@ class MobileAgentService : AccessibilityService() {
 
     internal fun stop() {
         job?.cancel(); watchdog?.cancel(); watchdog = null
+        val wasRelaying = relay != null
         if (relay != null && !relayFinished) runCatching { record("STOPPED_OUTCOME_UNCONFIRMED", lastRelayRequest) }
         session = null; relay = null; relayFinished = false; relayJournal = null
+        if (wasRelaying) relayRecoveryPending = readRelayMarker()?.let(::relayRequiresRecovery) == true
         lastRelayRequest = null; relayRunId = null
         pending = null; buffer = null; paused = false; previous = "none"
         runCatching { restrictEvents(emptySet()) }

@@ -40,6 +40,9 @@ internal class AgentSetuSessionModel : ViewModel() {
     var plan by mutableStateOf<AuthorizedPlanSession?>(null)
 }
 
+internal fun showOfflineSimulation(hasLiveRoutes: Boolean, selected: Boolean, activeRun: Boolean): Boolean =
+    !hasLiveRoutes || selected || activeRun
+
 /** Independent launcher: no upstream phone-agent application graph, services or authentication. */
 class AgentSetuActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -141,6 +144,7 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController,
     enqueueBackground: ((WorkflowSnapshot) -> Unit)? = null,
     openLicenses: () -> Unit,
     openProviders: () -> Unit) {
+    var simulationSelected by rememberSaveable { mutableStateOf(false) }
     var repository by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("main") }
     var goal by remember { mutableStateOf("") }
@@ -203,10 +207,18 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController,
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("AgentSetu", style = MaterialTheme.typography.headlineMedium)
-            Text("Local coding workflow — simulation only", color = MaterialTheme.colorScheme.primary)
             OutlinedButton(enabled = !busy && !stopping && (state == null || state?.terminal == true), onClick = openLicenses) { Text("Open-source licenses and notices") }
             if (!busy && !stopping) mobileTestControls?.invoke()
-            OutlinedButton(enabled = !busy && !stopping && !storageUnavailable && (state == null || state?.terminal == true), onClick = openProviders) { Text("AI provider settings") }
+            OutlinedButton(enabled = !busy && !stopping && (mobileTestControls != null || !storageUnavailable) &&
+                (state == null || state?.terminal == true), onClick = openProviders) { Text("AI provider settings") }
+            val simulationActive = state?.terminal == false
+            if (mobileTestControls != null && !simulationActive) {
+                OutlinedButton(enabled = !busy && !stopping, onClick = { simulationSelected = !simulationSelected }) {
+                    Text(if (simulationSelected) "Hide offline simulation" else "Open offline simulation")
+                }
+            }
+            if (!showOfflineSimulation(mobileTestControls != null, simulationSelected, simulationActive)) return@Column
+            Text("Offline coding simulation", color = MaterialTheme.colorScheme.primary)
             OutlinedButton(enabled = !busy && !stopping && !storageUnavailable, onClick = {
                 if (history != null) history = null
                 else scope.launch {

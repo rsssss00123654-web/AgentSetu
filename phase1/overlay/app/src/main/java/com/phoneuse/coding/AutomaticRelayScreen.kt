@@ -59,6 +59,12 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         while (true) {
             val fresh = readNativeState()
             if (fresh != nativeState) { nativeState = fresh; consent = false }
+            val interrupted = MobileAgentService.instance?.pendingRelayRecovery() == true
+            if (interrupted != recoveryRequired) {
+                recoveryRequired = interrupted
+                recoveryConfirmed = false
+                consent = false
+            }
             delay(if (termux) 1500 else 500)
         }
     }

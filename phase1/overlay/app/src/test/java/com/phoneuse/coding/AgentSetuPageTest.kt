@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentSetuPageTest {
+    @Test fun liveVariantsRequireExplicitSimulationEntryUnlessRecoveringAnActiveRun() {
+        assertFalse(showOfflineSimulation(hasLiveRoutes = true, selected = false, activeRun = false))
+        assertTrue(showOfflineSimulation(hasLiveRoutes = true, selected = true, activeRun = false))
+        assertTrue(showOfflineSimulation(hasLiveRoutes = true, selected = false, activeRun = true))
+        assertTrue(showOfflineSimulation(hasLiveRoutes = false, selected = false, activeRun = false))
+    }
     @Test fun restoredRoutesRespectVariantAndCurrentSession() {
         assertFalse(AgentSetuPage.HOST.available(false, false, true))
         assertFalse(AgentSetuPage.ACTIONS.available(false, false, true))
