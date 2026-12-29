@@ -71,13 +71,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Solution and changed files: Termux wrapper computes changed-path evidence and test exit status independently of model output. Android validates Termux-specific receipts and labels conversation claims as advisory. The host uses an external configured test runner behind the separate AS-19 boundary.
+- Commit: edc1bfa, ee9efd7.
+- Regression tests and results: 14 Termux fixtures passed. AutomaticUiRelayTest rejects a bare PASSED or a receipt with inconsistent test exit. Local integrated Android verified.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Actual provider-driven automatic completion, device relay and user acceptance remain open.
 
 ## AS-06 — Medium
 
@@ -144,15 +144,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: सभी ChatGPT profiles एक current PlanAuth session साझा करते हैं। Account labels Registered account N हैं। Role/profile का intended account स्थिर रूप से bound नहीं दिखता। [A/AuthorizedProviderServices.kt:35](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AuthorizedProviderServices.kt#L35) [A/AuthorizedProviderServices.kt:75](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AuthorizedProviderServices.kt#L75) [A/ProviderAdapterFactory.kt:68](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderAdapterFactory.kt#L68)
 - Proposed remediation: Redacted account identity दिखाएँ। Account change पर consents और health invalidate करें या profiles को explicit account से बाँधें।
 - Verification required: Code + Device + Live
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Current source verification: ChatGPT profiles have a redacted fingerprint binding to the validated subject and registration. Credential headers and refresh are checked under the account-switch mutex.
+- Root cause: All ChatGPT profiles previously shared the active credentials even after a different account signed in.
+- Solution and changed files: AuthorizedProviderServices.kt, ProviderProfiles.kt, ProviderSettingsScreen.kt and the routing adapters bind and enforce profile-account identity. Older profiles require explicit binding in Settings. Account changes clear transient health and consent state.
+- Commit: 98c10cc.
+- Regression tests and results: PlanAccountBindingTest covers refresh-stable identity and refuses headers or refresh for another account. Integrated local Android suite: 2,067 passed, one skipped, lint and unsigned debug build succeeded.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Code completion status: CODE_FIXED
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: Owner-authorized ChatGPT sign-in, entitlement, refresh and logout acceptance remain scheduled last.
 
 ## AS-11 — High
 
@@ -161,13 +161,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Solution and changed files: scripts/host/device_auth.py persists the enrolled public key in the private host state and requires the current fingerprint to clear enrollment. Bearers remain in memory.
+- Commit: 6fec10e.
+- Regression tests and results: 66 local host tests passed, including restart, wrong key, stale bearer and corrupt persisted pin.
+- CI evidence: Host fixture run 52415355993 passed.
+- Code completion status: CI_VERIFIED
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: Physical Android Keystore and TLS pairing remain unverified. Key possession is not hardware attestation.
 
 ## AS-12 — Medium
 
@@ -176,13 +176,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Solution and changed files: HostRecoveryStore.kt stores only encrypted verified origin, scope and latest task ID. Reconnect compares scope and task, requires a fresh bearer and blocks silent adoption of a different host state.
+- Commit: d4d7c0d.
+- Regression tests and results: 13 targeted JVM tests passed for persisted metadata, clear operation and the host protocol contract.
+- CI evidence: All ten applicable GitHub workflows passed on d4d7c0d. Stable 52415991795, Core 52415991865, experimental 52415991819.
+- Code completion status: CI_VERIFIED
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: Physical process-death and real owner-host re-pairing exercise.
 
 ## AS-13 — High
 
@@ -206,13 +206,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Catalog HTTP paths for compatible and OpenAI/ChatGPT now bound decoded body bytes before JSON parsing.
-- Commit: 855b3d2.
-- Regression tests and results: 23 targeted JVM tests passed, including oversized catalogs served over HTTP.
-- CI evidence: Pending.
+- Solution and changed files: Bounded decoded catalog responses cover compatible and OpenAI/ChatGPT routes. ClaudeModelCatalog.kt walks up to five fixed-origin Anthropic cursor pages and rejects malformed or repeating cursors.
+- Commit: 855b3d2, 407310d.
+- Regression tests and results: 23 earlier targeted tests plus 2 Anthropic MockWebServer pagination and size tests passed.
+- CI evidence: Stable workflow 52415991795 passed, including the catalog tests.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Provider-specific pagination and Claude SDK body limits remain open.
+- Remaining blocker: Other provider-specific pagination contracts and authenticated catalogs remain unverified.
 
 ## AS-15 — High
 
@@ -296,13 +296,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Solution and changed files: scripts/mobileagent/termux_relay.py enforces owner-configured paths, rejects no-op and ignored or staged changes, uses a reduced test environment, verifies unchanged evidence after tests and persists a nonce-bound result. Android requires the Termux receipt.
+- Commit: edc1bfa.
+- Regression tests and results: 14 Termux fixtures passed. JVM tests cover missing receipt, invalid test exit and advisory claims.
+- CI evidence: Mobile Agent workflow 52415991819 passed.
+- Code completion status: IN_PROGRESS
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: Native test filesystem and network isolation in Termux, real CLI authorization and Android callback lifecycle are still open.
 
 ## AS-21 — High
 
@@ -414,15 +414,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Stable manifest Accessibility service और Termux RUN_COMMAND इस्तेमाल करता है। Runtime permission checks मौजूद हैं। Revoke, screen lock, secure windows, OEM restrictions और Termux background dispatch का physical evidence नहीं मिला। [scripts/mobileagent/materialize.sh:15](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobileagent/materialize.sh#L15) [A/NativePermissionRouter.kt:1](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/NativePermissionRouter.kt#L1) [A/MobileAgentService.kt:47](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentService.kt#L47) [A/MobileAgentService.kt:82](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentService.kt#L82) [A/TermuxRelay.kt:36](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/TermuxRelay.kt#L36)
 - Proposed remediation: Route-specific permission walkthrough, denied/revoked cases और supported Termux builds की device matrix।
 - Verification required: Code + Device
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Current source verification: Termux dispatch rechecks permission and requires the enabled, exported RUN_COMMAND service with the expected package-owned permission.
+- Root cause: A granted permission was used as a proxy for the Termux service being available.
+- Solution and changed files: TermuxRelay.kt and NativePermissionRouter.kt block missing or incompatible services before dispatch. AutomaticRelayScreen.kt gives a specific explanation and clears consent on a permission change.
+- Commit: 98c10cc.
+- Regression tests and results: NativePermissionRouterTest covers service missing and revocation. Integrated Android JVM suite, lint and unsigned debug build passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Code completion status: CODE_FIXED
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: Actual Termux builds, OEM permission and callback behavior require physical-device testing.
 
 ## AS-29 — Medium
 
@@ -506,13 +506,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Solution and changed files: AgentSetuActivity.kt saves the navigation destination while keeping live opt-in in memory across activity recreation. Restored routes are checked against the app variant and current authorization.
+- Commit: de44a17.
+- Regression tests and results: AgentSetuPageTest passed.
+- CI evidence: Stable workflow 52415991795 and Core 52415991865 passed.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Setup field persistence and physical rotation/process death walkthroughs.
 
 ## AS-35 — Medium
 
@@ -522,9 +522,9 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Current source verification: The shared voice control has Hindi and English resource files. Other routes still contain untranslated literals.
 - Root cause: UI strings are inline across experimental screens.
 - Solution and changed files: MobileVoiceControls.kt uses locale-specific resources for voice actions, disclosures and errors.
-- Commit: 68c2546.
-- Regression tests and results: Android resource compilation and the two voice-policy JVM tests passed.
-- CI evidence: Pending.
+- Commit: 68c2546, a9a38ed.
+- Regression tests and results: Local Android lint and build passed after adding missing Hindi resources and Arabic/Korean voice translations. Two voice policy JVM tests passed.
+- CI evidence: Stable workflow 52415991795 passed.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Localize remaining routes and verify small screens, IME, TalkBack and font scaling on Android.
@@ -551,13 +551,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Live
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Solution and changed files: HostExecutionScreen.kt scopes consent to the reviewed prompt and chosen conversation, checks the destination before copying and marks the clipboard payload sensitive.
+- Commit: ddcce9a.
+- Regression tests and results: HostContractTest checks approval, invalid destination, busy and uncertain state.
+- CI evidence: Stable workflow 52415991795 passed.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Provider credential destination binding, device clipboard verification and payload redaction policy remain open.
 
 ## AS-38 — Medium
 
@@ -566,13 +566,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + Device
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Solution and changed files: Host retains the enrolled key across restarts, retains session-only revocation, and requires the old public-key fingerprint for local replacement.
+- Commit: 6fec10e.
+- Regression tests and results: 66 host tests passed locally.
+- CI evidence: Host fixture run 52415355993 passed.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Device rotation walkthrough, enrollment UI and sanitized operation audit trail remain.
 
 ## AS-39 — Medium
 
@@ -581,13 +581,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Verification required: Code + CI
 - Current source verification: Audited commit matches current main. Further investigation pending.
 - Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Solution and changed files: scripts/phase4/dependency_sbom.py emits app and build-plugin CycloneDX component inventories bound to the source commit and resolved inventory hash. Candidate audit uploads the files alongside its existing license and advisory evidence.
+- Commit: 7ae50a9.
+- Regression tests and results: 37 Phase 4 tests passed and shell syntax passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Gradle lockfiles, independent artifact checksum review and source notice/asset provenance are still open.
 
 ## AS-40 — Medium
 
@@ -699,13 +699,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Phase 2 local fixtures कभी-कभी BLOCKED हुए और isolated retry में pass हुए। Child process bootstrap और protocol exchange shared 2 s default deadline पर हैं, stderr discarded है। First-run छह failures के exact cause का proof नहीं मिला। [scripts/phase2/fixture_runner.py:10](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase2/fixture_runner.py#L10) [scripts/phase2/fixture_runner.py:25](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase2/fixture_runner.py#L25) [scripts/phase2/fixture_transport.py:18](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase2/fixture_transport.py#L18)
 - Proposed remediation: Fixture boot versus protocol timeout अलग करें, redacted failure evidence दें और slow CI timing पर deterministic regression रखें।
 - Verification required: Code
-- Current source verification: Audited commit matches current main. Confirmed the fixture uses one deadline for process startup, durable journal writes and protocol IO.
+- Current source verification: The synthetic fixture now reports readiness before any protocol write. Separate bounded startup and exchange deadlines are recorded in the journal.
 - Root cause: Historical failure cause remains unconfirmed.
-- Solution and changed files: fixture_runner.py and fixture_cli.py share a 10-second fixture default. protocol_session.py records deadline expiry separately from disconnect.
-- Commit: fee4a16.
-- Regression tests and results: 78/78 Phase 2 tests passed. The one-second explicit deadline test asserts the persisted reason.
-- CI evidence: Pending.
-- Code completion status: CODE_FIXED
+- Solution and changed files: fixture_runner.py, fixture_server.py, fixture_transport.py and protocol_session.py report boot timeout separately from a timeout after dispatch.
+- Commit: fee4a16, 01b2310.
+- Regression tests and results: 79 Phase 2 tests passed, including a real child fixture deliberately withholding readiness and a separate exchange timeout case.
+- CI evidence: Phase 2 52415991814 and Phase 4 52415991825 passed.
+- Code completion status: CI_VERIFIED
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Historical failure cause remains unconfirmed.
 
