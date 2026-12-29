@@ -4,7 +4,7 @@ Base commit 913b93bef07be763702861e72121bc6fc8a6be74. Audit findings are prelimi
 
 ## Handover evidence snapshot
 
-At branch commit 405b744, PR #24 was open and draft. Its ten applicable workflows completed successfully (run IDs 52459129671, 52459129673, 52459129676, 52459129695, 52459129703, 52459129711, 52459129713, 52459129715, 52459129756, 52459129794). Release jobs built unsigned candidates; signing, install and publication were skipped by the PR gate. A local Android JVM run on the current candidate sources recorded 2,084 passed and 1 skipped. The pending local handover batch adds GitHub artifact receipt and patch verification, Claude redirect refusal, and an OpenSSL sandbox runtime mount; it is not part of 405b744 and has no CI result yet.
+At branch commit 405b744, PR #24 was open and draft; these ten successful runs are the last completed full PR check set. Commit 1731307 is pushed, and its checks were queued at handover. Its ten applicable workflows completed successfully (run IDs 52459129671, 52459129673, 52459129676, 52459129695, 52459129703, 52459129711, 52459129713, 52459129715, 52459129756, 52459129794). Release jobs built unsigned candidates; signing, install and publication were skipped by the PR gate. A local Android JVM run on the current candidate sources recorded 2,084 passed and 1 skipped. Commit 1731307 adds GitHub artifact receipt and patch verification, Claude redirect refusal, and an OpenSSL sandbox runtime mount. The batch passed locally and awaits its queued CI checks.
 
 Statuses refer to verified evidence. Physical and live claims provided by the owner are recorded as reported until tied to a build and test record.
 
@@ -88,15 +88,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Default orchestrator fake bridges चलाता है। Live plan/review methods अलग हैं। Model-reported ACCEPT_TASK को engine BLOCKED बनाता है। Direct advisory भी execution नहीं करती। [A/CodingOrchestrator.kt:11](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/CodingOrchestrator.kt#L11) [A/MultiProviderEngine.kt:85](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MultiProviderEngine.kt#L85) [A/DirectAdvisoryLoop.kt:19](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/DirectAdvisoryLoop.kt#L19)
 - Proposed remediation: Demo boundary स्पष्ट रखें। Live entry point को validated executor और evidence contract से जोड़ें।
 - Verification required: Code + Live
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Current source verification: Live variants now expose simulation as a distinct entry. The user-facing plan/review flow remains advisory; evidence-backed execution is separate.
+- Root cause: The default orchestrator used fake bridges while live API advice and executor flows had separate boundaries.
+- Solution and changed files: AgentSetuActivity.kt labels offline simulation and MobileAgentService.kt surfaces interrupted live sessions; the workflow does not claim model advice executed code.
+- Commit: cff0a14, 2d20dbb.
+- Regression tests and results: Execution-mode and lifecycle regressions passed in the local Android JVM suite (2,084 passed, 1 skipped).
+- CI evidence: Phase 0–4 and both release builds passed on 405b744.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: A complete evidence-backed live coding loop across supported executors and providers remains incomplete.
 
 ## AS-07 — Medium
 
@@ -358,15 +358,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Live GitHub runner अलग Codex action secret/environment पर निर्भर है। Dispatch fixture bounded inputs का mock path है। Android client workflow status verify करता है, independently verified patch/test artifacts ingest नहीं करता। Public main runs में coding runner acceptance नहीं मिली। [.github/workflows/agentsetu-coding-runner.yml:48](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/.github/workflows/agentsetu-coding-runner.yml#L48) [.github/workflows/agentsetu-runner-fixture.yml:20](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/.github/workflows/agentsetu-runner-fixture.yml#L20) [A/GitHubExecution.kt:64](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/GitHubExecution.kt#L64)
 - Proposed remediation: Owner-authorized test repo/ref में one-task run और app में SHA-bound evidence, verdict एवं terminal reason जोड़ें।
 - Verification required: Code + Live, physical वैकल्पिक
-- Current source verification: The reusable candidate verifier supplies patch digest, test exit and the exact Actions artifact ID; the final job emits an owner-review receipt with SHA, run/attempt and accepted candidate identity.
+- Current source verification: Android validates a final receipt against reviewed source SHA, exact Actions run and attempt, candidate artifact ID, artifact digest, patch digest, reviewer decision and independent test exit.
 - Root cause: Investigation pending.
-- Solution and changed files: scripts/runner and bundled workflows publish the tested candidate receipt and run candidate fixtures behind a credential-free read-only filesystem, process and network sandbox. Candidate output remains out of Actions logs.
-- Commit: 06de4f3, fac6e68, fe19f41, 30fd3c7.
-- Regression tests and results: 9 runner tests pass locally. Native CI initially failed because the sandbox UID could not traverse an owner-private staging directory; the temporary parent now permits traversal only.
-- CI evidence: Native runner contract 52458366447 passed on 30fd3c7. All ten applicable PR workflows passed on 405b744, including runner fixtures 52459129794, host sandbox fixtures 52459129711 and Android release builds 52459129703/52459129715. Signing, install and publication were skipped by the unsigned PR gate.
-- Code completion status: CI_VERIFIED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: The local handover batch adds Android validation of exact run attempt, artifact digest, patch digest and independent test receipt; it is regression-tested locally but not yet committed or CI-tested. Live owner-authorized runner dispatch and real artifact inspection remain open.
+- Solution and changed files: scripts/runner and bundled workflows publish the tested candidate receipt in a credential-free OS sandbox. GitHubExecution.kt and GitHubCandidateEvidence.kt verify bounded downloaded artifacts and expose patch digest/test evidence for owner inspection.
+- Commit: 06de4f3, fac6e68, fe19f41, 30fd3c7, 1731307.
+- Regression tests and results: 9 runner fixtures passed; Android artifact and receipt tests passed in local JVM run (2,084 passed, 1 skipped).
+- CI evidence: Native runner contract 52458366447 passed on 30fd3c7; all ten applicable workflows passed on 405b744. Checks for 1731307 are queued.
+- Code completion status: IN_PROGRESS
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: CI for 1731307 is pending. Actual owner-authorized dispatch and real artifact inspection remain unverified.
 
 ## AS-25 — Medium
 
@@ -448,15 +448,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Real mobile loop interactive unlocked screen और shown overlay चाहता है। Unbind/destroy STOP करते हैं। WorkManager worker केवल simulation और preview package gate पर है। Real automation का process-death/reboot background support अनुपस्थित है। [A/MobileAgentService.kt:58](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentService.kt#L58) [A/MobileAgentService.kt:82](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentService.kt#L82) [A/BackgroundMockExecution.kt:23](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/BackgroundMockExecution.kt#L23) [A/BackgroundMockExecution.kt:59](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/BackgroundMockExecution.kt#L59)
 - Proposed remediation: Interactive lifecycle स्पष्ट करें। Durable jobs remote executor में रखें और Android में reconnect/status path दें।
 - Verification required: Code + Device
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Current source verification: Live execution is distinguished from offline simulation; interrupted session state is surfaced and durable relay state is refreshed after reconnect.
+- Root cause: Interactive Accessibility automation was conflated with WorkManager simulation; Android process death and reboot cannot safely resume UI automation as a headless worker.
+- Solution and changed files: AgentSetuActivity.kt and MobileAgentService.kt mark simulation separately and recover/display durable stop state. No unattended UI automation is asserted.
+- Commit: 2d20dbb.
+- Regression tests and results: Execution-mode and lifecycle tests passed in the local Android JVM suite (2,084 passed, 1 skipped).
+- CI evidence: Phase 0–4 and both release builds passed on 405b744.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Physical Android process death, reboot, foreground-service and OEM behavior acceptance.
 
 ## AS-31 — High
 
@@ -553,15 +553,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Provider keys और project context user-selected compatible HTTPS destination भेज सकता है। HTTPS validation और no redirect मौजूद हैं। Host manual Project relay में वास्तविक patch भी भेजा जा सकता है। Credential labels और actual content/destination boundary की review consent पर निर्भर है। [A/ProviderProfiles.kt:50](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderProfiles.kt#L50) [A/ProviderAdapterFactory.kt:38](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderAdapterFactory.kt#L38) [A/ProviderAdapterFactory.kt:82](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderAdapterFactory.kt#L82) [scripts/host/automatic_loop.py:131](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L131) [scripts/host/automatic_loop.py:203](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L203)
 - Proposed remediation: Approved origin पर credentials bind करें। External relay से पहले scoped redacted payload preview और explicit approval दें। Per-destination policies enforce करें।
 - Verification required: Code + Live
-- Current source verification: Audited commit matches current main. Further investigation pending.
+- Current source verification: Host approval binds exact prompt and destination. Claude SDK sync and async calls refuse redirects to prevent sending credentials to a redirected endpoint.
 - Root cause: Investigation pending.
-- Solution and changed files: HostExecutionScreen.kt scopes consent to the reviewed prompt and chosen conversation, checks the destination before copying and marks the clipboard payload sensitive. AgentSetuClaudeClient.kt disables redirects for both SDK transports.
-- Commit: ddcce9a, pending handover batch.
-- Regression tests and results: HostContractTest checks approval, invalid destination, busy and uncertain state. MockWebServer redirect tests and the integrated JVM suite (2,084 passed, 1 skipped) cover the local change.
-- CI evidence: Stable workflow 52415991795 passed.
+- Solution and changed files: HostExecutionScreen.kt scopes consent and clipboard sensitivity; AgentSetuClaudeClient.kt disables sync/async redirects.
+- Commit: ddcce9a, 1731307.
+- Regression tests and results: HostContractTest and MockWebServer redirect tests passed; local Android JVM suite recorded 2,084 passed, 1 skipped.
+- CI evidence: Stable workflow 52415991795 passed the existing host consent fixtures; checks for redirect change 1731307 are queued.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Provider credential destination binding, device clipboard verification and payload redaction policy remain open.
+- Remaining blocker: Provider credential origin binding, device clipboard verification and private-content redaction policy remain open.
 
 ## AS-38 — Medium
 
@@ -598,15 +598,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Vendor baseline लगभग पूरा upstream build subtree है। Generated variant में maps, location SDK और remote fonts हटाए गए हैं। Manifest deactivation से पूरा dormant upstream source/tests/dependencies नहीं हटते। Generated stable tree में 358 production Kotlin files और 212 *Test.kt files हैं। Glance, Work और retained libraries का size/CPU attribution मापा नहीं गया है। [scripts/phase1/vendored_baseline.py:11](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/vendored_baseline.py#L11) [scripts/phase1/materialize.sh:163](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L163) [scripts/phase1/materialize.sh:194](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L194) [scripts/phase1/materialize.sh:318](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L318) [vendor/openphoneuse/app/build.gradle.kts:73](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/vendor/openphoneuse/app/build.gradle.kts#L73)
 - Proposed remediation: Source provenance preserve करें। Per-variant dependency reachability, R8/Dex/APK size और startup baseline मापकर redundant modules prune करें।
 - Verification required: Code + Device
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Current source verification: Unsigned release CI records APK size and component evidence bound to source SHA. The vendored tree still contains dormant upstream modules; no device performance baseline exists.
+- Root cause: Variant deactivation leaves dormant code/dependencies and retained library startup/resource cost has not been attributed.
+- Solution and changed files: Release evidence was added in scripts/release and Phase 4 fixtures; code pruning awaits dependency reachability and regression evidence.
+- Commit: 405b744.
+- Regression tests and results: Phase 4 release preflight passed in 52459129671.
+- CI evidence: Stable/Core unsigned builds passed in 52459129703 and 52459129715.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Measure reproducible startup/memory/installed size and audit dependency reachability before pruning.
 
 ## AS-41 — Medium
 
@@ -628,15 +628,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Generated app अनेक exact string rewrites और variant-specific mutation scripts पर बनती है। Assertions upstream drift पर build रोकती हैं, पर maintenance cost और generated/source mapping बढ़ता है। [scripts/phase1/materialize.sh:15](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L15) [scripts/phase1/materialize.sh:57](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L57) [scripts/mobiletest/materialize.sh:6](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobiletest/materialize.sh#L6) [scripts/mobileagent/materialize.sh:6](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobileagent/materialize.sh#L6) [scripts/release/materialize.sh:8](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/release/materialize.sh#L8)
 - Proposed remediation: Keep pin/checks। Reusable Gradle convention/variant configuration और versioned patches की ओर migrate करें।
 - Verification required: Code + CI
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Current source verification: Stable and Core release identity use one validated helper for version and artifact/service identity.
+- Root cause: Duplicated release scripts could drift in version validation and artifact identity.
+- Solution and changed files: scripts/release/release_identity.py centralizes stable/Core identity checks.
+- Commit: b8ef6f4.
+- Regression tests and results: 9 release fixtures passed; Phase 1 and both release workflows passed on 405b744.
+- CI evidence: Stable/Core builds passed in 52459129703 and 52459129715.
+- Code completion status: CI_VERIFIED
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: None known for this narrow finding; broader signing and provenance remain AS-48/49.
 
 ## AS-43 — High
 
