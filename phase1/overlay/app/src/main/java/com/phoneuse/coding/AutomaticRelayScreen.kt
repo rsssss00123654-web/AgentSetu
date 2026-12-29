@@ -76,6 +76,7 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         OutlinedButton(onClick = onBack) { Text("Back") }
         Text("Automatic Planner → Developer → Reviewer", style = MaterialTheme.typography.headlineSmall)
         Text("Experimental. Set the exact existing conversation/workspace address and unique visible anchor. Select an isolated feature branch. Only the configured composer and Send control are operated. Unreadable or changed UI stops the loop. No auto merge/push/deployment; UI Codex actions and tests are reported, not independently verified.")
+        if (!termux) Text("For a conversation relay, you confirm the destination. Android checks the app and visible anchor; the conversation does not verify repository, account, branch or commit identity.")
         OutlinedTextField(repo,{repo=it.take(150); consent=false},label={Text("Repository owner/name")})
         OutlinedTextField(branch,{branch=it.take(85); consent=false},label={Text("Feature branch")})
         OutlinedTextField(goal,{goal=it.take(500); consent=false},label={Text("Project goal")},minLines=2)
@@ -132,6 +133,10 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         Text(if (executorReady) "Executor configuration ready · workspace and app identity checked during execution"
             else "Complete executor configuration before starting.")
         if (recoveryRequired) {
+            MobileAgentService.instance?.pendingRelayRecoveryIds()?.let { ids ->
+                ids.getOrNull(0)?.let { Text("Previous relay run: $it") }
+                ids.getOrNull(1)?.let { Text("Previous request nonce: $it") }
+            }
             Text("The previous relay may still have work in flight. Inspect the conversation or Termux before starting again.",
                 color = MaterialTheme.colorScheme.error)
             Row {

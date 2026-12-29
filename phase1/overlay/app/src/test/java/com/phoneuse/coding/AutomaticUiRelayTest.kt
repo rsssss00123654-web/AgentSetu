@@ -5,6 +5,11 @@ import org.junit.Test
 import kotlinx.serialization.json.*
 
 class AutomaticUiRelayTest {
+    @Test fun emptyPollsBackOffButCandidateConfirmationStaysPrompt() {
+        assertEquals(listOf(1600L, 2400L, 3200L, 4000L, 4800L, 4800L),
+            (0..5).map { relayReplyPollMs(it, false) })
+        assertEquals(1600L, relayReplyPollMs(4, true))
+    }
     private val planner = RelayEndpoint("com.example.chat","https://chatgpt.com/c/one","Project A","Message","Send","Stop")
     private val developer = planner.copy(link="https://chatgpt.com/c/two",anchor="Codex A")
     private fun loop() = AutomaticUiRelay(RelayConfig(planner,developer,"demo/repo","feat/test","Add tests"))
@@ -20,6 +25,20 @@ class AutomaticUiRelayTest {
         assertFalse(relayRequiresRecovery("OWNER_RECONCILED    0 0"))
         assertFalse(relayRequiresRecovery("AI_REPORTED_TERMINAL run nonce REVIEWER 1 1"))
         assertTrue(relayRequiresRecovery("AI_REPORTED_TERMINAL truncated"))
+    }
+
+    @Test fun reconciliationPreservesRunAndTermuxNonceWithoutPersistingArbitraryText() {
+        val run = "12345678-1234-1234-1234-123456789012"
+        val nonce = "12345678-1234-1234-1234-123456789013"
+        val interrupted = "STOPPED_OUTCOME_UNCONFIRMED $run $nonce DEVELOPER 1 1"
+        assertTrue(relayRequiresRecovery(interrupted))
+        assertEquals(listOf(run, nonce), relayRecoveryIds(interrupted))
+        val acknowledged = reconciledRelayMarker(interrupted)
+        assertEquals("OWNER_RECONCILED $run $nonce", acknowledged)
+        assertFalse(relayRequiresRecovery(acknowledged))
+        assertTrue(relayRequiresRecovery("$acknowledged extra fields"))
+        assertEquals(listOf(run), relayRecoveryIds("STARTED $run   0 0"))
+        assertTrue(relayRecoveryIds("DISPATCH_INTENT invalid $nonce DEVELOPER 1 1").isEmpty())
     }
 
     @Test fun planDevelopReviewAndComplete() {

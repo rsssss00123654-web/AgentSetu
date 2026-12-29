@@ -5,10 +5,27 @@ import java.net.URI
 import java.util.UUID
 
 internal fun relayRequiresRecovery(record: String): Boolean =
-    record != "OWNER_RECONCILED    0 0" && !terminalRelayRecord.matches(record)
+    !ownerReconciledRecord.matches(record) && !terminalRelayRecord.matches(record)
+
+private val uuidField = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+private val ownerReconciledRecord = Regex("OWNER_RECONCILED(?:    0 0| $uuidField(?: $uuidField)?)")
+
+internal fun relayRecoveryIds(record: String): List<String> {
+    val fields = record.split(' ')
+    val fieldPattern = Regex(uuidField)
+    if (fields.size != 6 || !fieldPattern.matches(fields[1])) return emptyList()
+    return listOfNotNull(fields[1], fields[2].takeIf(fieldPattern::matches))
+}
+
+internal fun reconciledRelayMarker(previous: String): String =
+    relayRecoveryIds(previous).takeIf { it.isNotEmpty() }?.joinToString(" ", prefix = "OWNER_RECONCILED ")
+        ?: "OWNER_RECONCILED    0 0"
 
 private val terminalRelayRecord =
     Regex("AI_REPORTED_TERMINAL [A-Za-z0-9_-]{1,64} [A-Za-z0-9_-]{1,64} (PLANNER|DEVELOPER|REVIEWER) [1-3] [1-2]")
+
+internal fun relayReplyPollMs(emptyReads: Int, awaitingConfirmation: Boolean): Long =
+    if (awaitingConfirmation) 1_600 else 1_600 + emptyReads.coerceIn(0, 4) * 800L
 
 
 internal enum class RelayRole { PLANNER, DEVELOPER, REVIEWER }
