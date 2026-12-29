@@ -11,6 +11,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MultiProviderEngineTest {
+    @Test fun roleComparisonUsesOneModelAndStopsWhenUsageIsUnknown() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-probe-").toFile()
+        try {
+            val journal = ProviderUsageJournal(path)
+            val received = mutableListOf<String>()
+            val model = object : ModelClient {
+                override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                    onTextDelta: (String) -> Unit): ModelTurn {
+                    assertTrue(tools.isEmpty())
+                    val prompt = input.single() as InputItem.UserText
+                    received += prompt.text
+                    return ModelTurn("{\"ready\":true}", emptyList(), Usage(10, 5).takeIf { received.size == 1 })
+                }
+            }
+            val outcome = ProviderHealth.compareRoles(settings(ProviderMode.SINGLE), "a", ProviderResolver { profile ->
+                assertEquals("a", profile.id)
+                AdapterLease(Phase2ModelAdapter(model))
+            }, journal)
+            assertEquals(ProviderRole.entries, outcome.keys.toList())
+            assertTrue(outcome.getValue(ProviderRole.PLANNER).contains("Valid structured reply"))
+            assertTrue(outcome.getValue(ProviderRole.DEVELOPER).contains("usage unknown"))
+            assertFalse(outcome.getValue(ProviderRole.REVIEWER).contains("Valid structured reply"))
+            assertEquals(2, received.size)
+            assertEquals(received[0].substringAfter('\n'), received[1].substringAfter('\n'))
+            assertEquals(2, journal.summary().getValue("a").attempts)
+        } finally {
+            path.deleteRecursively()
+        }
+    }
     private val project = ProjectScope("owner/repo", "feature/test", "Synthetic goal")
     private val snapshot = WorkflowSnapshot(runId = "run", version = 0, scope = project)
     private val a = ProviderProfile("a", ProviderKind.GEMINI, "fixture-a")

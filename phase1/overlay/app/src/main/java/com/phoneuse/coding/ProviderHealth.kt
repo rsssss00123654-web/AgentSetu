@@ -2,6 +2,9 @@ package com.phoneuse.coding
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.util.UUID
 
 internal enum class ProviderHealthStatus(val label: String) {
@@ -46,6 +49,27 @@ internal data class ProviderHealthResult(val profileId: String, val status: Prov
 
 /** Sequential, user-selected text probes. No tools, history, project data, fallback or retries at this layer. */
 internal object ProviderHealth {
+    suspend fun compareRoles(settings: ProviderSettings, profileId: String, resolver: ProviderResolver,
+        journal: ProviderUsageJournal): Map<ProviderRole, String> {
+        require(settings.maxCalls >= ProviderRole.entries.size)
+        require(settings.profiles.any { it.enabled && it.id == profileId })
+        val route = ProviderRoute(ProviderMode.SINGLE, listOf(profileId))
+        val routed = settings.copy(planner = route, developer = route, reviewer = route)
+        val engine = MultiProviderEngine(routed, ProviderPermit("role-probe-" + UUID.randomUUID(), setOf(profileId)), resolver, journal)
+        return ProviderRole.entries.associateWith { role ->
+            val result = engine.advise(role, "Return one JSON object exactly like this: {\"ready\":true}. No additional text.") { reply ->
+                val objectValue = runCatching { Json.parseToJsonElement(reply).jsonObject }.getOrNull()
+                true.takeIf { objectValue?.keys == setOf("ready") && objectValue?.get("ready") == JsonPrimitive(true) }
+            }
+            val attempt = result.attempts.singleOrNull()
+            when {
+                result.selected != null -> "Valid structured reply and reported usage · ${attempt?.routingDiagnostic().orEmpty()}"
+                attempt != null -> attempt.routingDiagnostic()
+                else -> "No request dispatched · inspect call limit or unresolved usage"
+            }
+        }
+    }
+
     suspend fun run(settings: ProviderSettings, ids: List<String>, resolver: ProviderResolver,
                     journal: ProviderUsageJournal): List<ProviderHealthResult> {
         settings.validate()

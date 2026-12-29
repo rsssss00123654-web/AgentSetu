@@ -55,10 +55,14 @@ internal fun ProviderSettingsScreen(
     var testIds by remember { mutableStateOf(emptyList<String>()) }
     var testConfirmed by remember { mutableStateOf(false) }
     var health by remember { mutableStateOf<Map<String, ProviderHealthResult>>(emptyMap()) }
+    var roleComparison by remember { mutableStateOf(emptyMap<ProviderRole, String>()) }
+    var roleComparisonDestination by remember { mutableStateOf("") }
     var healthUsage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var maxCalls by remember { mutableStateOf("8") }
     var maxTokens by remember { mutableStateOf("8192") }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(testIds) { roleComparison = emptyMap() }
 
     LaunchedEffect(store) {
         try {
@@ -150,6 +154,7 @@ internal fun ProviderSettingsScreen(
                         activePlanFingerprint = null
                         testConfirmed = false
                         health = emptyMap()
+                        roleComparison = emptyMap()
                         resetDraftCatalog()
                         loading = true
                         scope.launch {
@@ -201,6 +206,7 @@ internal fun ProviderSettingsScreen(
                         activePlanRegistration = null
                         testConfirmed = false
                         health = emptyMap()
+                        roleComparison = emptyMap()
                         resetDraftCatalog()
                         loading = true
                         scope.launch {
@@ -261,6 +267,7 @@ internal fun ProviderSettingsScreen(
                                             settings = settings.withProfileKey(p, replacementKey)
                                             replacementKey = ""; editingCredential = null
                                             testConfirmed = false; health = health - p.id; discovered = null
+                                            roleComparison = emptyMap()
                                             message = "Replacement staged for this profile. Save to apply."
                                         } catch (_: IllegalArgumentException) { message = "Invalid key for this profile." }
                                     }) { Text("Replace key in draft") }
@@ -270,6 +277,7 @@ internal fun ProviderSettingsScreen(
                                     if (!settings.keys[p.id].isNullOrEmpty()) OutlinedButton(onClick = {
                                         settings = settings.withProfileKey(p, "")
                                         testConfirmed = false; health = health - p.id; discovered = null
+                                        roleComparison = emptyMap()
                                         message = "Local key removal staged. Save to apply. Use the provider console to revoke the key."
                                     }) { Text("Remove key from this profile") }
                                 }
@@ -329,6 +337,31 @@ internal fun ProviderSettingsScreen(
                     Text("${testIds.size} selected. Each sends one small text prompt to its listed destination; usage may be charged. The call/token limits apply. Unknown delivery or usage stops subsequent tests.")
                     Row { Checkbox(testConfirmed, onCheckedChange = { testConfirmed = it })
                         Text("I approve these selected destinations and their potential charges.") }
+                    Text("Role comparison uses three synthetic requests to the same model, one for each role. It checks text, JSON and usage.")
+                    OutlinedButton(enabled = testConfirmed && testIds.size == 1 && (maxCalls.toIntOrNull() ?: 0) >= 3, onClick = {
+                        val selected = testIds.single()
+                        val draft = settings.copy(maxCalls = maxCalls.toInt(), maxObservedTokens = maxTokens.toLongOrNull() ?: 0)
+                        testConfirmed = false
+                        roleComparison = emptyMap()
+                        loading = true
+                        scope.launch {
+                            try {
+                                val (comparison, summary) = withContext(Dispatchers.IO) {
+                                    draft.validate()
+                                    val result = ProviderHealth.compareRoles(draft, selected,
+                                        ProviderAdapterFactory.roleRouting(draft, authorizedPlan, true), healthJournal)
+                                    result to healthJournal.summary()
+                                }
+                                roleComparison = comparison; healthUsage = summary
+                                roleComparisonDestination = draft.profiles.single { it.id == selected }.let { "${it.kind.label} · ${it.model}" }
+                                message = "Role comparison finished. Review each role's result."
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { message = "Role comparison interrupted or blocked. Inspect usage before trying again." }
+                            finally { loading = false }
+                        }
+                    }) { Text("Compare all three roles on selected model") }
+                    if (roleComparison.isNotEmpty()) Text(roleComparisonDestination)
+                    roleComparison.forEach { (role, result) -> Text("${role.name} · $result") }
                     Button(enabled = testConfirmed && testIds.isNotEmpty(), onClick = {
                         testConfirmed = false
                         try {
