@@ -126,7 +126,8 @@ internal class ModelDiscovery(private val loader: ModelCatalogLoader) {
                     checkNotNull(session.modelAuth().headers()["Authorization"]).removePrefix("Bearer ")
                 } else frozen.keys[p.id].orEmpty()
                 require(!p.kind.keyRequired || key.isNotBlank())
-                ModelProviders.listModels(mode, key, http, if (mode == AuthMode.COMPATIBLE) p.endpoint() else "")
+                if (mode == AuthMode.CLAUDE) claudeModelCatalog(http, key)
+                else ModelProviders.listModels(mode, key, http, if (mode == AuthMode.COMPATIBLE) p.endpoint() else "")
             })
         }
     }
