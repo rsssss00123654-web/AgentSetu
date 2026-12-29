@@ -18,10 +18,10 @@ internal fun agentSetuClaudeClient(key: String, endpoint: String? = null): Anthr
         .addInterceptor(Interceptor { transport ->
             object : HttpClient {
                 override fun execute(request: HttpRequest, requestOptions: RequestOptions): HttpResponse =
-                    limitedClaudeResponse(transport.execute(request, requestOptions))
+                    limitedClaudeResponse(transport.execute(request, requestOptions.toBuilder().followRedirects(false).build()))
 
                 override fun executeAsync(request: HttpRequest, requestOptions: RequestOptions): CompletableFuture<HttpResponse> {
-                    val original = transport.executeAsync(request, requestOptions)
+                    val original = transport.executeAsync(request, requestOptions.toBuilder().followRedirects(false).build())
                     val wrapped = CompletableFuture<HttpResponse>()
                     original.whenComplete { response, failure ->
                         if (failure != null) wrapped.completeExceptionally(failure)

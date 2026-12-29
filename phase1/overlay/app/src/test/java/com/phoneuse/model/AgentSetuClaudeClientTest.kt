@@ -7,6 +7,25 @@ import org.junit.Test
 import java.util.concurrent.TimeUnit
 
 class AgentSetuClaudeClientTest {
+    @Test fun refusesRedirectsOnBothSdkTransports() {
+        MockWebServer().use { destination ->
+            MockWebServer().use { configured ->
+                val client = agentSetuClaudeClient("fixture", configured.url("/").toString())
+                try {
+                    repeat(2) { destination.enqueue(MockResponse().setResponseCode(404)) }
+                    repeat(2) { configured.enqueue(MockResponse().setResponseCode(302).addHeader("Location", destination.url("/other"))) }
+                    assertThrows(Exception::class.java) { client.models().list() }
+                    assertThrows(java.util.concurrent.ExecutionException::class.java) {
+                        client.async().models().list().get(10, TimeUnit.SECONDS)
+                    }
+                    assertEquals(2, configured.requestCount)
+                    assertEquals(0, destination.requestCount)
+                } finally {
+                    client.close()
+                }
+            }
+        }
+    }
     @Test fun boundsSdkSyncAndAsyncResponseDecoding() {
         MockWebServer().use { server ->
             val client = agentSetuClaudeClient("fixture", server.url("/").toString())

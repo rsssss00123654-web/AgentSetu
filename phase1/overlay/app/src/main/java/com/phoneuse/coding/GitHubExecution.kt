@@ -25,7 +25,7 @@ internal data class ActionsReceipt(val repository: String, val workflow: Long, v
     val title get() = "AgentSetu $requestId"
 }
 
-internal data class ActionsStatus(val id: Long, val status: String, val conclusion: String?, val sha: String) {
+internal data class ActionsStatus(val id: Long, val status: String, val conclusion: String?, val sha: String, val runAttempt: Int? = null) {
     val completed get() = status == "completed"
 }
 
@@ -90,14 +90,57 @@ internal class GitHubExecution(private val token: String) {
         check(code == 202)
     }
 
+    fun candidateEvidence(receipt: ActionsReceipt): FinalCandidateReceipt {
+        require(receipt.expectedSha != null)
+        val verified = status(receipt)
+        require(verified.completed && verified.conclusion == "success")
+        val runAttempt = requireNotNull(verified.runAttempt)
+        val (code, raw) = request(receipt, "runs/${verified.id}/artifacts", query = mapOf("per_page" to "20"))
+        check(code == 200)
+        val root = Json.parseToJsonElement(raw).jsonObject
+        val artifacts = root.getValue("artifacts").jsonArray.map { it.jsonObject }
+        require(root.getValue("total_count").jsonPrimitive.int == artifacts.size && artifacts.size <= 20)
+        val final = artifacts.single { it["name"]?.jsonPrimitive?.content == "verified-candidate-run-$runAttempt" }
+        val data = downloadEvidence(receipt, final, verified, 16 * 1024)
+        val receiptJson = readCandidateArchive(data, mapOf("agentsetu-final-receipt.json" to 4096))
+        val proof = Json.decodeFromString<FinalCandidateReceipt>(receiptJson.values.single().decodeToString())
+        proof.validate(receipt, verified)
+        val candidate = artifacts.single { it["id"]?.jsonPrimitive?.longOrNull == proof.candidate_artifact_id }
+        verifyCandidatePatch(proof, downloadEvidence(receipt, candidate, verified, 256 * 1024))
+        return proof
+    }
+
+    private fun downloadEvidence(r: ActionsReceipt, artifact: JsonObject, run: ActionsStatus, limit: Int): ByteArray {
+        val id = artifact.getValue("id").jsonPrimitive.long
+        val workflow = artifact.getValue("workflow_run").jsonObject
+        require(id > 0 && artifact.getValue("expired").jsonPrimitive.booleanOrNull == false &&
+            workflow.getValue("id").jsonPrimitive.long == run.id && workflow.getValue("head_sha").jsonPrimitive.content == run.sha &&
+            artifact.getValue("size_in_bytes").jsonPrimitive.long in 1..limit.toLong())
+        val digest = artifact.getValue("digest").jsonPrimitive.content
+        require(digest.matches(Regex("sha256:[0-9a-f]{64}")))
+        val url = githubUrl(r, "artifacts/$id/zip")
+        val location = http.newCall(githubRequest(url).build()).execute().use { response ->
+            require(response.code == 302)
+            requireNotNull(response.header("Location")).toHttpUrl()
+        }
+        require(location.isHttps && location.port == 443 && location.username.isEmpty() && location.password.isEmpty() &&
+            (location.host.endsWith(".blob.core.windows.net") || location.host.endsWith(".actions.githubusercontent.com")))
+        val bytes = http.newCall(Request.Builder().url(location).build()).execute().use { response ->
+            require(response.isSuccessful)
+            val content = response.body.source()
+            require(!content.request(limit + 1L))
+            content.readByteArray()
+        }
+        require("sha256:" + HostProofProtocol.sha256(bytes) == digest)
+        return bytes
+    }
+
     private fun request(r: ActionsReceipt, path: String, body: JsonObject? = null,
         query: Map<String, String> = emptyMap()): Pair<Int,String> {
-        val url = "https://api.github.com/".toHttpUrl().newBuilder()
-            .addPathSegments("repos/${r.repository}/actions/$path").apply {
+        val url = githubUrl(r, path).newBuilder().apply {
                 query.forEach { (name, value) -> addQueryParameter(name, value) }
             }.build()
-        val builder = Request.Builder().url(url).header("Authorization","Bearer $token")
-            .header("Accept","application/vnd.github+json").header("X-GitHub-Api-Version","2026-03-10")
+        val builder = githubRequest(url)
         if (body != null) builder.post(body.toString().toRequestBody("application/json".toMediaType()))
         return http.newCall(builder.build()).execute().use { response ->
             val source = response.body?.source()
@@ -105,6 +148,13 @@ internal class GitHubExecution(private val token: String) {
             response.code to (source?.readUtf8() ?: "")
         }
     }
+
+    private fun githubUrl(r: ActionsReceipt, path: String) = "https://api.github.com/".toHttpUrl().newBuilder()
+        .addPathSegments("repos/${r.repository}/actions/$path").build()
+
+    private fun githubRequest(url: okhttp3.HttpUrl) = Request.Builder().url(url)
+        .header("Authorization","Bearer $token").header("Accept","application/vnd.github+json")
+        .header("X-GitHub-Api-Version","2026-03-10")
 
     companion object {
         private const val SEARCH_LIMIT = 20
@@ -134,7 +184,8 @@ internal class GitHubExecution(private val token: String) {
             val conclusion = o["conclusion"]?.jsonPrimitive?.contentOrNull
             require((state == "completed") == (conclusion != null))
             require(conclusion == null || conclusion in setOf("success","failure","cancelled","skipped","neutral","timed_out","action_required","stale","startup_failure"))
-            return ActionsStatus(id,state,conclusion,sha)
+            val runAttempt = o["run_attempt"]?.jsonPrimitive?.let { require(!it.isString); it.int.also { count -> require(count > 0) } }
+            return ActionsStatus(id,state,conclusion,sha,runAttempt)
         }
     }
 }

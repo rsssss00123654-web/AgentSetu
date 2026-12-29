@@ -50,6 +50,7 @@ class TestSandbox:
         return [str(self.executable), "--unshare-user", "--unshare-all", "--disable-userns",
                 "--cap-drop", "ALL", "--die-with-parent", "--new-session", "--clearenv",
                 "--ro-bind", "/usr", "/usr", "--tmpfs", "/usr/local",
+                "--ro-bind", "/etc/ssl/openssl.cnf", "/etc/ssl/openssl.cnf",
                 "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
                 "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev",
                 "--size", str(512 * 1024 * 1024), "--tmpfs", "/tmp", "--dir", "/tmp/home",

@@ -33,6 +33,7 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
     var consent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<ActionsStatus?>(null) }
+    var candidateEvidence by remember { mutableStateOf<FinalCandidateReceipt?>(null) }
     var notice by remember { mutableStateOf("") }
     var watch by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -145,6 +146,22 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
             }
             status?.let { s ->
                 Text("GitHub run: ${s.status} ${s.conclusion.orEmpty()}")
+                if (s.completed && s.conclusion == "success" && r.expectedSha != null) {
+                    OutlinedButton(enabled = !busy && token.isNotBlank(), onClick = {
+                        candidateEvidence = null
+                        action { api ->
+                            try {
+                                candidateEvidence = withContext(Dispatchers.IO) { api.candidateEvidence(r) }
+                                notice = "Candidate artifact and test receipt matched the reviewed source. Inspect the patch on GitHub."
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { notice = "Candidate evidence unavailable or rejected. Check the exact run and artifact on GitHub." }
+                        }
+                    }) { Text("Verify candidate artifact and test receipt") }
+                    candidateEvidence?.takeIf { it.run_id == s.id && it.run_attempt == s.runAttempt }?.let { proof ->
+                        Text("Candidate attempt ${proof.candidate_attempt} · test exit ${proof.test_exit} · reviewer ${proof.review_decision}")
+                        Text("Candidate patch SHA-256 ${proof.patch_sha256}")
+                    }
+                }
                 Text("Source commit: ${s.sha}")
                 Text("A workflow success is not proof that an AI task was implemented. Inspect its logs and artifacts on GitHub.")
                 if(!s.completed) OutlinedButton(enabled=!busy && token.isNotBlank(),onClick={
