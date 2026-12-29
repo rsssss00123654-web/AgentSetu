@@ -1,9 +1,11 @@
 """App-key proof of possession for owner-paired host sessions (not device attestation)."""
 import base64
 import hashlib
+import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import subprocess
 import tempfile
 import threading
@@ -33,9 +35,46 @@ def canonical(method, path, token, nonce, raw):
 
 def public_key(encoded):
     raw = decode(encoded, 128)
+    return validate_public_key(raw)
+
+
+def validate_public_key(raw):
     if len(raw) != 91 or not raw.startswith(P256_PREFIX):
         raise ValueError("Expected P-256 SPKI public key")
     return raw
+
+
+def sync_parent(path):
+    fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def load_pin(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd, "rb") as pin:
+        info = os.fstat(pin.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.getuid():
+            raise ValueError("Unsafe device pin file")
+        return validate_public_key(pin.read(92))
+
+
+def persist_pin(path, key):
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".device-pin-", delete=False) as output:
+        temp = Path(output.name)
+        try:
+            output.write(key)
+            output.flush()
+            os.fsync(output.fileno())
+            os.link(temp, path)  # Never overwrite an existing enrollment.
+            sync_parent(path)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 def verify(key, signature, message):
@@ -59,13 +98,23 @@ def verify(key, signature, message):
 
 
 class DeviceSessionAuth:
-    """Pin the first paired key for the service lifetime; rotate/revoke bearer only."""
-    def __init__(self, bootstrap, **kwargs):
+    """Rotate in-memory bearers while retaining the owner-enrolled public key."""
+    def __init__(self, bootstrap, pin_path=None, clear_fingerprint=None, **kwargs):
         self.sessions = SessionAuth(bootstrap, **kwargs)
-        self.key = None
+        self.pin_path = pin_path
+        self.key = load_pin(pin_path) if pin_path is not None else None
+        if clear_fingerprint is not None:
+            if self.fingerprint() != clear_fingerprint or pin_path is None:
+                raise ValueError("Current paired device fingerprint did not match")
+            pin_path.unlink()
+            sync_parent(pin_path)
+            self.key = None
         self.nonces = set()
         self.pair_nonces = set()
         self.guard = threading.RLock()
+
+    def fingerprint(self):
+        return hashlib.sha256(self.key).hexdigest() if self.key is not None else None
 
     def token_valid(self, authorization, pairing=False):
         return (self.sessions.bootstrap_valid(authorization) if pairing
@@ -83,8 +132,8 @@ class DeviceSessionAuth:
                 key = public_key(key_encoded) if pairing else self.key
                 # The reusable bootstrap can recover the same device after
                 # expiry/uncertain delivery, but cannot silently enrol another
-                # key once the owner has paired. A host restart with a fresh
-                # owner bootstrap is required to change devices.
+                # key once the owner has paired. Changing keys needs local
+                # operator confirmation of the old fingerprint.
                 if pairing and self.key is not None and key != self.key:
                     return None
                 if key is None or not verify(key, signature, canonical(method, path, bearer(authorization), nonce, raw)):
@@ -93,6 +142,11 @@ class DeviceSessionAuth:
                 return None
             seen.add(nonce)
             if pairing:
+                if self.key is None and self.pin_path is not None:
+                    try:
+                        persist_pin(self.pin_path, key)
+                    except OSError:
+                        return None
                 issued = self.sessions.pair(authorization)
                 if issued is not None:
                     self.key = key

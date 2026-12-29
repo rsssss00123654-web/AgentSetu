@@ -522,6 +522,7 @@ def main():
     p.add_argument("--allow-push",action="store_true")
     p.add_argument("--enable-live-host",action="store_true")
     p.add_argument("--ack-isolated-host",action="store_true",help="Owner verified dedicated host and isolated test runner")
+    p.add_argument("--clear-device-fingerprint", help="Clear this exact enrolled public-key SHA-256 before pairing a replacement")
     a = p.parse_args()
     require(a.enable_live_host and a.ack_isolated_host,"explicit owner host activation and isolation review required")
     secret = os.environ.pop("AGENTSETU_HOST_TOKEN","")
@@ -534,7 +535,11 @@ def main():
         # It does not access the owner's account or actual worktree.
         from native_sandbox_preflight import run_preflight
         run_preflight(host.codex, host.state_dir)
-        with TLSHostServer((a.bind,a.port),make_handler(host,secret),a.cert,a.key) as server:
+        auth = DeviceSessionAuth(secret, pin_path=host.state_dir / "paired-device.der",
+                                 clear_fingerprint=a.clear_device_fingerprint)
+        with TLSHostServer((a.bind,a.port),make_handler(host,secret,auth=auth),a.cert,a.key) as server:
+            if auth.fingerprint() is not None:
+                print("Enrolled device public-key SHA-256 " + auth.fingerprint(), flush=True)
             print("AgentSetu host ready; TLS and owner-paired sessions required",flush=True)
             server.serve_forever()
     finally:
