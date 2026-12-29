@@ -22,7 +22,7 @@ private suspend fun requestPhoneStep(settings: ProviderSettings, profile: Provid
             check(plan.status() in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED))
         val lease = checkNotNull(ProviderAdapterFactory(settings, plan, true).resolve(profile))
         try {
-            val batch = checkNotNull(usage.reserve(run, listOf(profile.id), limit, settings.maxObservedTokens))
+            val batch = checkNotNull(usage.reserve(run, listOf(profile.id), limit, settings.maxObservedTokens, settings.usageScopes()))
             var outcome = ProviderAttempt<String>(profile.id, ProviderAttemptState.UNKNOWN)
             try {
                 val result = lease.adapter.chat(prompt, emptyList())

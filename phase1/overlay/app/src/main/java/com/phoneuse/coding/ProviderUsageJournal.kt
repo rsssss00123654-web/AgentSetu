@@ -2,6 +2,7 @@ package com.phoneuse.coding
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.channels.FileChannel
@@ -14,7 +15,7 @@ import java.util.UUID
 internal data class UsageEntry(val ticket: String, val run: String, val profile: String,
                                val maxCalls: Int, val maxTokens: Long,
                                val state: String = "PENDING", val tokens: Long? = null,
-                               val recordedAt: Long? = null)
+                               val recordedAt: Long? = null, val providerScope: String? = null)
 internal data class UsageBatch(val run: String, val tickets: List<String>)
 
 /** Durable per-profile usage/reservation ledger. Pending or unknown cannot silently be retried after process death. */
@@ -74,6 +75,7 @@ internal class ProviderUsageJournal(
                 check(valid(it.run) && valid(it.profile) && valid(it.ticket) && it.state in STATES)
                 check(it.maxCalls in 1..40 && it.maxTokens in 1..1_000_000)
                 check(it.tokens == null || (it.tokens in 0..4_294_967_294L && it.state == "SUCCESS"))
+                check(it.providerScope == null || it.providerScope.matches(SCOPE))
             }
         }
     }
@@ -88,9 +90,11 @@ internal class ProviderUsageJournal(
             Files.move(tmp.toPath(), data.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally { tmp.delete() }
     }
-    fun reserve(run: String, profiles: List<String>, maxCalls: Int, maxTokens: Long): UsageBatch? = locked {
+    fun reserve(run: String, profiles: List<String>, maxCalls: Int, maxTokens: Long,
+                scopes: Map<String, String> = emptyMap()): UsageBatch? = locked {
         require(valid(run) && profiles.isNotEmpty() && profiles.size <= 4 && profiles.distinct() == profiles && profiles.all { valid(it) })
         require(maxCalls in 1..40 && maxTokens in 1..1_000_000)
+        require(scopes.isEmpty() || (profiles.all { it in scopes } && scopes.values.all { it.matches(SCOPE) }))
         val now = clock()
         val existing = read()
         val all = if (sharedLiveLedger) retainedRows(existing, now) else existing
@@ -102,14 +106,20 @@ internal class ProviderUsageJournal(
                 today.sumOf { it.tokens ?: 0L } >= DAILY_OBSERVED_TOKENS) return@locked null
         }
         if (rows.any { it.maxCalls != maxCalls || it.maxTokens != maxTokens }) return@locked null
-        if (all.any { it.profile in profiles &&
-                (it.state in setOf("PENDING", "UNKNOWN") || (it.state == "SUCCESS" && it.tokens == null)) }) {
+        val requestedScopes = profiles.mapNotNull(scopes::get).toSet()
+        if (all.any { entry ->
+                val existingScope = entry.providerScope ?: scopes[entry.profile]
+                val sameScope = entry.profile in profiles || (requestedScopes.isNotEmpty() &&
+                    (existingScope == null || existingScope in requestedScopes))
+                sameScope && (entry.state == "PENDING" || canReconcile(entry))
+            }) {
             return@locked null
         }
         if (rows.any { it.state in setOf("PENDING", "UNKNOWN", "LIMIT_REACHED") || (it.state == "SUCCESS" && it.tokens == null) } ||
             rows.size + profiles.size > maxCalls || rows.sumOf { it.tokens ?: 0L } >= maxTokens || all.size + profiles.size > MAX_ROWS)
             return@locked null
-        val add = profiles.map { UsageEntry(UUID.randomUUID().toString(), run, it, maxCalls, maxTokens, recordedAt = now) }
+        val add = profiles.map { UsageEntry(UUID.randomUUID().toString(), run, it, maxCalls, maxTokens,
+            recordedAt = now, providerScope = scopes[it]) }
         write(all + add)
         UsageBatch(run, add.map { it.ticket })
     }
@@ -167,7 +177,16 @@ internal class ProviderUsageJournal(
 
 
         private val processLock = Any()
+        private val SCOPE = Regex("[a-f0-9]{64}")
         private val STATES = setOf("PENDING", "SUCCESS", "UNAVAILABLE", "REJECTED", "UNKNOWN", "LIMIT_REACHED")
         private fun valid(value: String) = value.matches(Regex("[A-Za-z0-9_-]{1,100}"))
     }
+}
+
+/** Capture the billing destination so copying or deleting a model profile cannot erase an unresolved attempt. */
+internal fun ProviderSettings.usageScopes(): Map<String, String> = profiles.associate { profile ->
+    val destination = if (profile.kind.native) profile.kind.name else profile.endpoint().toHttpUrl().let {
+        "${it.scheme}://${it.host}:${it.port}"
+    }
+    profile.id to HostProofProtocol.sha256(destination.toByteArray())
 }

@@ -61,6 +61,7 @@ internal class MultiProviderEngine(
         developer = settings.developer.copy(profileIds = settings.developer.profileIds.toList()), keys = emptyMap())
     private val permit = permit.copy(allowedProfileIds = permit.allowedProfileIds.toSet())
     private val profiles = this.settings.profiles.associateBy { it.id }
+    private val usageScopes = if (resolver is ProviderAdapterFactory) this.settings.usageScopes() else emptyMap()
     private val lock = Mutex()
     private val ledger = linkedMapOf<String, ProviderUsageSummary>()
     private var reservations = 0
@@ -113,7 +114,7 @@ internal class MultiProviderEngine(
         if (blocked() || reservations + ids.size > settings.maxCalls) return false
         if (journal != null) {
             check(pending == null)
-            pending = journal.reserve(permit.runId, ids, settings.maxCalls, settings.maxObservedTokens) ?: return false
+            pending = journal.reserve(permit.runId, ids, settings.maxCalls, settings.maxObservedTokens, usageScopes) ?: return false
         }
         reservations += ids.size
         for (id in ids) {

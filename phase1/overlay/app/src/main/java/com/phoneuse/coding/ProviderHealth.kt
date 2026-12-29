@@ -52,9 +52,10 @@ internal object ProviderHealth {
         require(ids.isNotEmpty() && ids.distinct() == ids && ids.size <= 20)
         val profiles = ids.map { id -> settings.profiles.single { it.id == id && it.enabled } }
         val run = "probe-" + UUID.randomUUID().toString()
+        val scopes = settings.usageScopes()
         var blocked = false
         return profiles.map { profile ->
-            val batch = if (blocked) null else journal.reserve(run, listOf(profile.id), settings.maxCalls, settings.maxObservedTokens)
+            val batch = if (blocked) null else journal.reserve(run, listOf(profile.id), settings.maxCalls, settings.maxObservedTokens, scopes)
             if (batch == null) {
                 blocked = true
                 ProviderHealthResult(profile.id, ProviderHealthStatus.NOT_TESTED)

@@ -24,7 +24,8 @@ internal suspend fun sendMobileChat(settings: ProviderSettings, profile: Provide
         require(prompt.isNotBlank() && prompt.length <= 4000)
         val lease = checkNotNull(resolver.resolve(profile)) { "Provider unavailable" }
         try {
-            val batch = checkNotNull(usage.reserve(UUID.randomUUID().toString(), listOf(profile.id), 1, settings.maxObservedTokens))
+            val batch = checkNotNull(usage.reserve(UUID.randomUUID().toString(), listOf(profile.id), 1,
+                settings.maxObservedTokens, settings.usageScopes()))
             var outcome = ProviderAttempt<String>(profile.id, ProviderAttemptState.UNKNOWN)
             try {
                 val result = lease.adapter.chat(prompt, previous.filter { it.profileId == profile.id })

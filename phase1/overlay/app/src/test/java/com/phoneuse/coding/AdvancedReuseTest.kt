@@ -138,6 +138,32 @@ class AdvancedReuseTest {
         assertNull(live.reserve("exhausted", listOf("new-b"), 4, 100))
     }
 
+    @Test fun unresolvedUsageFollowsTheDestinationAcrossProfileReplacement() {
+        val live = ProviderUsageJournal.live(tmp.newFolder()) { 86_400_000L }
+        val original = ProviderProfile("original", ProviderKind.CUSTOM, "model-a", "https://api.example/v1/")
+        val replacement = original.copy(id = "replacement", model = "model-b", baseUrl = "https://api.example/other/")
+        val separate = original.copy(id = "separate", baseUrl = "https://other.example/v1/")
+        val first = checkNotNull(live.reserve("first", listOf(original.id), 4, 100,
+            ProviderSettings(profiles = listOf(original)).usageScopes()))
+        val now = ProviderSettings(profiles = listOf(replacement, separate)).usageScopes()
+        assertNull(live.reserve("second", listOf(replacement.id), 4, 100, now))
+        assertNotNull(live.reserve("separate", listOf(separate.id), 4, 100, now))
+        live.finish(first, listOf(ProviderAttempt<String>(original.id, ProviderAttemptState.UNKNOWN)))
+        assertNull(live.reserve("second", listOf(replacement.id), 4, 100, now))
+        live.reconcile(first.tickets.single(), 13)
+        assertNotNull(live.reserve("second", listOf(replacement.id), 4, 100, now))
+    }
+
+    @Test fun unmatchedLegacyUnknownBlocksNewDestinationsUntilReconciled() {
+        val live = ProviderUsageJournal.live(tmp.newFolder()) { 86_400_000L }
+        val pending = checkNotNull(live.reserve("legacy", listOf("deleted"), 4, 100))
+        live.finish(pending, listOf(ProviderAttempt<String>("deleted", ProviderAttemptState.UNKNOWN)))
+        val scope = mapOf("new" to "a".repeat(64))
+        assertNull(live.reserve("next", listOf("new"), 4, 100, scope))
+        live.reconcile(pending.tickets.single(), 1)
+        assertNotNull(live.reserve("next", listOf("new"), 4, 100, scope))
+    }
+
     @Test fun journalRejectsDuplicateFinishAndWrongIdentity() {
         val j = journal()
         val b = checkNotNull(j.reserve("run", listOf("a"), 2, 10))
