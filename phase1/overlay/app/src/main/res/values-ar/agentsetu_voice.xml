@@ -1,0 +1,7 @@
+<resources>
+    <string name="agentsetu_voice_disclosure">يتعرّف Android على الكلام وقد يستخدم خدمة عبر الإنترنت. في وضع الإيقاف الصوتي، قل «stop» لإنهاء الإجراءات المحلية.</string>
+    <string name="agentsetu_voice_dictate">أملِ الهدف</string>
+    <string name="agentsetu_voice_stop">قل «stop»</string>
+    <string name="agentsetu_voice_unrecognized">تعذّر التعرّف على الكلام. يمكنك كتابة الهدف أو النقر على إيقاف.</string>
+    <string name="agentsetu_voice_unavailable">خدمة التعرّف على الكلام غير متاحة. يمكنك كتابة الهدف أو النقر على إيقاف.</string>
+</resources>
