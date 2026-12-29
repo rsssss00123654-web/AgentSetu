@@ -44,7 +44,10 @@ class BuildAndroidTest(unittest.TestCase):
                 guard = preview_job.splitlines()[0].strip()
                 self.assertEqual(guard, "if: github.event_name == 'workflow_dispatch' && "
                                         "inputs.preview_install == true && inputs.publish != true")
-                self.assertIn('api: [30, 34, 35, 36]', preview_job)
+                preview_job, signed_install = preview_job.split("  signed-install:\n", 1)
+                expected_apis = "api: [" + ", ".join(map(str, range(30, 37))) + "]"
+                self.assertIn(expected_apis, preview_job)
+                self.assertIn(expected_apis, signed_install.split("  publish:\n", 1)[0])
                 self.assertIn("apksigner", preview_job)
 
     def test_pristine_upstream_default_checks_do_not_assemble_debug(self):
