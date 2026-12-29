@@ -161,6 +161,7 @@ internal fun ProviderSettingsScreen(
                         catch (_: Exception) { message = "Open ChatGPT usage settings manually." }
                     }) { Text("Manage ChatGPT plan usage and limits") }
                     Text("OpenAI API key: input pre-count and capped output. Claude API key: estimated input count with headroom and capped output. Groq, Cerebras, DeepSeek and OpenRouter: capped output only; input is observed after the call. ChatGPT plan and other routes use reported usage. No guaranteed dollar ceiling.")
+                    Text("Across live profiles on this installation, new requests stop at 100 reserved attempts or 1,000,000 observed tokens per UTC day. Provider charges may differ from observed usage.")
                     Text("Provider spend controls: Configure a dedicated project/key or workspace in the official console. Enforcement can lag. OpenRouter can optionally verify its per-key cap before generation; AgentSetu never changes billing rules.")
                     OutlinedButton(onClick = {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW,

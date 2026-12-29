@@ -113,6 +113,8 @@ class AdvancedReuseTest {
         live.finish(first, listOf(ProviderAttempt("a", ProviderAttemptState.SUCCESS,
             "fixture", Usage(1_000_000, 0))))
         assertNull(live.reserve("second", listOf("a"), 4, 100))
+        assertNull(live.reserve("second", listOf("new-profile"), 4, 100))
+        now += day
         val orphan = checkNotNull(live.reserve("old", listOf("b"), 4, 100))
         live.finish(orphan, listOf(ProviderAttempt<String>("b", ProviderAttemptState.UNKNOWN)))
         now += day
@@ -122,6 +124,18 @@ class AdvancedReuseTest {
         assertNotNull(live.reserve("recent", listOf("a"), 4, 100))
         assertEquals(1, live.summary().getValue("a").attempts)
         assertEquals(orphan.tickets.single(), live.unresolvedUsage().single().ticket)
+    }
+
+    @Test fun dailyAttemptLimitCountsAcrossProfilesAndReservesBatchesAtomically() {
+        val live = ProviderUsageJournal.live(tmp.newFolder()) { 86_400_000L }
+        repeat(ProviderUsageJournal.DAILY_ATTEMPTS - 1) { index ->
+            val profile = "profile-$index"
+            val batch = checkNotNull(live.reserve("run-$index", listOf(profile), 4, 100))
+            live.finish(batch, listOf(ProviderAttempt<String>(profile, ProviderAttemptState.REJECTED)))
+        }
+        assertNull(live.reserve("oversized-batch", listOf("new-a", "new-b"), 4, 100))
+        assertNotNull(live.reserve("last", listOf("new-a"), 4, 100))
+        assertNull(live.reserve("exhausted", listOf("new-b"), 4, 100))
     }
 
     @Test fun journalRejectsDuplicateFinishAndWrongIdentity() {

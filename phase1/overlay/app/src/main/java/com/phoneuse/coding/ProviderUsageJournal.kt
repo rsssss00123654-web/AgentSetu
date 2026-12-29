@@ -97,11 +97,9 @@ internal class ProviderUsageJournal(
         val rows = all.filter { it.run == run }
         if (sharedLiveLedger) {
             val startOfDay = now - Math.floorMod(now, DAY_MS)
-            val todayByProfile = all.filter { (it.recordedAt ?: now) >= startOfDay }.groupBy { it.profile }
-            if (profiles.any { profile ->
-                    val today = todayByProfile[profile].orEmpty()
-                    today.size >= DAILY_ATTEMPTS || today.sumOf { it.tokens ?: 0L } >= DAILY_OBSERVED_TOKENS
-                }) return@locked null
+            val today = all.filter { (it.recordedAt ?: now) >= startOfDay }
+            if (today.size + profiles.size > DAILY_ATTEMPTS ||
+                today.sumOf { it.tokens ?: 0L } >= DAILY_OBSERVED_TOKENS) return@locked null
         }
         if (rows.any { it.maxCalls != maxCalls || it.maxTokens != maxTokens }) return@locked null
         if (all.any { it.profile in profiles &&
