@@ -11,6 +11,7 @@ import tempfile
 import threading
 
 from session_auth import SessionAuth, bearer
+from enrollment_audit import EnrollmentAudit
 
 NONCE = re.compile(r"[0-9a-f]{32}")
 B64 = re.compile(r"[A-Za-z0-9_-]+")
@@ -103,15 +104,21 @@ class DeviceSessionAuth:
         self.sessions = SessionAuth(bootstrap, **kwargs)
         self.pin_path = pin_path
         self.key = load_pin(pin_path) if pin_path is not None else None
+        self.audit = EnrollmentAudit(pin_path.parent / "enrollment-audit.json") if pin_path is not None else None
         if clear_fingerprint is not None:
             if self.fingerprint() != clear_fingerprint or pin_path is None:
                 raise ValueError("Current paired device fingerprint did not match")
+            self.record_operation("clear", self.key)
             pin_path.unlink()
             sync_parent(pin_path)
             self.key = None
         self.nonces = set()
         self.pair_nonces = set()
         self.guard = threading.RLock()
+
+    def record_operation(self, operation, key):
+        if self.audit is not None:
+            self.audit.record(operation, hashlib.sha256(key).hexdigest())
 
     def fingerprint(self):
         return hashlib.sha256(self.key).hexdigest() if self.key is not None else None
@@ -142,6 +149,7 @@ class DeviceSessionAuth:
                 return None
             seen.add(nonce)
             if pairing:
+                self.record_operation("enroll" if self.key is None else "recover", key)
                 if self.key is None and self.pin_path is not None:
                     try:
                         persist_pin(self.pin_path, key)
@@ -153,16 +161,20 @@ class DeviceSessionAuth:
                     self.nonces.clear()
                 return issued
             if method == "POST" and path == "/v1/session-renew":
+                self.record_operation("renew", key)
                 issued = self.sessions.renew(authorization)
                 if issued is not None:
                     self.nonces.clear()
                 return issued
             if method == "POST" and path == "/v1/session-revoke":
-                if not self.sessions.revoke(authorization):
-                    return None
-                # Revoke the session, not the device enrollment.
-                self.nonces.clear()
-                return {"revoked": True}
+                # Even if the journal fails, revoke the bearer; do not retain
+                # an active credential merely because the disk is unavailable.
+                try:
+                    self.record_operation("revoke", key)
+                finally:
+                    revoked = self.sessions.revoke(authorization)
+                    self.nonces.clear()
+                return {"revoked": True} if revoked else None
             return {"authorized": True}
 
 

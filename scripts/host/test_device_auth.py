@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from device_auth import DeviceSessionAuth, LocalProof, canonical
 
@@ -65,6 +66,43 @@ class DeviceAuthTest(unittest.TestCase):
             self.auth = DeviceSessionAuth("c" * 43, pin_path=pin, clear_fingerprint=fingerprint)
             self.assertIsNotNone(self.exchange(self.second, "c" * 43, "/v1/session", other, "POST"))
             self.assertNotEqual(self.auth.fingerprint(), fingerprint)
+
+    def test_enrollment_audit_records_only_authorized_lifecycle_intents(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pin = Path(folder) / "peer.der"
+            self.auth = DeviceSessionAuth("a" * 43, pin_path=pin)
+            token = self.pair()
+            fingerprint = self.auth.fingerprint()
+            self.assertIsNone(self.exchange(self.second, token, "/v1/session-renew", b"{}", "POST"))
+            fresh = self.exchange(self.first, token, "/v1/session-renew", b"{}", "POST")["token"]
+            self.assertEqual(self.exchange(self.first, fresh, "/v1/session-revoke", b"{}", "POST"), {"revoked": True})
+            self.pair()
+            self.auth = DeviceSessionAuth("a" * 43, pin_path=pin, clear_fingerprint=fingerprint)
+            events = self.auth.audit.read()
+            self.assertEqual([event["operation"] for event in events], ["enroll", "renew", "revoke", "recover", "clear"])
+            self.assertTrue(all(event["publicKeySha256"] == fingerprint for event in events))
+            raw = self.auth.audit.path.read_text()
+            for sensitive in (token, fresh, self.first.public, "a" * 43):
+                self.assertNotIn(sensitive, raw)
+            self.assertFalse(pin.exists())
+
+    def test_audit_failure_blocks_pair_and_renew_but_still_revokes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pin = Path(folder) / "peer.der"
+            self.auth = DeviceSessionAuth("a" * 43, pin_path=pin)
+            with patch.object(self.auth.audit, "record", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    self.pair()
+            self.assertFalse(pin.exists())
+            token = self.pair()
+            with patch.object(self.auth.audit, "record", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    self.exchange(self.first, token, "/v1/session-renew", b"{}", "POST")
+                self.assertTrue(self.auth.token_valid("Bearer " + token))
+                with self.assertRaises(OSError):
+                    self.exchange(self.first, token, "/v1/session-revoke", b"{}", "POST")
+                self.assertFalse(self.auth.token_valid("Bearer " + token))
+            self.assertTrue(pin.exists())
 
     def test_corrupt_or_unsafe_enrollment_fails_closed(self):
         with tempfile.TemporaryDirectory() as folder:
