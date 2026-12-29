@@ -234,15 +234,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Usage budget run-scoped है। Single chat हर send में नया UUID देती है और अलग live screens अलग journals लेती हैं। Fresh run पुराने pending/unknown rows से global block नहीं लेता। [A/MobileTestChat.kt:19](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileTestChat.kt#L19) [A/AgentSetuActivity.kt:64](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AgentSetuActivity.kt#L64) [A/ProviderUsageJournal.kt:52](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderUsageJournal.kt#L52)
 - Proposed remediation: Atomic profile/account ledger, daily limits और unresolved-charge reconciliation जोड़ें। Per-run limits बनाए रखें।
 - Verification required: Code + Live
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Live ledger acquires exclusive process ownership before converting orphaned PENDING entries to UNKNOWN. Reconciliation still requires operator-confirmed provider usage and updates exactly one ticket under the journal lock. Per-profile UTC-day limits are 100 reserved attempts and 1,000,000 observed tokens.
-- Commit: 6abd74c and the shared-ledger change in this PR.
-- Regression tests and results: 53 targeted JVM tests passed. AdvancedReuseTest covers orphan recovery, active ownership, single reconciliation, UTC rollover and retention.
+- Current source verification: Live provider screens use a shared ledger. Offline simulations use separate state.
+- Root cause: The old journal isolated each run and screen. The initial shared-usage fix still allowed fresh profile IDs to reset daily totals.
+- Solution and changed files: ProviderUsageJournal.kt recovers abandoned reservations and reconciles one ticket atomically. All profiles share the installation-wide UTC-day ceiling of 100 attempts or 1,000,000 observed tokens. ProviderSettingsScreen.kt displays the limits.
+- Commit: 6abd74c, a5df561, 3336f47.
+- Regression tests and results: AdvancedReuseTest covers restart recovery, exact-ticket reconciliation, cross-profile caps, atomic batch capacity, UTC rollover and retention. Local JVM run on the updated sources recorded 2,056 passed and one credential-gated skip.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining work: Provider-side account totals and physical verification remain open. The observed token limit does not guarantee a hard billing cap.
+- Remaining work: Account-wide reconciliation needs authenticated provider usage data. A new profile can bypass the specific unresolved-usage block for an old profile but shares the daily ceilings. Observed usage does not cap provider charges.
 
 ## AS-17 — Medium
 
@@ -279,15 +279,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Host configured tests workspace में host OS identity से चलाता है। Temporary HOME/env filesystem अथवा network isolation enforce नहीं करता। GitHub candidate verify job स्वतंत्र isolation step रखता है। [scripts/host/agentsetu_host.py:267](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L267) [.github/workflows/agentsetu-coding-candidate.yml:74](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/.github/workflows/agentsetu-coding-candidate.yml#L74)
 - Proposed remediation: Host startup पर isolation preflight अनिवार्य करें। Disposable identity/filesystem, credential-free env और network-denied test runner दें।
 - Verification required: Code + native host
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Current source verification: Live startup probes OS isolation before opening TLS. Both hosted execution modes invoke the same test sandbox.
+- Root cause: The old test subprocess retained host filesystem and network access even with an empty HOME.
+- Solution and changed files: scripts/host/isolated_tests.py and agentsetu_host.py run the trusted runner in Bubblewrap namespaces with a read-only bounded Git snapshot, no host login or Git metadata, no network and bounded temporary storage.
+- Commit: ee9efd7.
+- Regression tests and results: 61 host fixtures passed locally. Tests exercise snapshot contents, ignored files, symlink rejection and preflight failure. Native launch in this workspace failed at UID map setup with a read-only filesystem.
+- CI evidence: Host fixtures passed in run 52413251870.
+- Code completion status: CI_VERIFIED
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: Verify native execution and the owner test runner on a compatible dedicated Linux host. Fixtures do not establish native enforcement.
 
 ## AS-20 — High
 
@@ -324,15 +324,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Host manual और automatic modes की scope guarantees अलग हैं। Automatic checks allowed path prefixes और unstaged evidence। Manual path workspace/branch और resulting digest पर निर्भर है। Git evidence standard ignored files शामिल नहीं करता। [scripts/host/agentsetu_host.py:167](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L167) [scripts/host/agentsetu_host.py:221](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L221) [scripts/host/agentsetu_host.py:283](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L283) [scripts/host/automatic_loop.py:110](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L110)
 - Proposed remediation: दोनों paths में shared enforced write scope और generated-output policy दें। Diff से बाहर सुरक्षित execution state reconcile करें।
 - Verification required: Code + native host
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Current source verification: Both modes share path checks and reject ignored output before review.
+- Root cause: Git diff and the usual untracked-file listing omit ignored files. The CLI sandbox enforces workspace-level writes, while the narrower allow-list is checked after execution.
+- Solution and changed files: scripts/host/agentsetu_host.py rejects ignored files during submit and evidence collection.
+- Commit: 972abd3.
+- Regression tests and results: 64 host tests passed locally, including existing ignored files and new ignored outputs in both modes.
+- CI evidence: Host fixtures passed in run 52413590277.
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Native per-path write enforcement and owner-host execution remain open. The host requires a dedicated clean clone.
 
 ## AS-23 — Medium
 
@@ -369,15 +369,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Host publication manual digest approval और feature branch पर gated है। Push failure पर UNKNOWN के समय local stage/commit रह सकता है। Local/remote reconciliation user पर है। [scripts/host/agentsetu_host.py:365](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L365) [scripts/host/agentsetu_host.py:376](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L376)
 - Proposed remediation: Local commit ID और push intent durable करें। Read-only remote observation से outcome reconcile करें।
 - Verification required: Code + Live, physical वैकल्पिक
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
-- CI evidence: Pending.
-- Code completion status: NOT_STARTED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Current source verification: Host persists a reviewed commit before a single non-force push. Ambiguous push or restart uses read-only exact-ref reconciliation.
+- Root cause: The original push selected HEAD and stored the commit only after success.
+- Solution and changed files: scripts/host/agentsetu_host.py uses the reviewed commit as the refspec source and compares ls-remote to the exact ref. Unconfirmed outcomes stay UNKNOWN.
+- Commit: 327b436.
+- Regression tests and results: 59 host tests passed, including ambiguous push, restart, mismatch and no replay.
+- CI evidence: Host fixtures passed in run 52412770691.
+- Code completion status: CI_VERIFIED
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: Live remote reconciliation requires owner authorization. The fixture did not send a real push.
 
 ## AS-26 — High
 
@@ -429,15 +429,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Hindi recognizer से goal भरता है। Voice action router, voice STOP, language setting और offline recognizer acceptance उपलब्ध नहीं हैं। [A/MobileAgentScreen.kt:55](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentScreen.kt#L55) [A/MobileAgentScreen.kt:99](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentScreen.kt#L99) [A/AutomaticRelayScreen.kt:49](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AutomaticRelayScreen.kt#L49) [A/AutomaticRelayScreen.kt:62](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AutomaticRelayScreen.kt#L62)
 - Proposed remediation: Dictation status सटीक रखें। Product scope में voice control हो तो supported commands, confirmation और locale/absence cases जोड़ें।
 - Verification required: Code + Device
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Current source verification: Both Android mobile screens share separate dictation and explicit STOP modes.
+- Root cause: Speech recognition previously filled Hindi goal text and did not inspect the activity result code.
+- Solution and changed files: MobileVoiceControls.kt adds English and Hindi recognition with an exact command allow-list in STOP mode. The screen stops local actions and clears active consent.
+- Commit: 68c2546.
+- Regression tests and results: Two MobileVoiceControlsTest cases passed, covering phrase matching, negation, dictation bounds and unsolicited transcription.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
-- Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Code completion status: CODE_FIXED
+- Physical/live verification status: BLOCKED_EXTERNAL
+- Remaining blocker: Check recognizer availability, permission, offline preference and local STOP on Android. System recognition may use a network service.
 
 ## AS-30 — High
 
@@ -474,10 +474,10 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Android AtomicFile आखिरी marker overwrite करता है। Fresh start नया marker लिखता है। Startup reader/checkpoint recovery नहीं है। STOP marker में request identity खाली हो सकती है। Host restart interrupted work UNKNOWN करता है और manual relay request memory में खोती है। [A/MobileAgentService.kt:245](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentService.kt#L245) [A/MobileAgentService.kt:255](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentService.kt#L255) [A/MobileAgentService.kt:398](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentService.kt#L398) [scripts/host/agentsetu_host.py:130](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L130) [scripts/host/automatic_loop.py:146](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L146)
 - Proposed remediation: Durable per-run intent/receipt, last checkpoint और read-only reconciliation दें। Ambiguous काम का automatic resend निषिद्ध रखें।
 - Verification required: Code + Device
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
+- Current source verification: Interrupted runs block a fresh start until the operator acknowledges the durable marker.
+- Root cause: Startup previously did not consult the last persisted marker.
 - Solution and changed files: Automatic relay checks the prior AtomicFile marker at startup, preserves the last request identity on STOP, and requires owner acknowledgment before overwriting uncertain work.
-- Commit: Pending.
+- Commit: 93867b7.
 - Regression tests and results: 2053 JVM tests passed, 1 skipped. AutomaticUiRelayTest covers interrupted, terminal, owner-reconciled and malformed records.
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
@@ -519,15 +519,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Hindi dictation के साथ भी मुख्य route/setup/diagnostic copy English literals है। Long forms, TalkBack, font scaling, IME और small screen की UI evidence नहीं है। [A/AutomaticRelayScreen.kt:54](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AutomaticRelayScreen.kt#L54) [A/ExecutionModeScreen.kt:32](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ExecutionModeScreen.kt#L32) [A/ProviderSettingsScreen.kt:125](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderSettingsScreen.kt#L125)
 - Proposed remediation: Android string resources और Hindi localization, semantics, focus/IME flows तथा UI instrumentation जोड़ें।
 - Verification required: Code + Device
-- Current source verification: Audited commit matches current main. Further investigation pending.
-- Root cause: Investigation pending.
-- Solution and changed files: Pending.
-- Commit: Pending.
-- Regression tests and results: Pending.
+- Current source verification: The shared voice control has Hindi and English resource files. Other routes still contain untranslated literals.
+- Root cause: UI strings are inline across experimental screens.
+- Solution and changed files: MobileVoiceControls.kt uses locale-specific resources for voice actions, disclosures and errors.
+- Commit: 68c2546.
+- Regression tests and results: Android resource compilation and the two voice-policy JVM tests passed.
 - CI evidence: Pending.
-- Code completion status: NOT_STARTED
+- Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Investigation pending.
+- Remaining blocker: Localize remaining routes and verify small screens, IME, TalkBack and font scaling on Android.
 
 ## AS-36 — Medium
 
