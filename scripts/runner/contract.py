@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import uuid
 
 MAX_TEXT = 40_000
 MAX_FILES = 4
@@ -126,9 +127,28 @@ def output(name, value):
         f.write(f"{name}={value}\n")
 
 
+def final_receipt(env):
+    require(env["FIRST_RESULT"] == "success")
+    if env["FIRST_DECISION"] == "ACCEPT" and env["SECOND_RESULT"] == "skipped":
+        attempt, selected = 1, "FIRST"
+    else:
+        require(env["FIRST_DECISION"] == "CORRECT" and env["SECOND_RESULT"] == "success"
+                and env["SECOND_DECISION"] == "ACCEPT", "No independently tested candidate")
+        attempt, selected = 2, "SECOND"
+    digest, artifact = env[selected + "_DIGEST"], env[selected + "_ARTIFACT"]
+    require(DIGEST.fullmatch(digest) and re.fullmatch(r"[1-9][0-9]{0,18}", artifact))
+    require(SHA.fullmatch(env["GITHUB_SHA"]) and str(uuid.UUID(env["REQUEST_ID"])) == env["REQUEST_ID"])
+    for field in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
+        require(re.fullmatch(r"[1-9][0-9]{0,18}", env[field]))
+    return {"schema": 1, "source_commit": env["GITHUB_SHA"], "request_id": env["REQUEST_ID"],
+            "run_id": int(env["GITHUB_RUN_ID"]), "run_attempt": int(env["GITHUB_RUN_ATTEMPT"]),
+            "candidate_attempt": attempt, "candidate_artifact_id": int(artifact),
+            "patch_sha256": digest, "review_decision": "ACCEPT", "test_exit": 0}
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("verify", "review"))
+    parser.add_argument("mode", choices=("verify", "review", "final"))
     args = parser.parse_args()
     if args.mode == "verify":
         root = Path.cwd().resolve()
@@ -142,11 +162,16 @@ def main():
             "digest":digest, "test_exit":result}, indent=2))
         output("digest", digest)
         output("tests", "passed" if result == 0 else "failed")
-    else:
+    elif args.mode == "review":
         require(os.environ["TEST_RESULT"] in ("passed", "failed"))
         review = validate_review(os.environ["REVIEW"], os.environ["EVIDENCE_DIGEST"],
                                  os.environ["TEST_RESULT"] == "passed")
         output("decision", review["decision"])
+    else:
+        derived = final_receipt(os.environ)
+        artifact = Path(os.environ["RUNNER_TEMP"]) / "agentsetu-final-receipt.json"
+        with artifact.open("x", encoding="utf-8") as f:
+            json.dump(derived, f, indent=2)
 
 if __name__ == "__main__":
     try:

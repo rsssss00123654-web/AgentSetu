@@ -99,19 +99,26 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Require independent tests and bounded review
         env:
+          REQUEST_ID: ${{ inputs.agentsetu_request_id }}
           FIRST_RESULT: ${{ needs.first.result }}
           FIRST_DECISION: ${{ needs.first.outputs.decision }}
+          FIRST_DIGEST: ${{ needs.first.outputs.digest }}
+          FIRST_ARTIFACT: ${{ needs.first.outputs.artifact_id }}
           SECOND_RESULT: ${{ needs.second.result }}
           SECOND_DECISION: ${{ needs.second.outputs.decision }}
-        run: |
-          python3 - <<'PY'
-          import os
-          e = os.environ
-          assert e["FIRST_RESULT"] == "success"
-          accepted = (e["FIRST_DECISION"] == "ACCEPT" and e["SECOND_RESULT"] == "skipped") or (
-              e["FIRST_DECISION"] == "CORRECT" and e["SECOND_RESULT"] == "success" and e["SECOND_DECISION"] == "ACCEPT")
-          assert accepted, "No independently tested, reviewer-accepted candidate"
-          print("Candidate ready for owner inspection; no repository change published.")
-          PY
+          SECOND_DIGEST: ${{ needs.second.outputs.digest }}
+          SECOND_ARTIFACT: ${{ needs.second.outputs.artifact_id }}
+        run: python3 scripts/runner/contract.py final
+      - name: Upload tested candidate identity for owner review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-candidate-run-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agentsetu-final-receipt.json
+          if-no-files-found: error
+          retention-days: 3

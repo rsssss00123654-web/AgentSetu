@@ -14,6 +14,10 @@ on:
         value: ${{ jobs.review.outputs.review }}
       candidate:
         value: ${{ jobs.draft.outputs.candidate }}
+      digest:
+        value: ${{ jobs.verify.outputs.digest }}
+      artifact_id:
+        value: ${{ jobs.verify.outputs.artifact_id }}
 
 permissions:
   contents: read
@@ -70,6 +74,7 @@ jobs:
     outputs:
       digest: ${{ steps.verify.outputs.digest }}
       tests: ${{ steps.verify.outputs.tests }}
+      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -82,9 +87,10 @@ jobs:
           BASE_SHA: ${{ github.sha }}
         run: python3 scripts/runner/contract.py verify
       - name: Candidate patch and test receipt (not published or approved)
+        id: artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: candidate-attempt-${{ inputs.attempt }}
+          name: candidate-run-${{ github.run_attempt }}-attempt-${{ inputs.attempt }}
           path: ${{ runner.temp }}/agentsetu-candidate/
           if-no-files-found: error
           retention-days: 3
