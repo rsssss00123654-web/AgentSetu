@@ -8,10 +8,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.PersistableBundle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -188,13 +189,27 @@ internal fun HostExecutionScreen(onBack: () -> Unit) {
                                 }
                             }) { Text("Load pending project prompt") }
                             relay?.takeIf { r -> r.relayId == it.relayId }?.let { r ->
-                                Text("Inspect for private data before copying. The prompt includes project goal and bounded diff.")
+                                var shareApproved by remember(r.relayId, r.prompt, projectUrl) { mutableStateOf(false) }
+                                Text("Review the goal and diff for private data. Only paste into the conversation you selected.")
                                 Text(r.prompt, style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton(onClick = {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("AgentSetu project prompt",r.prompt))
-                                }) { Text("Copy prompt") }
                                 OutlinedTextField(projectUrl,{ projectUrl = it.take(500) },label={ Text("Existing chatgpt.com conversation URL") },singleLine=true)
+                                Row {
+                                    Checkbox(shareApproved, { shareApproved = it }, enabled = validProjectConversation(projectUrl))
+                                    Text("I reviewed this prompt and approve sharing it with this conversation.")
+                                }
+                                OutlinedButton(enabled = projectPromptShareAllowed(shareApproved, projectUrl, busy, uncertain), onClick = {
+                                    if (!projectPromptShareAllowed(shareApproved, projectUrl, busy, uncertain)) return@OutlinedButton
+                                    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: run {
+                                        notice = "Clipboard unavailable."
+                                        return@OutlinedButton
+                                    }
+                                    val clip = ClipData.newPlainText("AgentSetu project prompt", r.prompt)
+                                    clip.description.extras = PersistableBundle().apply {
+                                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                                    }
+                                    clipboard.setPrimaryClip(clip)
+                                    shareApproved = false
+                                }) { Text("Copy reviewed prompt") }
                                 OutlinedButton(enabled = validProjectConversation(projectUrl), onClick = {
                                     try { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(projectUrl.trim()))) }
                                     catch (_: Exception) { notice = "Could not open chat. Open your existing project manually." }
@@ -345,3 +360,6 @@ internal fun validProjectConversation(raw: String): Boolean = try {
         uri.port == -1 && uri.rawQuery == null && uri.rawFragment == null &&
         uri.rawPath.orEmpty().matches(Regex("(/g/[A-Za-z0-9_-]+)?/c/[A-Za-z0-9_-]+"))
 } catch (_: java.net.URISyntaxException) { false }
+
+internal fun projectPromptShareAllowed(approved: Boolean, destination: String, busy: Boolean, uncertain: Boolean): Boolean =
+    approved && !busy && !uncertain && validProjectConversation(destination)
