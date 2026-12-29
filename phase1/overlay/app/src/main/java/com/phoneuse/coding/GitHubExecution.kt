@@ -70,6 +70,19 @@ internal class GitHubExecution(private val token: String) {
         return parseStatus(receipt,candidateId,raw)
     }
 
+    /** Reconcile a lost dispatch response using reads only. */
+    fun findRun(receipt: ActionsReceipt): ActionsStatus? {
+        receipt.validate()
+        require(receipt.runId == null)
+        val sha = requireNotNull(receipt.expectedSha)
+        val (code, raw) = request(receipt, "workflows/${receipt.workflow}/runs", query = mapOf(
+            "branch" to receipt.branch, "head_sha" to sha, "event" to "workflow_dispatch", "per_page" to SEARCH_LIMIT.toString(),
+        ))
+        check(code == 200)
+        val match = matchRunList(receipt, raw) ?: return null
+        return status(receipt, match.id)
+    }
+
     fun cancel(receipt: ActionsReceipt) {
         val current = status(receipt)
         check(!current.completed)
@@ -77,9 +90,12 @@ internal class GitHubExecution(private val token: String) {
         check(code == 202)
     }
 
-    private fun request(r: ActionsReceipt, path: String, body: JsonObject? = null): Pair<Int,String> {
+    private fun request(r: ActionsReceipt, path: String, body: JsonObject? = null,
+        query: Map<String, String> = emptyMap()): Pair<Int,String> {
         val url = "https://api.github.com/".toHttpUrl().newBuilder()
-            .addPathSegments("repos/${r.repository}/actions/$path").build()
+            .addPathSegments("repos/${r.repository}/actions/$path").apply {
+                query.forEach { (name, value) -> addQueryParameter(name, value) }
+            }.build()
         val builder = Request.Builder().url(url).header("Authorization","Bearer $token")
             .header("Accept","application/vnd.github+json").header("X-GitHub-Api-Version","2026-03-10")
         if (body != null) builder.post(body.toString().toRequestBody("application/json".toMediaType()))
@@ -91,6 +107,19 @@ internal class GitHubExecution(private val token: String) {
     }
 
     companion object {
+        private const val SEARCH_LIMIT = 20
+
+        fun matchRunList(receipt: ActionsReceipt, raw: String): ActionsStatus? {
+            require(receipt.runId == null && receipt.expectedSha != null)
+            val result = Json.parseToJsonElement(raw).jsonObject
+            val count = result.getValue("total_count").jsonPrimitive.also { require(!it.isString) }.int
+            val runs = result.getValue("workflow_runs").jsonArray
+            require(count in 0..SEARCH_LIMIT && count == runs.size) { "Incomplete run list; inspect the exact run ID" }
+            val match = runs.map { it.jsonObject }.filter { it["display_title"]?.jsonPrimitive?.content == receipt.title }
+            require(match.size <= 1) { "Ambiguous run correlation" }
+            return match.singleOrNull()?.let { parseStatus(receipt, it.getValue("id").jsonPrimitive.long, it.toString()) }
+        }
+
         fun parseStatus(r: ActionsReceipt, id: Long, raw: String): ActionsStatus {
             r.validate(); require(id > 0 && (r.runId == null || r.runId == id))
             val o = Json.parseToJsonElement(raw).jsonObject

@@ -55,6 +55,19 @@ class ExecutionModesTest {
         }
         assertTrue(runCatching { r.copy(branch="main").validate() }.isFailure)
     }
+    @Test fun readOnlyReconciliationRequiresOneExactMatchInACompleteList() {
+        val sha = "a".repeat(40)
+        val receipt = ActionsReceipt("owner/repo", 7, "feat/test", expectedSha = sha)
+        val run = """{"id":99,"workflow_id":7,"head_branch":"feat/test","event":"workflow_dispatch","display_title":"${receipt.title}","repository":{"full_name":"owner/repo"},"head_sha":"$sha","status":"queued","conclusion":null}"""
+        fun response(count: Int, vararg entries: String) = """{"total_count":$count,"workflow_runs":[${entries.joinToString(",")}]}"""
+        assertEquals(99L, GitHubExecution.matchRunList(receipt, response(1, run))?.id)
+        assertNull(GitHubExecution.matchRunList(receipt, response(1, run.replace(receipt.title, "different"))))
+        assertThrows(IllegalArgumentException::class.java) { GitHubExecution.matchRunList(receipt, response(2, run)) }
+        assertThrows(IllegalArgumentException::class.java) { GitHubExecution.matchRunList(receipt, response(2, run, run)) }
+        assertThrows(IllegalArgumentException::class.java) {
+            GitHubExecution.matchRunList(receipt, response(1, run.replace(sha, "b".repeat(40))))
+        }
+    }
     @Test fun advisoryStagesAndCorrectionAreBounded() = runBlocking {
         val roles = mutableListOf<ProviderRole>()
         val recorded = mutableListOf<AdvisoryStage>()

@@ -110,6 +110,19 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
             Text(r.expectedSha?.let { "Reviewed commit: $it" } ?: "Legacy receipt without a reviewed commit")
             Text("Correlation: ${r.title}")
             Text("Run ID: ${r.runId ?: "not confirmed"}")
+            if (r.runId == null && r.expectedSha != null) {
+                OutlinedButton(enabled = !busy && token.isNotBlank(), onClick = {
+                    action { api ->
+                        val verified = withContext(Dispatchers.IO) { api.findRun(r) }
+                        if (verified == null) notice = "No matching run observed. Keep the receipt and check GitHub before taking further action."
+                        else {
+                            val bound = r.copy(runId = verified.id)
+                            withContext(Dispatchers.IO) { store.save(bound) }
+                            receipt = bound; status = verified; notice = "Verified run identity."
+                        }
+                    }
+                }) { Text("Find and verify pending run") }
+            }
             if(r.runId == null) OutlinedTextField(candidate,{candidate=it.take(18)},enabled=!busy,label={ Text("Run ID from GitHub Actions") })
             Button(enabled=!busy && token.isNotBlank() && (r.runId != null || candidate.toLongOrNull()?.let { it > 0 } == true),onClick={
                 val id = r.runId ?: candidate.toLong()
