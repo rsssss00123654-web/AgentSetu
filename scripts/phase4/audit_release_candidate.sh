@@ -49,6 +49,8 @@ apks=(app/build/outputs/apk/release/*-unsigned.apk)
 notice=app/build/generated/aboutLibraries/release/res/raw/aboutlibraries.json
 if [[ "${#apks[@]}" -eq 1 && -f "$notice" ]]; then
   cp "$notice" "$evidence/release-aboutlibraries.json"
+  python3 "$root/scripts/phase4/apk_performance.py" "${apks[0]}" "$source_sha" \
+    > "$evidence/apk-metrics.json" || status=1
   python3 "$root/scripts/phase4/apk_notices.py" "${apks[0]}" "$notice" app/src/main/res/raw \
     | tee "$evidence/apk-notices.json" || status=1
 else
