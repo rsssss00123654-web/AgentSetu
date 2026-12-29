@@ -4,7 +4,7 @@ set -euo pipefail
 api="${1:?API level required}"
 candidate="$(realpath "${2:?APK required}")"
 previous="${3:-}"
-[[ "$api" =~ ^(30|34|35|36)$ ]]
+[[ "$api" =~ ^3[0-6]$ ]]
 if [[ -n "$previous" ]]; then previous="$(realpath "$previous")"; fi
 pkg="${AGENTSETU_INSTALL_PACKAGE:-io.github.rsssss00123654_web.agentsetu.mobileagent}"
 case "$pkg" in
@@ -103,6 +103,8 @@ adb_ci shell svc data disable
 adb_ci shell settings put global window_animation_scale 0
 adb_ci shell settings put global transition_animation_scale 0
 adb_ci shell settings put global animator_duration_scale 0
+adb_ci shell wm size 1080x2160
+adb_ci shell wm density 360
 install_apk() {
   local apk="$1"; shift
   local output
@@ -153,4 +155,14 @@ else
   install_apk "$candidate" -r
   launch_apk
 fi
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+dump_ui() {
+  adb_ci shell uiautomator dump /sdcard/agentsetu-ci-ui.xml >/dev/null
+  adb_ci exec-out cat /sdcard/agentsetu-ci-ui.xml > "$1"
+}
+dump_ui "$evidence/home-ui.xml"
+read -r x y <<< "$(python3 "$script_dir/check_execution_ui.py" navigate "$pkg" "$evidence/home-ui.xml")"
+adb_ci shell input tap "$x" "$y"
+dump_ui "$evidence/execution-ui.xml"
+python3 "$script_dir/check_execution_ui.py" verify "$pkg" "$evidence/execution-ui.xml"
 echo "API $api: install and launch PASS"
