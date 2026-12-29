@@ -107,7 +107,10 @@ class ProtocolSession:
     def disconnected(self, *, deadline_expired=False):
         if self.state not in (State.COMPLETED_REPORTED, State.FAILED, State.INTERRUPTED, State.BLOCKED):
             reason = "Deadline reached" if deadline_expired else "Connection lost"
-            self._block(f"{reason}; outcome may be unknown; no retry")
+            if self.state == State.NEW:
+                self._block(f"{reason} during transport startup; no request dispatched")
+            else:
+                self._block(f"{reason}; outcome may be unknown; no retry")
 
     def tick(self):
         if self._deadline is not None and self.clock() >= self._deadline:

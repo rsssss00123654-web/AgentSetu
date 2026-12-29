@@ -75,8 +75,17 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue(result["reason"].startswith("Deadline reached"))
         self.assertLess(time.monotonic() - start, 4)
 
+    def test_fixture_startup_timeout_is_distinct_from_protocol_timeout(self):
+        _, result = run_fixture(self.path, "startup-timeout", timeout=10, startup_timeout=1)
+        self.assertEqual(result["state"], "BLOCKED")
+        self.assertEqual(result["reason"], "Deadline reached during transport startup; no request dispatched")
+        self.assertFalse(result["turn_bound"])
+
     def test_intent_persisted_before_send_even_when_write_fails(self):
         class Unwritable:
+            def wait_ready(_, deadline):
+                pass
+
             def send(_, request, deadline):
                 # Separate SQLite read verifies the committed state before transport writes.
                 import sqlite3

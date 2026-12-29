@@ -8,6 +8,10 @@ def emit(value):
 
 
 def serve(scenario):
+    if scenario == "startup-timeout":
+        sys.stdin.read()
+        return
+    print("AGENTSETU_FIXTURE_READY", flush=True)
     for line in sys.stdin:
         req = json.loads(line)
         method = req["method"]
