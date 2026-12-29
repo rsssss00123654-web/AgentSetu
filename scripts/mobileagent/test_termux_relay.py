@@ -99,9 +99,13 @@ print(json.dumps({"type":"turn.completed"}))
         self.run_id,self.nonce = str(uuid.uuid4()),str(uuid.uuid4())
         self.reply = {"run":self.run_id,"nonce":self.nonce,"role":"DEVELOPER","task":1,"attempt":1,
                       "decision":"RESULT","detail":"Fixture result","tests":"UNKNOWN"}
-    def call(self,repo="demo/repo"):
+    def call(self, repo="demo/repo", *, crash_during_result=False):
         (self.root/"relay-config.json").write_text(json.dumps(self.config))
-        return subprocess.run([sys.executable,str(SCRIPT),repo,"feat/test",self.run_id,self.nonce,"1","1",
+        command = [sys.executable]
+        if crash_during_result:
+            command += ["-c", "import os, runpy, sys; os.replace = lambda *args: os._exit(42); "
+                        "runpy.run_path(sys.argv.pop(1), run_name='__main__')"]
+        return subprocess.run([*command,str(SCRIPT),repo,"feat/test",self.run_id,self.nonce,"1","1",
                                json.dumps(self.reply)],env=self.env,capture_output=True,text=True,timeout=15)
     def test_actual_fake_test_result_and_duplicate_block(self):
         r=self.call(); self.assertEqual(r.returncode,0,r.stderr)
@@ -113,6 +117,36 @@ print(json.dumps({"type":"turn.completed"}))
         stored = json.loads((self.root / "relay-results" / (self.nonce + ".json")).read_text())
         self.assertEqual(stored, {"run": self.run_id, "task": 1, "attempt": 1, **reply["evidence"]})
         self.assertNotEqual(self.call().returncode,0)
+
+    def test_crashes_reuse_result_staging_without_replaying_intents(self):
+        first = self.call()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        results = self.root / "relay-results"
+        ledger = self.root / "relay-intents"
+        published = results / (self.nonce + ".json")
+        original_result = published.read_bytes()
+        pending = results / ".pending-result"
+        crashed_nonces = []
+        for _ in range(2):
+            self.nonce = self.reply["nonce"] = str(uuid.uuid4())
+            crashed_nonces.append(self.nonce)
+            crashed = self.call(crash_during_result=True)
+            self.assertEqual(crashed.returncode, 42, crashed.stderr)
+            self.assertEqual(set(results.iterdir()), {published, pending})
+            self.assertEqual(crashed.stdout, "")
+            change = self.work / "approved.txt"
+            before_retry = change.read_bytes()
+            self.assertNotEqual(self.call().returncode, 0)
+            self.assertEqual(change.read_bytes(), before_retry)
+
+        self.nonce = self.reply["nonce"] = str(uuid.uuid4())
+        recovered = self.call()
+        self.assertEqual(recovered.returncode, 0, recovered.stderr)
+        self.assertEqual(set(results.iterdir()), {published, results / (self.nonce + ".json")})
+        self.assertEqual(published.read_bytes(), original_result)
+        for nonce in crashed_nonces:
+            self.assertEqual((ledger / (nonce + ".intent")).read_text(), self.run_id + "\n")
+
     def test_failed_test_overrides_model_claim(self):
         self.config["test_argv"]=[sys.executable,"-c","raise SystemExit(1)"]
         self.reply["tests"]="PASSED"

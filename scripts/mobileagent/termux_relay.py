@@ -104,17 +104,20 @@ def record_intent(ledger, nonce, run_id):
 
 def record_result(directory, nonce, receipt):
     directory.mkdir(mode=0o700, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, delete=False) as pending:
-        path = Path(pending.name)
-        try:
+    # The caller holds relay.lock. Reuse one staging path even after an abrupt exit.
+    path = directory / ".pending-result"
+    path.unlink(missing_ok=True)
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as pending:
             json.dump(receipt, pending, separators=(",", ":"))
             pending.flush()
             os.fsync(pending.fileno())
-            os.replace(path, directory / (nonce + ".json"))
-            sync_directory(directory)
-            sync_directory(directory.parent)
-        finally:
-            path.unlink(missing_ok=True)
+        os.replace(path, directory / (nonce + ".json"))
+        sync_directory(directory)
+        sync_directory(directory.parent)
+    finally:
+        path.unlink(missing_ok=True)
 
 def git(work, *args):
     code, out = run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *args], work, 10)
