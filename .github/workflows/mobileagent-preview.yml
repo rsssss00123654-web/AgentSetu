@@ -2,7 +2,7 @@ name: Experimental mobile AI agent
 
 on:
   pull_request:
-    paths:
+    paths: &check_paths
       - 'vendor/openphoneuse/**'
       - 'LICENSE'
       - 'THIRD_PARTY_NOTICES'
@@ -11,13 +11,16 @@ on:
       - 'scripts/mobileagent/**'
       - 'scripts/mobiletest/**'
       - '.github/workflows/mobileagent-preview.yml'
+  push:
+    branches: ['main']
+    paths: *check_paths
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobileagent-${{ github.ref }}
+  group: mobileagent-${{ github.event_name == 'push' && github.sha || github.ref }}
   # Keep an in-flight build as evidence; GitHub can coalesce queued revisions.
   cancel-in-progress: false
 

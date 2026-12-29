@@ -1,10 +1,13 @@
 name: AgentSetu runner contract
 on:
   pull_request:
-    paths:
+    paths: &check_paths
       - 'scripts/runner/**'
       - '.github/workflows/agentsetu-coding-*.yml'
       - '.github/workflows/runner-contract.yml'
+  push:
+    branches: ['main']
+    paths: *check_paths
   workflow_dispatch:
 permissions:
   contents: read

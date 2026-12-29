@@ -2,9 +2,12 @@ name: Phase 0 pinned upstream verification
 
 on:
   pull_request:
-    paths:
+    paths: &check_paths
       - '.github/workflows/phase0-baseline.yml'
       - 'scripts/phase0/**'
+  push:
+    branches: ['main']
+    paths: *check_paths
   workflow_dispatch:
     inputs:
       build_signed_debug:
@@ -16,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: phase0-baseline-${{ github.ref }}
+  group: phase0-baseline-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
