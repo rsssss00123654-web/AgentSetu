@@ -12,6 +12,18 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 class AdvancedReuseTest {
+    @Test fun replacingOrClearingOneProfileKeyPreservesRoutingAndOtherKeys() {
+        val a = ProviderProfile("a", ProviderKind.OPENAI, "fixture")
+        val b = a.copy(id = "b")
+        val original = ProviderSettings(profiles = listOf(a, b), keys = mapOf("a" to "first", "b" to "second"),
+            planner = ProviderRoute(ProviderMode.FALLBACK, listOf("a", "b")))
+        val edited = original.withProfileKey(a, "replacement")
+        assertEquals(mapOf("a" to "replacement", "b" to "second"), edited.keys)
+        assertEquals(original.planner, edited.planner)
+        assertEquals(mapOf("b" to "second"), edited.withProfileKey(a, "").keys)
+        assertThrows(IllegalArgumentException::class.java) { edited.withProfileKey(a.copy(model = "other"), "fixture") }
+        assertThrows(IllegalArgumentException::class.java) { edited.withProfileKey(a, "invalid key") }
+    }
     @get:Rule val tmp = TemporaryFolder()
     private val scope = ProjectScope("fixture/repo", "fixture", "Synthetic project")
     private val profile = ProviderProfile("profile", ProviderKind.GROQ, "fixture-model")

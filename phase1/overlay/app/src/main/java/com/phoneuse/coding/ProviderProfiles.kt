@@ -104,6 +104,12 @@ data class ProviderSettings(
         ProviderRole.REVIEWER -> reviewer
     }
 
+    internal fun withProfileKey(profile: ProviderProfile, key: String): ProviderSettings {
+        require(profiles.singleOrNull { it.id == profile.id } == profile && profile.kind != ProviderKind.CHATGPT)
+        val next = if (key.isEmpty()) keys - profile.id else keys + (profile.id to key)
+        return copy(keys = next).also { it.validate() }
+    }
+
     fun validate() {
         require(schema == 1 && profiles.size <= 20 && profiles.map { it.id }.distinct().size == profiles.size)
         profiles.forEach { it.validate() }

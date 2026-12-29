@@ -53,7 +53,7 @@ internal class AuthorizedPlanSession private constructor(
         planAccountChoices(store.registrations())
     }
 
-    suspend fun signIn(accountKey: String?, openBrowser: (String) -> Unit): PlanStatus = guard.withLock {
+    suspend fun signIn(accountKey: String?, openBrowser: (String) -> Unit, consent: Boolean = false): PlanStatus = guard.withLock {
         // A null selection is an explicit new account registration, not an implicit
         // repeat of dynamic registration for a previously authorized account.
         val saved = store.registrations()
@@ -64,7 +64,8 @@ internal class AuthorizedPlanSession private constructor(
         val hint = store.load()?.takeIf { account != null && it.clientId == account.clientId }?.idToken
         // Upstream PlanLogin handles app-owned registration, PKCE, state, nonce,
         // token validation and loopback cleanup. No browser automation/token copying.
-        val t = login.login(account = account, idTokenHint = hint, openBrowser = openBrowser)
+        require(!consent || account != null) { "Re-consent requires a saved registration" }
+        val t = login.login(account = account, consent = consent, idTokenHint = hint, openBrowser = openBrowser)
         if (!t.canUsePlan) PlanStatus.NO_PLAN_SCOPE else status()
     }
 
@@ -72,9 +73,15 @@ internal class AuthorizedPlanSession private constructor(
 
     suspend fun activeAccountFingerprint(): String? = guard.withLock { planAccountFingerprint(store.load()) }
 
+    suspend fun activeRegistrationKey(): String? = guard.withLock {
+        val client = store.load()?.clientId ?: return@withLock null
+        store.registrations().singleOrNull { it.clientId == client }
+            ?.let { HostProofProtocol.sha256(it.clientId.toByteArray()) }
+    }
+
     /** Each header and refresh is tied to the selected profile under the account-switch guard. */
     internal fun modelAuth(fingerprint: String): ModelAuth = accountBoundPlanAuth(auth, guard, fingerprint) {
-        planAccountFingerprint(store.load())
+        planAccountFingerprint(store.load()?.takeIf { it.canUsePlan })
     }
 
     companion object {

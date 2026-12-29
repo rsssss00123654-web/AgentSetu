@@ -38,6 +38,7 @@ internal fun ProviderSettingsScreen(
     var usage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var planState by remember { mutableStateOf<PlanStatus?>(null) }
     var activePlanFingerprint by remember { mutableStateOf<String?>(null) }
+    var activePlanRegistration by remember { mutableStateOf<String?>(null) }
     var planAccounts by remember { mutableStateOf(emptyList<PlanAccountChoice>()) }
     val context = LocalContext.current
     var discovered by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
@@ -45,6 +46,8 @@ internal fun ProviderSettingsScreen(
     var model by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("") }
     var apiKey by remember { mutableStateOf("") }
+    var editingCredential by remember { mutableStateOf<String?>(null) }
+    var replacementKey by remember { mutableStateOf("") }
     var draftConfirmed by remember { mutableStateOf(false) }
     var draftModels by remember { mutableStateOf<List<String>?>(null) }
     var draftSelected by remember { mutableStateOf(emptyList<String>()) }
@@ -67,6 +70,7 @@ internal fun ProviderSettingsScreen(
                 planState = authorizedPlan.status()
                 planAccounts = authorizedPlan.accounts()
                 activePlanFingerprint = authorizedPlan.activeAccountFingerprint()
+                activePlanRegistration = authorizedPlan.activeRegistrationKey()
             }
             if (healthJournal != null) healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
         } catch (e: CancellationException) { throw e }
@@ -82,6 +86,7 @@ internal fun ProviderSettingsScreen(
         draftConfirmed = false; draftModels = null; draftSelected = emptyList(); catalogFilter = ""
     }
     fun remove(id: String) {
+        if (editingCredential == id) { replacementKey = ""; editingCredential = null }
         testIds = testIds - id; testConfirmed = false; health = health - id
         settings = settings.copy(profiles = settings.profiles.filterNot { it.id == id },
             keys = settings.keys - id, planner = without(settings.planner, id), reviewer = without(settings.reviewer, id),
@@ -127,19 +132,21 @@ internal fun ProviderSettingsScreen(
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { apiKey = ""; onBack() }, enabled = !loading) { Text("Back") }
+                OutlinedButton(onClick = { apiKey = ""; replacementKey = ""; editingCredential = null; onBack() }, enabled = !loading) { Text("Back") }
                 Text("AI providers", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
             }
             Text(if (authorizedPlan == null && catalogFactory == null) "Offline configuration. No provider requests or paid usage. Configure all three role routes; Codex execution is separate." else "Authorized provider setup. Model discovery and account operations may contact the selected provider. Codex execution is separate.")
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            OutlinedButton(enabled = !loading, onClick = { apiKey = ""; resetDraftCatalog(); backupOpen = true }) { Text("Settings backup / restore") }
+            OutlinedButton(enabled = !loading, onClick = {
+                apiKey = ""; replacementKey = ""; editingCredential = null; resetDraftCatalog(); backupOpen = true
+            }) { Text("Settings backup / restore") }
             if (!loading && !failed) {
                 // These controls are absent in the current offline launcher. A later reviewed
                 // composition must inject both an authorized session and browser callback.
                 if (authorizedPlan != null && openLoginBrowser != null) {
                     Text("ChatGPT session: ${planState?.name ?: "UNKNOWN"}")
                     activePlanFingerprint?.let { Text("Active account fingerprint: ${it.take(12)}") }
-                    fun signIn(accountKey: String?) {
+                    fun signIn(accountKey: String?, consent: Boolean = false) {
                         activePlanFingerprint = null
                         testConfirmed = false
                         health = emptyMap()
@@ -147,9 +154,10 @@ internal fun ProviderSettingsScreen(
                         loading = true
                         scope.launch {
                             try {
-                                planState = authorizedPlan.signIn(accountKey, openLoginBrowser)
+                                planState = authorizedPlan.signIn(accountKey, openLoginBrowser, consent)
                                 planAccounts = authorizedPlan.accounts()
                                 activePlanFingerprint = authorizedPlan.activeAccountFingerprint()
+                                activePlanRegistration = authorizedPlan.activeRegistrationKey()
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { message = "Sign-in could not be verified." }
                             finally { loading = false }
@@ -162,6 +170,12 @@ internal fun ProviderSettingsScreen(
                     }
                     OutlinedButton(onClick = { signIn(null) }) {
                         Text(if (planAccounts.isEmpty()) "Continue with ChatGPT" else "Register a different ChatGPT account/workspace")
+                    }
+                    if (planState == PlanStatus.NO_PLAN_SCOPE) {
+                        Text("Signed in for account identity. The grant does not include ChatGPT plan usage. You can enable it or configure an API key.")
+                        activePlanRegistration?.let { registration ->
+                            OutlinedButton(onClick = { signIn(registration, consent = true) }) { Text("Enable ChatGPT plan usage") }
+                        }
                     }
                     OutlinedButton(onClick = {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW,
@@ -184,6 +198,7 @@ internal fun ProviderSettingsScreen(
 
                     if (planState != PlanStatus.SIGNED_OUT) OutlinedButton(onClick = {
                         activePlanFingerprint = null
+                        activePlanRegistration = null
                         testConfirmed = false
                         health = emptyMap()
                         resetDraftCatalog()
@@ -231,6 +246,32 @@ internal fun ProviderSettingsScreen(
                                         health = health - p.id
                                         message = "Account bound to this profile in draft. Save to apply."
                                     }) { Text("Bind to active ChatGPT account · ${account.take(12)}") }
+                                }
+                            }
+                            if (p.kind != ProviderKind.CHATGPT) {
+                                if (editingCredential == p.id) {
+                                    Text("Credential destination: ${if (p.kind.native) p.kind.label else p.endpoint()}")
+                                    OutlinedTextField(replacementKey, { replacementKey = it.trim().take(4096) },
+                                        label = { Text("Replacement API key") }, singleLine = true,
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        modifier = Modifier.fillMaxWidth())
+                                    OutlinedButton(enabled = replacementKey.isNotBlank(), onClick = {
+                                        try {
+                                            settings = settings.withProfileKey(p, replacementKey)
+                                            replacementKey = ""; editingCredential = null
+                                            testConfirmed = false; health = health - p.id; discovered = null
+                                            message = "Replacement staged for this profile. Save to apply."
+                                        } catch (_: IllegalArgumentException) { message = "Invalid key for this profile." }
+                                    }) { Text("Replace key in draft") }
+                                    OutlinedButton(onClick = { replacementKey = ""; editingCredential = null }) { Text("Cancel key change") }
+                                } else {
+                                    OutlinedButton(onClick = { replacementKey = ""; editingCredential = p.id }) { Text("Set or replace key") }
+                                    if (!settings.keys[p.id].isNullOrEmpty()) OutlinedButton(onClick = {
+                                        settings = settings.withProfileKey(p, "")
+                                        testConfirmed = false; health = health - p.id; discovered = null
+                                        message = "Local key removal staged. Save to apply. Use the provider console to revoke the key."
+                                    }) { Text("Remove key from this profile") }
                                 }
                             }
                             if (p.kind == ProviderKind.OPENROUTER) {

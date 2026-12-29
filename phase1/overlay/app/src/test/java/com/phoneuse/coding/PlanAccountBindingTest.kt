@@ -8,6 +8,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PlanAccountBindingTest {
+    @Test fun lossOfPlanGrantDuringRefreshWithholdsHeaders() = runBlocking {
+        var eligible: String? = "approved"
+        val delegate = object : ModelAuth {
+            override val baseUrl = "https://api.example.invalid"
+            override val unauthorizedMessage = "Fixture unauthorized"
+            override suspend fun headers(): Map<String, String> {
+                eligible = null
+                return mapOf("Authorization" to "Bearer refreshed-fixture")
+            }
+            override suspend fun onUnauthorized() = error("A removed plan grant must prevent another refresh")
+        }
+        val auth = accountBoundPlanAuth(delegate, Mutex(), "approved") { eligible }
+        assertTrue(runCatching { auth.headers() }.isFailure)
+        assertFalse(auth.onUnauthorized())
+    }
     @Test fun authenticationNeverUsesCredentialsFromAnotherAccount() = runBlocking {
         var active = "approved"
         var requests = 0
