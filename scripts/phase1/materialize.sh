@@ -30,6 +30,8 @@ if 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin
  raise ValueError('Unexpected Gradle wrapper distribution configuration')
 props.write_text(s+'distributionSha256Sum=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b\n')
 p=r/'app/build.gradle.kts'; s=p.read_text()
+assert s.count('\nandroid {')==1
+s=s.replace('\nandroid {','\napply(from = "agentsetu-dependency-locking.gradle.kts")\n\nandroid {',1)
 for a,b in [('applicationId = "com.phoneuse"','applicationId = "io.github.rsssss00123654_web.agentsetu"'),('versionCode = 10','versionCode = 1'),('versionName = "0.0.10"','versionName = "0.1.0-dev"')]:
  assert a in s,a
  s=s.replace(a,b)

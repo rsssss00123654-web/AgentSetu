@@ -36,6 +36,9 @@ class GeneratedPruningTest(unittest.TestCase):
                     main = app / "src/main"
                     java = main / "java/com/phoneuse"
                     gradle = (app / "build.gradle.kts").read_text()
+                    self.assertIn('apply(from = "agentsetu-dependency-locking.gradle.kts")', gradle)
+                    lock = ROOT / "phase1/overlay/app/gradle.lockfile"
+                    self.assertEqual((app / "gradle.lockfile").read_bytes(), lock.read_bytes())
                     self.assertIn('            signingConfig = null', gradle)
                     self.assertIn('if (providers.gradleProperty("agentsetuUnsignedDebug").orNull == "true") {\n'
                                   '            getByName("debug").signingConfig = null', gradle)
