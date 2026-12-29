@@ -39,12 +39,15 @@ class FinalReceiptTests(unittest.TestCase):
                 at = argv.index("/candidate")
                 self.assertEqual(argv[at - 2], "--ro-bind")
                 self.assertFalse((Path(argv[at - 1]) / "private-fixture").exists())
+                if argv[argv.index("--") + 1] == "python3":
+                    self.assertNotIn("unittest", argv[-1])
+                    return subprocess.CompletedProcess(argv, 0)
                 self.assertEqual(kwargs["stdout"], subprocess.DEVNULL)
                 return subprocess.CompletedProcess(argv, 2)
 
             with patch("contract.subprocess.run", side_effect=inspect) as run:
                 self.assertEqual(isolated_tests(root), 2)
-            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_count, 2)
 
 class RunnerContractTests(unittest.TestCase):
     def setUp(self):

@@ -91,16 +91,29 @@ def isolated_tests(root):
         command = ["sudo", "-n", "timeout", "--kill-after=10s", "180s", "/usr/bin/bwrap",
                    "--unshare-user", "--unshare-all", "--disable-userns", "--uid", "65534", "--gid", "65534",
                    "--cap-drop", "ALL", "--new-session", "--die-with-parent", "--clearenv",
-                   "--ro-bind", "/usr", "/usr", "--tmpfs", "/usr/local", "--symlink", "usr/bin", "/bin",
+                   "--ro-bind", "/usr", "/usr", "--tmpfs", "/usr/local",
+                   "--ro-bind", "/etc/ssl/openssl.cnf", "/etc/ssl/openssl.cnf", "--symlink", "usr/bin", "/bin",
                    "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--proc", "/proc",
                    "--dev", "/dev", "--size", "536870912", "--perms", "1777", "--tmpfs", "/tmp",
                    "--ro-bind", str(scratch), "/candidate", "--chdir", "/candidate",
                    "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "HOME", "/tmp/home", "--setenv", "LANG", "C.UTF-8",
-                   "--setenv", "PYTHONDONTWRITEBYTECODE", "1", "--", "bash", "-eu", "-c",
-                   "mkdir -m 700 /tmp/home; python3 -m unittest discover -s scripts/host; "
-                   "python3 -m unittest discover -s scripts/mobileagent"]
+                   "--setenv", "PYTHONDONTWRITEBYTECODE", "1", "--"]
+        # This fixed probe never imports candidate code. Native startup errors can be logged safely here.
+        probe = subprocess.run([*command, "python3", "-I", "-c",
+                                "import os, pathlib, socket; "
+                                "assert os.getuid() == 65534; "
+                                "assert pathlib.Path('/etc/ssl/openssl.cnf').is_file(); "
+                                "assert os.statvfs('/candidate').f_flag & os.ST_RDONLY; "
+                                "pathlib.Path('/tmp/probe').touch(); "
+                                "sock = socket.socket(); sock.bind(('127.0.0.1', 0)); sock.close()"],
+                               timeout=20)
+        if probe.returncode != 0:
+            return probe.returncode
         # Never emit candidate-controlled output into GitHub's workflow-command stream.
-        process = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=210)
+        process = subprocess.run([*command, "bash", "-eu", "-c",
+                                  "mkdir -m 700 /tmp/home; python3 -m unittest discover -s scripts/host; "
+                                  "python3 -m unittest discover -s scripts/mobileagent"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=210)
         return process.returncode
 
 
