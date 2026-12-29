@@ -42,7 +42,7 @@ class HostTest(unittest.TestCase):
         self.push_exit = 0
         self.remote_sha = None
         self.test_exit = 0
-        self.test_homes = []
+        self.test_candidates = []
         self.block = False
         self.auto_mode = None
         self.auto_develops = 0
@@ -78,16 +78,17 @@ class HostTest(unittest.TestCase):
             (self.work / "main.txt").write_text("changed")
             (self.work / "new.txt").write_text("new")
             return 0,b'{"type":"turn.completed"}\n'
-        if args[0] == str(self.test_runner):
-            self.assertNotIn("CODEX_HOME", env)
-            self.assertNotIn("AGENTSETU_HOST_TOKEN", env)
-            self.assertEqual(env["GIT_CONFIG_GLOBAL"], "/dev/null")
-            home, scratch = Path(env["HOME"]), Path(env["TMPDIR"])
-            self.assertNotEqual(home, self.home.parent)
-            self.assertEqual(home.stat().st_mode & 0o777, 0o700)
-            self.assertEqual(scratch.stat().st_mode & 0o777, 0o700)
-            self.assertEqual(list(home.iterdir()), [])
-            self.test_homes.append(home)
+        if args[0] == "/usr/bin/bwrap":
+            self.assertEqual(env, {})
+            self.assertIn("--unshare-all", args)
+            self.assertIn("--disable-userns", args)
+            self.assertEqual(args[args.index("/candidate") - 2:args.index("/candidate")], ["--ro-bind", str(cwd)])
+            self.assertEqual(args[args.index("/test-runner") - 1], str(self.test_runner))
+            self.assertNotEqual(cwd, self.work)
+            self.assertFalse((cwd / ".git").exists())
+            self.assertFalse((cwd / "local-secret").exists())
+            self.assertEqual((cwd / "main.txt").read_bytes(), (self.work / "main.txt").read_bytes())
+            self.test_candidates.append(cwd)
             return self.test_exit,b""
         if "push" in args:
             self.pushes += 1
@@ -136,11 +137,29 @@ class HostTest(unittest.TestCase):
         return 0,(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(result)}})+"\n"+('{"type":"turn.completed"}\n' if self.auto_mode == "unknown-usage" else '{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":10,"cached_input_tokens":5}}\n')).encode()
     def auto_request(self):
         return {**self.submit(),"criteria":"Two verified tasks","allowedPaths":["main.txt"],"maxTasks":3,"approved":True}
-    def test_test_runner_environment_disposable_per_call(self):
+    def test_runner_snapshot_is_disposable_and_excludes_ignored_files(self):
+        (self.work / ".git" / "info" / "exclude").write_text("local-secret\n")
+        (self.work / "local-secret").write_text("fixture")
         for _ in range(2):
             self.assertEqual(self.host.run_tests(10), (0, b""))
-            self.assertFalse(self.test_homes[-1].exists())
-        self.assertNotEqual(self.test_homes[0], self.test_homes[1])
+            self.assertFalse(self.test_candidates[-1].exists())
+        self.assertNotEqual(*self.test_candidates)
+
+    def test_runner_rejects_symlinks_before_sandbox_process(self):
+        (self.work / "bad-link").symlink_to(self.test_runner)
+        with self.assertRaisesRegex(ValueError, "ordinary files"):
+            self.host.run_tests(10)
+        self.assertEqual(self.test_candidates, [])
+
+    def test_test_sandbox_preflight_fails_closed_on_missing_probe_result(self):
+        def missing_result(args, cwd, env, timeout):
+            self.assertEqual(args[0], "/usr/bin/bwrap")
+            self.assertEqual(env, {})
+            self.assertEqual(timeout, 15)
+            return 0, b"unexpected"
+
+        with self.assertRaisesRegex(ValueError, "isolation preflight failed"):
+            self.host.test_sandbox.preflight(self.state, missing_result)
 
     def test_manual_scope_and_approval_required(self):
         for changes in ({"approved":False}, {"allowedPaths":[]}, {"allowedPaths":[".github"]},

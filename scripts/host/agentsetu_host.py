@@ -18,6 +18,7 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from device_auth import DeviceSessionAuth
+from isolated_tests import TestSandbox
 
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BRANCH_RE = re.compile(r"(?:feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")
@@ -106,6 +107,7 @@ class Host:
         require(Path(tests[0]).is_absolute() and test_runner.is_file() and os.access(test_runner, os.X_OK)
                 and not test_runner.is_relative_to(self.workspace), "trusted external test runner required")
         self.tests, self.allow_push, self.timeout, self.runner = [str(test_runner),*tests[1:]], allow_push, timeout, runner
+        self.test_sandbox = TestSandbox()
         self.state_dir = Path(state_dir).resolve()
         require(not self.state_dir.is_relative_to(self.workspace) and not self.workspace.is_relative_to(self.state_dir) and not self.state_dir.is_relative_to(self.codex_home), "separate private state directory required")
         self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -267,20 +269,7 @@ class Host:
         return command + ["-"]
 
     def run_tests(self, timeout):
-        """Keep provider/Git account paths out of the trusted test runner's environment.
-
-        The owner still must isolate repository code at the OS boundary; an
-        empty HOME is not a filesystem read restriction for same-UID processes.
-        """
-        with tempfile.TemporaryDirectory(prefix="agentsetu-test-") as raw:
-            root = Path(raw)
-            home, scratch = root / "home", root / "tmp"
-            home.mkdir(mode=0o700)
-            scratch.mkdir(mode=0o700)
-            env = {"PATH": os.defpath, "LANG": "C.UTF-8", "HOME": str(home),
-                   "TMPDIR": str(scratch), "GIT_CONFIG_NOSYSTEM": "1",
-                   "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
-            return self.runner(self.tests, self.workspace, env, timeout, self.stop.is_set)
+        return self.test_sandbox.run(self, timeout)
 
     def execute(self, row, goal):
         try:
@@ -534,6 +523,7 @@ def main():
     host = Host(a.workspace,a.repo,a.branch,a.codex,a.codex_home,a.model,a.state_dir,json.loads(a.test_argv),
                 a.allow_push,a.timeout)
     try:
+        host.test_sandbox.preflight(host.state_dir, host.runner)
         # Actual native CLI sandbox probe with a separate empty temporary home.
         # It does not access the owner's account or actual worktree.
         from native_sandbox_preflight import run_preflight
