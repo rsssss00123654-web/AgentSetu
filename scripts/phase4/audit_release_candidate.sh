@@ -6,11 +6,14 @@ build="$(realpath "${1:?pass generated build directory}")"
 mkdir -p "${2:?pass evidence directory}"
 evidence="$(realpath "$2")"
 gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+source_sha="$(git -C "$root" rev-parse --verify HEAD)"
 cd "$build"
 status=0
 ./gradlew -I "$root/scripts/phase0/dependency_inventory.init.gradle" \
   -Dphase0.output="$evidence/resolved.tsv" :app:phase0DependencyInventory --console=plain || status=1
 if [[ -s "$evidence/resolved.tsv" ]]; then
+  python3 "$root/scripts/phase4/dependency_sbom.py" "$evidence/resolved.tsv" "$source_sha" \
+    > "$evidence/app.cdx.json" || status=1
   python3 "$root/scripts/phase4/release_checks.py" dependencies \
     "$root/docs/audit/evidence/resolved-dependencies.tsv" "$evidence/resolved.tsv" \
     "$root/docs/audit/evidence/pom-license-inventory.json" "$root/docs/audit/evidence/missing-pom-crosscheck.json" \
@@ -32,6 +35,8 @@ fi
 ./gradlew -I "$root/scripts/phase0/dependency_inventory.init.gradle" \
   -Dphase0.buildPluginsOutput="$evidence/build-plugins.tsv" phase0BuildPluginInventory --console=plain || status=1
 if [[ -s "$evidence/build-plugins.tsv" ]]; then
+  python3 "$root/scripts/phase4/dependency_sbom.py" "$evidence/build-plugins.tsv" "$source_sha" \
+    --build-plugins > "$evidence/build-plugins.cdx.json" || status=1
   python3 "$root/scripts/phase4/dependency_licenses.py" "$evidence/build-plugins.tsv" "$gradle_home" \
     --build-plugin-inventory > "$evidence/build-plugin-licenses.json" || status=1
   python3 "$root/scripts/phase4/dependency_vulnerabilities.py" "$evidence/build-plugins.tsv" \
