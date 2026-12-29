@@ -20,8 +20,13 @@ class DeviceAcceptanceTest(unittest.TestCase):
                     "installedApkMatches":True, "apkSha256":"b"*64, "certificateSha256":"c"*64}
         self.assertEqual(record("mobileagent", "a"*40, {}, answers)["acceptance"], "INCOMPLETE")
         result = record("mobileagent", "a"*40, observed, answers)
+        self.assertEqual(result["schema"], 2)
         self.assertEqual(result["acceptance"], "OWNER_ATTESTED_PASS")
         self.assertIn("Owner attestation", result["limitations"])
+        for item in ("hindi_english_voice_dictation_stop_and_denial", "termux_result_receipt_and_no_duplicate_after_restart"):
+            with self.subTest(item=item):
+                incomplete = {**answers, item: "NOT_RUN"}
+                self.assertEqual(record("mobileagent", "a" * 40, observed, incomplete)["acceptance"], "INCOMPLETE")
 
     def test_ci_metadata_must_match_installed_apk_source_signer_and_version(self):
         source, digest, cert = "a" * 40, "b" * 64, "c" * 64

@@ -18,13 +18,20 @@ CHECKS = {
         "normal_package_installer_play_protect_enabled",
         "launch_and_settings",
         "provider_sign_in_and_logout",
+        "same_provider_planner_developer_reviewer_responses",
         "host_pair_renew_revoke",
         "bounded_real_coding_with_test_and_diff",
         "one_correction_and_resume",
         "stop_reconnect_and_no_duplicate",
         "no_sensitive_data_or_unexpected_access",
     ),
-    "mobileagent": ("accessibility_disclosure_and_revocation", "termux_permission_denial_and_revocation"),
+    "mobileagent": (
+        "accessibility_disclosure_and_revocation",
+        "termux_permission_denial_and_revocation",
+        "termux_result_receipt_and_no_duplicate_after_restart",
+        "hindi_english_voice_dictation_stop_and_denial",
+        "lock_rotation_and_process_death_recovery",
+    ),
     "core": ("no_accessibility_or_termux_capability",),
 }
 
@@ -111,7 +118,7 @@ def record(variant, source, observed, answers, artifact_metadata=None):
                        and bool(re.fullmatch(r"[0-9a-f]{64}", observed["apkSha256"]))
                        and isinstance(observed.get("certificateSha256"), str)
                        and bool(re.fullmatch(r"[0-9a-f]{64}", observed["certificateSha256"])))
-    return {"schema": 1, "variant": variant, "sourceCommitOwnerSupplied": source,
+    return {"schema": 2, "variant": variant, "sourceCommitOwnerSupplied": source,
             "recordedAt": datetime.now(timezone.utc).isoformat(),
             "observedDeviceChecks": observed,
             "ownerAttestations": answers,
