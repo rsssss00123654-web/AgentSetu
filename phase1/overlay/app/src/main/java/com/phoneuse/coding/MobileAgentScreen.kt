@@ -20,7 +20,7 @@ private suspend fun requestPhoneStep(settings: ProviderSettings, profile: Provid
         require(prompt.length <= 4000)
         if (profile.kind == ProviderKind.CHATGPT)
             check(plan.status() in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED))
-        val lease = checkNotNull(ProviderAdapterFactory(settings, plan.modelAuth(), true).resolve(profile))
+        val lease = checkNotNull(ProviderAdapterFactory(settings, plan, true).resolve(profile))
         try {
             val batch = checkNotNull(usage.reserve(run, listOf(profile.id), limit, settings.maxObservedTokens))
             var outcome = ProviderAttempt<String>(profile.id, ProviderAttemptState.UNKNOWN)

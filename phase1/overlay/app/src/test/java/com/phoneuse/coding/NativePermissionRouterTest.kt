@@ -5,6 +5,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NativePermissionRouterTest {
+    @Test fun missingTermuxServiceBlocksOnlyTheTermuxRoute() {
+        val missing = NativePermissionState(true, true, termuxServiceAvailable = false)
+        assertNull(NativePermissionRouter.blocked(NativeRoute.SUPERVISED_MOBILE, missing))
+        assertNull(NativePermissionRouter.blocked(NativeRoute.UI_RELAY, missing))
+        assertEquals(NativeBlock.TERMUX_SERVICE, NativePermissionRouter.blocked(NativeRoute.TERMUX_RELAY, missing))
+    }
     @Test fun noRouteCanRunWithoutAccessibility() {
         for (route in NativeRoute.values()) {
             assertEquals(NativeBlock.ACCESSIBILITY,

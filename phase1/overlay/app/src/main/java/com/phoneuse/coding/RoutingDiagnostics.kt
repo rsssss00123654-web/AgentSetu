@@ -19,6 +19,7 @@ internal fun ProviderSettings.profileBlock(profile: ProviderProfile, planStatus:
     profile.kind.keyRequired && keys[profile.id].isNullOrBlank() -> "API key missing"
     profile.kind == ProviderKind.CHATGPT && planStatus !in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED) ->
         "ChatGPT sign-in or plan access unavailable"
+    profile.kind == ProviderKind.CHATGPT && profile.planAccountFingerprint == null -> "ChatGPT profile needs account binding"
     profile.kind in setOf(ProviderKind.OPENAI, ProviderKind.CLAUDE, ProviderKind.GROQ,
         ProviderKind.CEREBRAS, ProviderKind.DEEPSEEK, ProviderKind.OPENROUTER) &&
         maxObservedTokens / maxCalls < 16 -> "Token allocation below 16 per attempt"

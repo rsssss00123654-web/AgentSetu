@@ -120,7 +120,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                         val route = saved.route(role)
                         val result = withContext(Dispatchers.IO) {
                             MultiProviderEngine(saved, ProviderPermit(UUID.randomUUID().toString(), route.profileIds.toSet()),
-                                ProviderAdapterFactory.roleRouting(saved, plan.modelAuth(), true), usage).advise(role, input)
+                                ProviderAdapterFactory.roleRouting(saved, plan, true), usage).advise(role, input)
                         }
                         routeOutput = result.attempts.joinToString("\n") { attempt ->
                             val label = saved.profiles.first { it.id == attempt.profileId }.model
@@ -132,7 +132,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                     val chosen = checkNotNull(profile)
                     if (chosen.kind == ProviderKind.CHATGPT)
                         check(plan.status() in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED))
-                    val factory = ProviderAdapterFactory(saved, plan.modelAuth(), true, onStreamText = { id, delta ->
+                    val factory = ProviderAdapterFactory(saved, plan, true, onStreamText = { id, delta ->
                         if (id == chosen.id) preview.value = delta
                     })
                     val answer = sendMobileChat(saved, chosen, input, turns, factory, usage)

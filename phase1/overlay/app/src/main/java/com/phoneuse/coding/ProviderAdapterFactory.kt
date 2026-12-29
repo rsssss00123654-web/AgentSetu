@@ -4,7 +4,6 @@ import com.phoneuse.app.AuthMode
 import com.phoneuse.app.ModelBackend
 import com.phoneuse.app.ModelProviders
 import com.phoneuse.auth.ApiKeyAuth
-import com.phoneuse.auth.PlanAuth
 import com.phoneuse.model.AgentSetuChatOutputCap
 import com.phoneuse.model.ClaudeClient
 import com.phoneuse.model.ModelOptions
@@ -17,20 +16,20 @@ import java.util.concurrent.TimeUnit
  */
 internal class ProviderAdapterFactory private constructor(
     settings: ProviderSettings,
-    private val planAuth: PlanAuth?,
+    private val planSession: AuthorizedPlanSession?,
     liveVerificationApproved: Boolean,
     private val onStreamProgress: (String, Int) -> Unit,
     private val onStreamText: (String, String) -> Unit,
     internal val requestTimeoutMs: Long,
 ) : ProviderResolver {
-    constructor(settings: ProviderSettings, planAuth: PlanAuth? = null, liveVerificationApproved: Boolean = false,
+    constructor(settings: ProviderSettings, planSession: AuthorizedPlanSession? = null, liveVerificationApproved: Boolean = false,
         onStreamProgress: (String, Int) -> Unit = { _, _ -> }, onStreamText: (String, String) -> Unit = { _, _ -> }) :
-        this(settings, planAuth, liveVerificationApproved, onStreamProgress, onStreamText, 30_000L)
+        this(settings, planSession, liveVerificationApproved, onStreamProgress, onStreamText, 30_000L)
 
     companion object {
         /** Manual role tests use the same request deadline as automatic routing. */
-        fun roleRouting(settings: ProviderSettings, planAuth: PlanAuth?, liveVerificationApproved: Boolean): ProviderAdapterFactory =
-            ProviderAdapterFactory(settings, planAuth, liveVerificationApproved, { _, _ -> }, { _, _ -> }, ROLE_REQUEST_TIMEOUT_MS)
+        fun roleRouting(settings: ProviderSettings, planSession: AuthorizedPlanSession?, liveVerificationApproved: Boolean): ProviderAdapterFactory =
+            ProviderAdapterFactory(settings, planSession, liveVerificationApproved, { _, _ -> }, { _, _ -> }, ROLE_REQUEST_TIMEOUT_MS)
     }
     private val settings = settings.copy(profiles = settings.profiles.toList(), keys = settings.keys.toMap())
     // Fresh client, no inherited interceptors or credential-logging configuration.
@@ -48,7 +47,7 @@ internal class ProviderAdapterFactory private constructor(
     override fun resolve(profile: ProviderProfile): AdapterLease? {
         profile.validate()
         require(settings.profiles.singleOrNull { it.id == profile.id } == profile)
-        if (settings.profileBlock(profile, if (planAuth == null) null else PlanStatus.READY) != null) return null
+        if (settings.profileBlock(profile, if (planSession == null) null else PlanStatus.READY) != null) return null
         // Divide the configured observed-token budget conservatively across all
         // reserved calls. OpenAI pre-counts input; Claude uses an estimated count
         // with headroom. Both cap output on the provider request.
@@ -64,7 +63,7 @@ internal class ProviderAdapterFactory private constructor(
         val key = settings.keys[profile.id].orEmpty()
         val backend = when (profile.kind) {
             ProviderKind.CHATGPT -> {
-                val auth = planAuth ?: return null
+                val auth = planSession?.modelAuth(profile.planAccountFingerprint ?: return null) ?: return null
                 ModelBackend.OpenAi(AuthMode.CHATGPT, auth)
             }
             ProviderKind.OPENAI -> ModelBackend.OpenAi(AuthMode.API_KEY, ApiKeyAuth(key))

@@ -84,7 +84,7 @@ internal fun DirectAdvisoryScreen(store: ProviderSettingsStore, plan: Authorized
                     try {
                         val allowed=ProviderRole.entries.flatMap { config.route(it).profileIds }.toSet()
                         val engine=withContext(Dispatchers.IO) {
-                            MultiProviderEngine(config,ProviderPermit(runId,allowed),ProviderAdapterFactory.roleRouting(config,plan.modelAuth(),true),journal)
+                            MultiProviderEngine(config,ProviderPermit(runId,allowed),ProviderAdapterFactory.roleRouting(config,plan,true),journal)
                         }
                         val sessionTimeout = checkNotNull(callBudget).maximum * ROLE_REQUEST_TIMEOUT_MS + 60_000
                         val finished = withTimeoutOrNull(sessionTimeout) {

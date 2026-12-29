@@ -12,6 +12,8 @@ import com.phoneuse.auth.PlanTokenClient
 import com.phoneuse.auth.PlanTokens
 import com.phoneuse.auth.SettingsPlanStore
 import com.phoneuse.security.KeystoreSecretBox
+import com.phoneuse.model.ModelAuth
+import com.phoneuse.model.ModelException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,8 +70,12 @@ internal class AuthorizedPlanSession private constructor(
 
     suspend fun signOut(): Boolean = guard.withLock { auth.signOut() }
 
-    /** Only an explicitly verified app session may be handed to the gated adapter. */
-    internal fun modelAuth(): PlanAuth = auth
+    suspend fun activeAccountFingerprint(): String? = guard.withLock { planAccountFingerprint(store.load()) }
+
+    /** Each header and refresh is tied to the selected profile under the account-switch guard. */
+    internal fun modelAuth(fingerprint: String): ModelAuth = accountBoundPlanAuth(auth, guard, fingerprint) {
+        planAccountFingerprint(store.load())
+    }
 
     companion object {
         fun prepare(context: Context, approved: Boolean = false): AuthorizedPlanSession {
@@ -79,6 +85,29 @@ internal class AuthorizedPlanSession private constructor(
             val tokens = PlanTokenClient(http)
             return AuthorizedPlanSession(store, PlanAuth(store, tokens), PlanLogin(http, store, tokens))
         }
+    }
+}
+
+internal fun planAccountFingerprint(tokens: PlanTokens?): String? {
+    val subject = tokens?.subject?.takeIf { it.isNotBlank() } ?: return null
+    return HostProofProtocol.sha256("${tokens.clientId}\u0000$subject".toByteArray())
+}
+
+internal fun accountBoundPlanAuth(auth: ModelAuth, guard: Mutex, expected: String,
+    activeFingerprint: suspend () -> String?): ModelAuth = object : ModelAuth by auth {
+    override suspend fun headers(): Map<String, String> = guard.withLock {
+        if (activeFingerprint() != expected) throw ModelException(401, "ChatGPT profile account does not match the active sign-in", retryable = false)
+        val headers = auth.headers()
+        if (activeFingerprint() != expected) throw ModelException(401, "ChatGPT account changed during refresh", retryable = false)
+        headers
+    }
+
+    override suspend fun onUnauthorized(): Boolean = guard.withLock {
+        activeFingerprint() == expected && auth.onUnauthorized() && activeFingerprint() == expected
+    }
+
+    override suspend fun onUnauthorized(rejected: Map<String, String>): Boolean = guard.withLock {
+        activeFingerprint() == expected && auth.onUnauthorized(rejected) && activeFingerprint() == expected
     }
 }
 
@@ -123,7 +152,8 @@ internal class ModelDiscovery(private val loader: ModelCatalogLoader) {
                 val key = if (mode == AuthMode.CHATGPT) {
                     val session = checkNotNull(plan)
                     check(session.status() in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED))
-                    checkNotNull(session.modelAuth().headers()["Authorization"]).removePrefix("Bearer ")
+                    val binding = checkNotNull(p.planAccountFingerprint)
+                    checkNotNull(session.modelAuth(binding).headers()["Authorization"]).removePrefix("Bearer ")
                 } else frozen.keys[p.id].orEmpty()
                 require(!p.kind.keyRequired || key.isNotBlank())
                 if (mode == AuthMode.CLAUDE) claudeModelCatalog(http, key)

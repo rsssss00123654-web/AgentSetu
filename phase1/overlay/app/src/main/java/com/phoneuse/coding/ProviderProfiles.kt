@@ -37,8 +37,11 @@ data class ProviderProfile(
     val baseUrl: String = "",
     val enabled: Boolean = true,
     val requireProviderSpendCap: Boolean = false,
+    val planAccountFingerprint: String? = null,
 ) {
     fun validate() {
+        require(planAccountFingerprint == null || (kind == ProviderKind.CHATGPT &&
+            planAccountFingerprint.matches(Regex("[0-9a-f]{64}"))))
         require(!requireProviderSpendCap || kind == ProviderKind.OPENROUTER)
         require(id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
         require(model.matches(Regex("[A-Za-z0-9@][A-Za-z0-9_.:/@+-]{0,159}")))

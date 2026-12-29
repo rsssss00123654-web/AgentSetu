@@ -46,7 +46,8 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
     var recoveryConfirmed by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     fun readNativeState() = NativePermissionState(MobileAgentService.instance != null,
-        context.checkSelfPermission(TermuxRelay.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        context.checkSelfPermission(TermuxRelay.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED,
+        !termux || TermuxRelay.serviceAvailable(context))
     var nativeState by remember { mutableStateOf(readNativeState()) }
     val nativeRoute = if (termux) NativeRoute.TERMUX_RELAY else NativeRoute.UI_RELAY
     val nativeBlock = NativePermissionRouter.blocked(nativeRoute, nativeState)
@@ -54,11 +55,11 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         recoveryRequired = MobileAgentService.instance?.pendingRelayRecovery() == true
         recoveryConfirmed = false
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(termux) {
         while (true) {
             val fresh = readNativeState()
             if (fresh != nativeState) { nativeState = fresh; consent = false }
-            delay(500)
+            delay(if (termux) 1500 else 500)
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -123,6 +124,7 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         }
         if (nativeBlock != null) Text(when (nativeBlock) {
             NativeBlock.ACCESSIBILITY -> "Enable the disclosed accessibility service before starting."
+            NativeBlock.TERMUX_SERVICE -> "Install or enable a Termux build with the protected RUN_COMMAND service."
             NativeBlock.TERMUX_COMMAND -> "Grant Termux command permission explicitly before starting."
         }, color = MaterialTheme.colorScheme.error)
         val executorReady = if (termux) nativeState.termuxCommandGranted
@@ -165,7 +167,7 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                     val callback: suspend (RelayRequest) -> String = { req ->
                         withContext(Dispatchers.IO) {
                             val active = engine ?: MultiProviderEngine(saved, ProviderPermit(req.run, approved),
-                                ProviderAdapterFactory.roleRouting(saved, plan.modelAuth(), true), journal).also { engine = it }
+                                ProviderAdapterFactory.roleRouting(saved, plan, true), journal).also { engine = it }
                             val role = ProviderRole.valueOf(req.role.name)
                             if (role == ProviderRole.DEVELOPER && saved.developer.profileIds.isEmpty()) ""
                             else {

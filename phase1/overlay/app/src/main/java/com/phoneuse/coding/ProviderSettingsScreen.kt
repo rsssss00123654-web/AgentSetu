@@ -37,6 +37,7 @@ internal fun ProviderSettingsScreen(
     var message by remember { mutableStateOf("") }
     var usage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var planState by remember { mutableStateOf<PlanStatus?>(null) }
+    var activePlanFingerprint by remember { mutableStateOf<String?>(null) }
     var planAccounts by remember { mutableStateOf(emptyList<PlanAccountChoice>()) }
     val context = LocalContext.current
     var discovered by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
@@ -65,6 +66,7 @@ internal fun ProviderSettingsScreen(
             if (authorizedPlan != null) {
                 planState = authorizedPlan.status()
                 planAccounts = authorizedPlan.accounts()
+                activePlanFingerprint = authorizedPlan.activeAccountFingerprint()
             }
             if (healthJournal != null) healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
         } catch (e: CancellationException) { throw e }
@@ -136,12 +138,18 @@ internal fun ProviderSettingsScreen(
                 // composition must inject both an authorized session and browser callback.
                 if (authorizedPlan != null && openLoginBrowser != null) {
                     Text("ChatGPT session: ${planState?.name ?: "UNKNOWN"}")
+                    activePlanFingerprint?.let { Text("Active account fingerprint: ${it.take(12)}") }
                     fun signIn(accountKey: String?) {
+                        activePlanFingerprint = null
+                        testConfirmed = false
+                        health = emptyMap()
+                        resetDraftCatalog()
                         loading = true
                         scope.launch {
                             try {
                                 planState = authorizedPlan.signIn(accountKey, openLoginBrowser)
                                 planAccounts = authorizedPlan.accounts()
+                                activePlanFingerprint = authorizedPlan.activeAccountFingerprint()
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { message = "Sign-in could not be verified." }
                             finally { loading = false }
@@ -175,6 +183,10 @@ internal fun ProviderSettingsScreen(
                     }) { Text("Claude API spend limits") }
 
                     if (planState != PlanStatus.SIGNED_OUT) OutlinedButton(onClick = {
+                        activePlanFingerprint = null
+                        testConfirmed = false
+                        health = emptyMap()
+                        resetDraftCatalog()
                         loading = true
                         scope.launch {
                             try {
@@ -202,6 +214,24 @@ internal fun ProviderSettingsScreen(
                             Text(p.kind.label + " · " + p.model)
                             Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in: ${planState?.name ?: "not enabled"}"
                                 else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
+                            if (p.kind == ProviderKind.CHATGPT) {
+                                val bound = p.planAccountFingerprint
+                                Text(when {
+                                    bound == null -> "Bind this profile to your active ChatGPT account."
+                                    bound == activePlanFingerprint -> "Bound to the active ChatGPT account · ${bound.take(12)}"
+                                    else -> "Bound to another or signed-out ChatGPT account · ${bound.take(12)}"
+                                })
+                                activePlanFingerprint?.takeIf { it != bound }?.let { account ->
+                                    OutlinedButton(onClick = {
+                                        settings = settings.copy(profiles = settings.profiles.map {
+                                            if (it.id == p.id) it.copy(planAccountFingerprint = account) else it
+                                        })
+                                        testConfirmed = false
+                                        health = health - p.id
+                                        message = "Account bound to this profile in draft. Save to apply."
+                                    }) { Text("Bind to active ChatGPT account · ${account.take(12)}") }
+                                }
+                            }
                             if (p.kind == ProviderKind.OPENROUTER) {
                                 Row {
                                     Checkbox(p.requireProviderSpendCap, onCheckedChange = { checked ->
@@ -269,7 +299,7 @@ internal fun ProviderSettingsScreen(
                                 try {
                                     val results = withContext(Dispatchers.IO) {
                                         ProviderHealth.run(draft, selected,
-                                            ProviderAdapterFactory(draft, authorizedPlan.modelAuth(), true), healthJournal)
+                                            ProviderAdapterFactory(draft, authorizedPlan, true), healthJournal)
                                     }
                                     health = health + results.associateBy { it.profileId }
                                     healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
@@ -334,9 +364,10 @@ internal fun ProviderSettingsScreen(
                         Checkbox(draftConfirmed, onCheckedChange = { draftConfirmed = it })
                         Text("I confirm this key belongs to this provider and authorize its model-list request.")
                     }
-                    OutlinedButton(enabled = draftConfirmed, onClick = {
+                    OutlinedButton(enabled = draftConfirmed && (kind != ProviderKind.CHATGPT || activePlanFingerprint != null), onClick = {
                         try {
-                            val (probeSettings, profile) = SmartProviderSetup.catalogSettings(kind, endpoint, apiKey)
+                            val (probeSettings, profile) = SmartProviderSetup.catalogSettings(kind, endpoint, apiKey,
+                                activePlanFingerprint.takeIf { kind == ProviderKind.CHATGPT })
                             draftConfirmed = false; draftModels = null; draftSelected = emptyList(); catalogFilter = ""
                             loading = true
                             scope.launch {
@@ -371,7 +402,8 @@ internal fun ProviderSettingsScreen(
                         Button(enabled = draftSelected.isNotEmpty() && draftSelected.size <= 20 - settings.profiles.size, onClick = {
                             try {
                                 val added = draftSelected.map { id ->
-                                    ProviderProfile(UUID.randomUUID().toString(), kind, id, if (kind.needsBase) endpoint.trim() else "")
+                                    ProviderProfile(UUID.randomUUID().toString(), kind, id, if (kind.needsBase) endpoint.trim() else "",
+                                        planAccountFingerprint = activePlanFingerprint.takeIf { kind == ProviderKind.CHATGPT })
                                 }
                                 val next = settings.copy(profiles = settings.profiles + added,
                                     keys = settings.keys + (if (apiKey.isEmpty()) emptyMap() else added.associate { it.id to apiKey }))
@@ -389,7 +421,8 @@ internal fun ProviderSettingsScreen(
                 Button(enabled = settings.profiles.size < 20, onClick = {
                     try {
                         val id = UUID.randomUUID().toString()
-                        val p = ProviderProfile(id, kind, model.trim(), if (kind.needsBase) endpoint.trim() else "")
+                        val p = ProviderProfile(id, kind, model.trim(), if (kind.needsBase) endpoint.trim() else "",
+                            planAccountFingerprint = activePlanFingerprint.takeIf { kind == ProviderKind.CHATGPT })
                         p.validate()
                         require(!kind.keyRequired || apiKey.isNotBlank())
                         val next = settings.copy(profiles = settings.profiles + p,

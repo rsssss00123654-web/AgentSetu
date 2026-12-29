@@ -21,8 +21,10 @@ internal object SmartProviderSetup {
     }
 
     /** A catalog request has no selected model. The placeholder is never sent as a chat model. */
-    fun catalogSettings(kind: ProviderKind, base: String, key: String): Pair<ProviderSettings, ProviderProfile> {
-        val profile = ProviderProfile("catalog-probe", kind, "catalog-probe", if (kind.needsBase) base.trim() else "")
+    fun catalogSettings(kind: ProviderKind, base: String, key: String,
+        accountFingerprint: String? = null): Pair<ProviderSettings, ProviderProfile> {
+        val profile = ProviderProfile("catalog-probe", kind, "catalog-probe", if (kind.needsBase) base.trim() else "",
+            planAccountFingerprint = accountFingerprint)
         require(!kind.keyRequired || key.isNotBlank())
         require(kind != ProviderKind.CHATGPT || key.isEmpty())
         val settings = ProviderSettings(profiles = listOf(profile), keys = if (key.isEmpty()) emptyMap() else mapOf(profile.id to key))
