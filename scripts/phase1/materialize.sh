@@ -116,13 +116,31 @@ for name in ('OpenAiResponsesClient.kt', 'ChatCompletionsClient.kt'):
     s = s.replace(old, 'val rawSource = response.body?.source() ?: throw ModelException')
     old = '                val parser = SseParser()'
     assert s.count(old) == 1, name
-    s = s.replace(old, '                val source = modelStreamSource(rawSource)\n' + old)
+    s = s.replace(old, '                val source = modelStreamSource(rawSource)\n' +
+                  '                val parser = SseParser(maxEventChars = 256 * 1024)')
+    old = 'source.readUtf8Line()'
+    assert s.count(old) == 1, name
+    s = s.replace(old, 'source.readBoundedModelLine()')
     old = 'response.body?.string().orEmpty() } catch (e: IOException) { "" }'
     assert s.count(old) == 1, name
     s = s.replace(old, 'response.peekBody(16L * 1024).string() } catch (e: IOException) { "" }')
     p.write_text(s)
 
 # Bound catalog bodies before loading IDs into memory.
+p = r / 'app/src/main/java/com/phoneuse/model/SseParser.kt'
+s = p.read_text()
+old = 'class SseParser {'
+assert s.count(old) == 1
+s = s.replace(old, 'class SseParser(private val maxEventChars: Int = Int.MAX_VALUE) {')
+old = "                if (hasData) data.append('\\n')\n                data.append(value)"
+assert s.count(old) == 1
+s = s.replace(old, '''                val separator = if (hasData) 1 else 0
+                if (value.length > maxEventChars - data.length - separator) {
+                    throw java.io.IOException("Model response exceeds the SSE event limit")
+                }
+''' + old)
+p.write_text(s)
+
 p = r / 'app/src/main/java/com/phoneuse/model/ChatCompletionsClient.kt'
 s = p.read_text()
 old = 'val body = response.body?.string().orEmpty()'

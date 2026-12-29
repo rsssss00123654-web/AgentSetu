@@ -27,3 +27,12 @@ internal fun modelStreamSource(
         }
     }.buffer()
 }
+
+/** Bound a single SSE line before decoding it or handing it to the event parser. */
+internal fun BufferedSource.readBoundedModelLine(limit: Long = 128L * 1024): String? {
+    require(limit in 1 until Long.MAX_VALUE)
+    if (indexOf('\n'.code.toByte(), 0, limit + 1) < 0 && request(limit + 1)) {
+        throw IOException("Model response exceeds the SSE line limit")
+    }
+    return readUtf8Line()
+}

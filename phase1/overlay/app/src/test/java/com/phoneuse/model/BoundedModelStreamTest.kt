@@ -12,6 +12,17 @@ import org.junit.Test
 import java.io.IOException
 
 class BoundedModelStreamTest {
+    @Test fun limitsSingleLinesAndAccumulatedEventData() {
+        val source = modelStreamSource(Buffer().writeUtf8("abcd\nxyz"))
+        assertEquals("abcd", source.readBoundedModelLine(4))
+        assertEquals("xyz", source.readBoundedModelLine(4))
+        assertEquals(null, source.readBoundedModelLine(4))
+        assertThrows(IOException::class.java) { Buffer().writeUtf8("abcde\n").readBoundedModelLine(4) }
+        val parser = SseParser(maxEventChars = 7)
+        parser.feed("data: abc")
+        parser.feed("data: xyz")
+        assertThrows(IOException::class.java) { parser.feed("data: q") }
+    }
     @Test fun modelCatalogsRejectOversizedResponsesBeforeParsing() {
         MockWebServer().use { server ->
             val oversized = "{\"data\":[]}" + " ".repeat(2 * 1024 * 1024)

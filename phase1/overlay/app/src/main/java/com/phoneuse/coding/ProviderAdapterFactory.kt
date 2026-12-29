@@ -6,6 +6,7 @@ import com.phoneuse.app.ModelProviders
 import com.phoneuse.auth.ApiKeyAuth
 import com.phoneuse.model.AgentSetuChatOutputCap
 import com.phoneuse.model.ClaudeClient
+import com.phoneuse.model.agentSetuClaudeClient
 import com.phoneuse.model.ModelOptions
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -69,7 +70,7 @@ internal class ProviderAdapterFactory private constructor(
             ProviderKind.CLAUDE -> {
                 // A separate SDK client per lease; upstream shared cache closes old keys,
                 // which would corrupt concurrent requests across multiple Claude profiles.
-                val sdk = ClaudeClient.build(key)
+                val sdk = agentSetuClaudeClient(key)
                 return AdapterLease(Phase2ModelAdapter(ClaudeClient(sdk, options), timeoutMs = requestTimeoutMs, streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) })) { sdk.close() }
             }
             ProviderKind.GEMINI -> ModelBackend.Chat(AuthMode.GEMINI, checkNotNull(ModelProviders.endpoint(AuthMode.GEMINI)), key)
