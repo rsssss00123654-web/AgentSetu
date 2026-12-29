@@ -80,7 +80,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Apply and independently test in unprivileged network namespace
+      - name: Install Ubuntu Bubblewrap
+        run: sudo apt-get install -y bubblewrap
+      - name: Apply and test in a credential-free filesystem and network namespace
         id: verify
         env:
           CANDIDATE: ${{ needs.draft.outputs.candidate }}

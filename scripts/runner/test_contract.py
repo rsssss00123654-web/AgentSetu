@@ -4,7 +4,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from contract import apply_candidate, final_receipt, validate_candidate, validate_review
+from unittest.mock import patch
+from contract import apply_candidate, final_receipt, isolated_tests, validate_candidate, validate_review
 
 
 class FinalReceiptTests(unittest.TestCase):
@@ -23,6 +24,27 @@ class FinalReceiptTests(unittest.TestCase):
         for changes in ({"SECOND_DECISION": "BLOCK"}, {"SECOND_ARTIFACT": ""}, {"SECOND_DIGEST": "missing"}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 final_receipt({**revised, **changes})
+
+    def test_runner_mounts_only_candidate_files_and_propagates_native_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("host", "mobileagent"):
+                (root / "scripts" / name).mkdir(parents=True)
+            (root / "private-fixture").write_text("local-only")
+
+            def inspect(argv, **kwargs):
+                self.assertIn("--unshare-all", argv)
+                self.assertIn("--disable-userns", argv)
+                self.assertIn("--clearenv", argv)
+                at = argv.index("/candidate")
+                self.assertEqual(argv[at - 2], "--ro-bind")
+                self.assertFalse((Path(argv[at - 1]) / "private-fixture").exists())
+                self.assertEqual(kwargs["stdout"], subprocess.DEVNULL)
+                return subprocess.CompletedProcess(argv, 2)
+
+            with patch("contract.subprocess.run", side_effect=inspect) as run:
+                self.assertEqual(isolated_tests(root), 2)
+            self.assertEqual(run.call_count, 1)
 
 class RunnerContractTests(unittest.TestCase):
     def setUp(self):
