@@ -35,6 +35,33 @@ class AutomaticUiRelayTest {
         r=l.next(); l.accept(r,reply(r,"RESULT","FAILED")); r=l.next()
         assertTrue(runCatching { l.accept(r,reply(r,"ACCEPT")) }.isFailure)
     }
+    @Test fun termuxRequiresEvidenceFromTheWrapperAndChecksExitConsistency() {
+        val l = AutomaticUiRelay(RelayConfig(planner, null, "demo/repo", "feat/test", "Add tests"))
+        val plan = l.next()
+        l.accept(plan, reply(plan, "TASK"))
+        val work = l.next()
+        val claimed = reply(work, "RESULT", "PASSED")
+        assertTrue(runCatching { l.accept(work, claimed) }.isFailure)
+        val fields = Json.parseToJsonElement(claimed).jsonObject
+        fun withEvidence(exit: Int) = JsonObject(fields + ("evidence" to buildJsonObject {
+            put("base", "a".repeat(40))
+            put("digest", "b".repeat(64))
+            put("changedFiles", 1)
+            put("testExit", exit)
+        })).toString()
+        assertTrue(runCatching { l.accept(work, withEvidence(1)) }.isFailure)
+        assertTrue(runCatching { AutomaticUiRelay.parse(work, withEvidence(0)) }.isFailure)
+        assertEquals(0, l.accept(work, withEvidence(0)).termuxEvidence?.testExit)
+        assertTrue(l.next().prompt.contains("source: owner-installed Termux wrapper"))
+    }
+    @Test fun conversationTestStatusRemainsAnAdvisoryClaim() {
+        val l = loop()
+        val plan = l.next()
+        l.accept(plan, reply(plan, "TASK"))
+        val work = l.next()
+        assertNull(l.accept(work, reply(work, "RESULT", "PASSED")).termuxEvidence)
+        assertTrue(l.next().prompt.contains("source: unverified conversation claim"))
+    }
     @Test fun staleRepliesAndEditableEchoRejected() {
         val l=loop(); val r=l.next(); val raw=reply(r,"TASK")
         assertNull(AutomaticUiRelay.resultCandidate(r,listOf(PhoneNode(emptyList(),raw,false,true,false,""))))

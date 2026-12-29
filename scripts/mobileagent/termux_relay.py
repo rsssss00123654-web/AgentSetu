@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Owner-installed AgentSetu Termux relay. No shell=True, no model-selected executable/cwd."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -10,23 +11,25 @@ import sys
 import time
 import fcntl
 import signal
+import tempfile
 from itertools import islice
 
 ROOT = Path.home() / ".agentsetu"
 MAX_OUTPUT = 2_000_000
 IO_CHUNK = 16_384
 MAX_INTENTS = 1000
+TERMUX_BIN = "/data/data/com.termux/files/usr/bin"
 
 def require(ok):
     if not ok:
         raise ValueError("relay guard")
 
-def run(argv, cwd, timeout, stdin=None):
+def run(argv, cwd, timeout, stdin=None, env=None):
     deadline = time.monotonic() + timeout
     with selectors.DefaultSelector() as streams, subprocess.Popen(
         argv, cwd=cwd,
         stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, env=env,
     ) as p:
         try:
             output = bytearray()
@@ -99,10 +102,55 @@ def record_intent(ledger, nonce, run_id):
     sync_directory(ledger)
     sync_directory(ledger.parent)
 
+def record_result(directory, nonce, receipt):
+    directory.mkdir(mode=0o700, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, delete=False) as pending:
+        path = Path(pending.name)
+        try:
+            json.dump(receipt, pending, separators=(",", ":"))
+            pending.flush()
+            os.fsync(pending.fileno())
+            os.replace(path, directory / (nonce + ".json"))
+            sync_directory(directory)
+            sync_directory(directory.parent)
+        finally:
+            path.unlink(missing_ok=True)
+
 def git(work, *args):
-    code, out = run(["git", *args], work, 10)
+    code, out = run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *args], work, 10)
     require(code == 0)
-    return out.strip()
+    return out if "-z" in args else out.strip()
+
+def safe_scope_path(raw):
+    return (isinstance(raw, str) and 0 < len(raw) <= 240
+            and not raw.startswith("/") and all(not c.isspace() and c.isprintable() and c != "\\" for c in raw)
+            and all(part not in {"", ".", "..", ".git", ".github"} for part in raw.split("/")))
+
+def workspace_evidence(work, head, allowed):
+    require(not git(work, "diff", "--cached", "--name-only", "-z"))
+    require(not git(work, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"))
+    changed = git(work, "diff", "--name-only", "--no-renames", "-z", head)
+    untracked = git(work, "ls-files", "--others", "--exclude-standard", "-z")
+    paths = sorted(set(changed.split("\0") + untracked.split("\0")) - {""})
+    require(len(paths) <= 100)
+    digest = hashlib.sha256(head.encode() + b"\0")
+    total = 0
+    for name in paths:
+        require(safe_scope_path(name) and any(name == entry or name.startswith(entry + "/") for entry in allowed))
+        path = work / name
+        require(path.resolve() == path)
+        digest.update(name.encode() + b"\0")
+        if path.exists():
+            require(path.is_file())
+            with path.open("rb") as reader:
+                content = reader.read(MAX_OUTPUT - total + 1)
+            total += len(content)
+            require(total <= MAX_OUTPUT)
+            digest.update(str(path.stat().st_mode & 0o777).encode() + b"\0")
+            digest.update(len(content).to_bytes(8, "big") + content)
+        else:
+            digest.update(b"DELETED\0")
+    return len(paths), digest.hexdigest()
 
 def main(argv):
     require(len(argv) == 7)
@@ -112,13 +160,18 @@ def main(argv):
     require(all(re.fullmatch(r"[0-9a-f-]{36}", s) for s in (run_id, nonce)))
     require(task in ("1","2") and attempt in ("1","2") and 0 < len(prompt) <= 3500)
     cfg = json.loads((ROOT / "relay-config.json").read_text())
-    require(set(cfg) == {"repository","branch","workspace","codex","test_argv","ack_isolated_workspace"})
+    require(set(cfg) == {"repository","branch","workspace","codex","test_argv","allowed_paths","ack_isolated_workspace"})
     require(cfg["ack_isolated_workspace"] is True and cfg["repository"] == repo and cfg["branch"] == branch)
     work = Path(cfg["workspace"]).resolve(strict=True)
     codex = Path(cfg["codex"]).resolve(strict=True)
     require(work.is_dir() and work != Path.home() and codex.is_file() and os.access(codex,os.X_OK))
     tests = cfg["test_argv"]
     require(isinstance(tests,list) and 1 <= len(tests) <= 16 and all(isinstance(x,str) and 0 < len(x) <= 300 for x in tests))
+    runner = Path(tests[0]).resolve(strict=True)
+    require(Path(tests[0]).is_absolute() and runner.is_file() and os.access(runner, os.X_OK)
+            and not runner.is_relative_to(work))
+    allowed = cfg["allowed_paths"]
+    require(isinstance(allowed, list) and 0 < len(allowed) <= 20 and all(safe_scope_path(x) for x in allowed))
     with (ROOT / "relay.lock").open("a+") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
         def scope():
@@ -127,6 +180,8 @@ def main(argv):
             require(git(work,"remote","get-url","origin") in (f"https://github.com/{repo}.git",f"https://github.com/{repo}",f"git@github.com:{repo}.git"))
             return git(work,"rev-parse","HEAD")
         head = scope()
+        require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", head))
+        before = workspace_evidence(work, head, allowed)
         version_exit, version = run([str(codex),"--version"],work,10)
         version = version.strip()
         require(version_exit == 0 and version in ("codex-cli 0.172.0-alpha.2","codex-cli 0.177.4"))
@@ -141,7 +196,8 @@ def main(argv):
                    "-c",'shell_environment_policy.inherit="none"']
         if version == "codex-cli 0.177.4":
             command.append("--strict-config")
-        code, output = run(command+["-"],work,150,prompt.encode())
+        scope_notice = "\nOwner-approved file or directory paths: " + json.dumps(allowed) + "."
+        code, output = run(command+["-"],work,150,(prompt + scope_notice).encode())
         require(code == 0 and scope() == head)
         events = [json.loads(line) for line in output.splitlines() if line.strip()]
         require(events and events[-1].get("type") == "turn.completed"
@@ -159,10 +215,17 @@ def main(argv):
                 type(reply["task"]) is int and reply["task"] == int(task) and
                 type(reply["attempt"]) is int and reply["attempt"] == int(attempt))
         require(reply["decision"] in ("RESULT","BLOCK") and isinstance(reply["detail"],str) and 0 < len(reply["detail"]) <= 500)
+        evidence = workspace_evidence(work, head, allowed)
         if reply["decision"] == "RESULT":
-            status,_ = run(tests,work,40)
-            require(scope() == head)
+            require(evidence[0] > 0 and evidence != before)
+            with tempfile.TemporaryDirectory(prefix="test-", dir=ROOT) as tmp:
+                clean_env = {"PATH": os.pathsep.join([str(runner.parent), TERMUX_BIN, os.defpath]), "HOME": tmp, "TMPDIR": tmp,
+                             "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+                status,_ = run([str(runner), *tests[1:]],work,40,env=clean_env)
+            require(scope() == head and workspace_evidence(work, head, allowed) == evidence)
             reply["tests"] = "PASSED" if status == 0 else "FAILED"
+            reply["evidence"] = {"base": head, "digest": evidence[1], "changedFiles": evidence[0], "testExit": status}
+            record_result(ROOT / "relay-results", nonce, {"run": run_id, "task": int(task), "attempt": int(attempt), **reply["evidence"]})
         else:
             reply["tests"] = "UNKNOWN"
         print(json.dumps(reply,ensure_ascii=False,separators=(",",":")))

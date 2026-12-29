@@ -319,12 +319,14 @@ class MobileAgentService : AccessibilityService() {
             }
             job = scope.launch {
                 val loop = AutomaticUiRelay(config)
+                var termuxEvidence: TermuxEvidence? = null
                 try {
                     while (loop.terminal == null) {
                         while (paused) { check(live()); delay(300) }
                         check(live() && relay === config)
                         val next = loop.next(); req = next; calls++
-                        render("${next.role.name} · task ${next.task} · attempt ${next.attempt}")
+                        val evidenceLabel = termuxEvidence?.let { "\nTermux ${it.changedFiles} changed files · tests ${it.testExit} · ${it.digest.take(12)}" }.orEmpty()
+                        render("${next.role.name} · task ${next.task} · attempt ${next.attempt}$evidenceLabel")
                         var dispatch = next
                         if (config.apiPlanning && next.role == RelayRole.DEVELOPER) {
                             record("DISPATCH_INTENT", next)
@@ -350,7 +352,8 @@ class MobileAgentService : AccessibilityService() {
                             exchange(endpoint,dispatch)
                         }
                         check(live() && relay === config)
-                        loop.accept(next,answer)
+                        val accepted = loop.accept(next,answer)
+                        if (next.role == RelayRole.DEVELOPER) termuxEvidence = accepted.termuxEvidence
                         record("REPLY_ACCEPTED",next)
                     }
                     record("AI_REPORTED_TERMINAL",req)

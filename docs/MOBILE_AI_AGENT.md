@@ -117,7 +117,8 @@ paths are illustrative only):
   "branch": "feat/relay-test",
   "workspace": "/data/data/com.termux/files/home/disposable-repo",
   "codex": "/data/data/com.termux/files/usr/bin/codex",
-  "test_argv": ["python", "-m", "unittest"],
+  "test_argv": ["/data/data/com.termux/files/usr/bin/python", "-m", "unittest"],
+  "allowed_paths": ["app/src", "tests"],
   "ack_isolated_workspace": true
 }
 ```
@@ -125,7 +126,7 @@ paths are illustrative only):
 Use an isolated clone with no production data, push capability, signing keys or
 unrelated secrets. Verify the supported Codex workspace-write sandbox and
 existing authorized CLI login yourself; the wrapper never logs in or reads
-credentials. Owner-controlled test argv is executed without a shell.
+credentials. Configure the reviewed test executable by absolute path outside the clone. It runs without a shell with a fresh HOME and minimal environment. Termux still needs owner-verified native filesystem and network isolation for the test process. Existing configurations need an explicit `allowed_paths` list before using the updated wrapper.
 Termux's documented RUN_COMMAND permission and explicit allow-external-apps
 setting are required; do not enable for untrusted apps. AgentSetu requests
 permission only in this optional branch/build. Android may block background
@@ -133,7 +134,7 @@ service starts; refusal/timeout stops rather than falling back to shell/UI.
 The wrapper verifies Git repo root, origin, branch and unchanged HEAD, reserves
 a nonce on disk (no duplicate dispatch), runs bounded Codex exec JSON, checks
 terminal event and identities, executes approved test argv, and replaces the
-model test claim with actual exit status. No push/merge/deploy by wrapper.
+model test claim with actual exit status. It rejects ignored, staged, and out-of-scope changes. The Termux-only callback carries the base commit, changed-file count, fingerprint and test exit code. The Android app requires that evidence to accept a Termux result. After an interruption, the owner can inspect the corresponding record in `~/.agentsetu/relay-results/` by nonce. No push/merge/deploy by wrapper.
 Termux callbacks must have successful status and non-truncated stdout; only
 bounded structured output is returned. Process timeout is local; descendant
 process or provider cancellation is not guaranteed. STOP requires inspecting

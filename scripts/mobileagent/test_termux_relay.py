@@ -83,14 +83,19 @@ assert 'approval_policy="never"' in sys.argv
 assert "sandbox_workspace_write.network_access=false" in sys.argv
 if os.environ.get("FIXTURE_CODEX_VERSION","codex-cli 0.177.4") == "codex-cli 0.177.4":
     assert "--strict-config" in sys.argv
-reply=json.loads(sys.stdin.read())
+reply=json.loads(sys.stdin.read().split("\\nOwner-approved file or directory paths:")[0])
+path = os.environ.get("FIXTURE_CHANGE_PATH", "approved.txt")
+if path:
+    with open(path, "a") as changed:
+        changed.write("fixture change\\n")
 print(json.dumps({"type":"item.completed","item":{"type":"agent_message","phase":"commentary","text":"fixture"}}))
 print(json.dumps({"type":"item.completed","item":{"type":"agent_message","phase":"final_answer","text":json.dumps(reply)}}))
 print(json.dumps({"type":"turn.completed"}))
 ''')
         self.codex.chmod(0o700)
         self.config = {"repository":"demo/repo","branch":"feat/test","workspace":str(self.work),
-                       "codex":str(self.codex),"test_argv":[sys.executable,"-c","raise SystemExit(0)"],"ack_isolated_workspace":True}
+                       "codex":str(self.codex),"test_argv":[sys.executable,"-c","raise SystemExit(0)"],
+                       "allowed_paths":["approved.txt"], "ack_isolated_workspace":True}
         self.run_id,self.nonce = str(uuid.uuid4()),str(uuid.uuid4())
         self.reply = {"run":self.run_id,"nonce":self.nonce,"role":"DEVELOPER","task":1,"attempt":1,
                       "decision":"RESULT","detail":"Fixture result","tests":"UNKNOWN"}
@@ -100,13 +105,34 @@ print(json.dumps({"type":"turn.completed"}))
                                json.dumps(self.reply)],env=self.env,capture_output=True,text=True,timeout=15)
     def test_actual_fake_test_result_and_duplicate_block(self):
         r=self.call(); self.assertEqual(r.returncode,0,r.stderr)
-        self.assertEqual(json.loads(r.stdout)["tests"],"PASSED")
+        reply = json.loads(r.stdout)
+        self.assertEqual(reply["tests"], "PASSED")
+        self.assertEqual(reply["evidence"]["changedFiles"], 1)
+        self.assertEqual(reply["evidence"]["testExit"], 0)
+        self.assertRegex(reply["evidence"]["digest"], "^[0-9a-f]{64}$")
+        stored = json.loads((self.root / "relay-results" / (self.nonce + ".json")).read_text())
+        self.assertEqual(stored, {"run": self.run_id, "task": 1, "attempt": 1, **reply["evidence"]})
         self.assertNotEqual(self.call().returncode,0)
     def test_failed_test_overrides_model_claim(self):
         self.config["test_argv"]=[sys.executable,"-c","raise SystemExit(1)"]
         self.reply["tests"]="PASSED"
         r=self.call(); self.assertEqual(r.returncode,0,r.stderr)
         self.assertEqual(json.loads(r.stdout)["tests"],"FAILED")
+        self.assertEqual(json.loads(r.stdout)["evidence"]["testExit"], 1)
+    def test_rejects_outside_scope_and_no_change(self):
+        self.env["FIXTURE_CHANGE_PATH"] = "outside.txt"
+        self.assertNotEqual(self.call().returncode, 0)
+        (self.work / "outside.txt").unlink()
+        self.nonce = self.reply["nonce"] = str(uuid.uuid4())
+        self.env["FIXTURE_CHANGE_PATH"] = ""
+        self.assertNotEqual(self.call().returncode, 0)
+    def test_rejects_test_mutation_and_excludes_parent_environment(self):
+        self.config["test_argv"] = [sys.executable, "-c",
+                                   "import os,pathlib; assert 'FIXTURE_SECRET' not in os.environ; "
+                                   "pathlib.Path('approved.txt').write_text('changed by test')"]
+        self.env["FIXTURE_SECRET"] = "fixture"
+        result = self.call()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
     def test_unknown_cli_blocks_before_intent(self):
         self.env["FIXTURE_CODEX_VERSION"]="codex-cli 99.0.0"
         self.assertNotEqual(self.call().returncode,0)
