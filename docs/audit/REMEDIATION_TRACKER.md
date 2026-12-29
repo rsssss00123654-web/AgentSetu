@@ -4,7 +4,9 @@ Base commit 913b93bef07be763702861e72121bc6fc8a6be74. Audit findings are prelimi
 
 ## Handover evidence snapshot
 
-At branch commit 405b744, PR #24 was open and draft; these ten successful runs are the last completed full PR check set. Commit 1731307 is pushed, and its checks were queued at handover. Its ten applicable workflows completed successfully (run IDs 52459129671, 52459129673, 52459129676, 52459129695, 52459129703, 52459129711, 52459129713, 52459129715, 52459129756, 52459129794). Release jobs built unsigned candidates; signing, install and publication were skipped by the PR gate. A local Android JVM run on the current candidate sources recorded 2,084 passed and 1 skipped. Commit 1731307 adds GitHub artifact receipt and patch verification, Claude redirect refusal, and an OpenSSL sandbox runtime mount. The batch passed locally and awaits its queued CI checks.
+PR #24 was open and draft at the handover. All ten applicable PR workflows completed successfully on c6ebf2a: Phase 2 protocol fixtures (52595485444), Phase 4 release preflight (52595485399), AgentSetu runner contract (52595485451), Codex host fixture safety (52595485473), Phase 0 pinned upstream verification (52595485549), Mobile test preview (52595485411), Experimental mobile AI agent (52595485509), Stable AgentSetu release (52595485448), AgentSetu Core release (52595485537), and Phase 1 offline preview (52595485445). Signing, release installation and publication remain outside this unsigned PR evidence. Prior local Android JVM evidence: 2,084 passed and 1 skipped on the handover candidate. Commit 1731307 added artifact receipt/patch verification, Claude redirect refusal and an OpenSSL sandbox runtime mount.
+
+Next host-only batch: 767183fd08d6 adds the AS-38 bounded owner-local enrollment operation-intent journal; 72 local host tests passed (including six new regressions). Relevant CI at the new commit is pending. No new Android build, physical device, live provider, signing or publication verification was performed.
 
 Statuses refer to verified evidence. Physical and live claims provided by the owner are recorded as reported until tied to a build and test record.
 
@@ -568,15 +570,15 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Original problem and audit evidence: Host एक owner/device और in-memory enrollment रखता है। Session revoke pairing key नहीं हटाता। Host launch और external deployment की assurance bootstrap protection, trusted TLS और owner configuration पर निर्भर है। [scripts/host/device_auth.py:74](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/device_auth.py#L74) [scripts/host/device_auth.py:106](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/device_auth.py#L106) [scripts/host/agentsetu_host.py:466](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L466) [scripts/host/agentsetu_host.py:504](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L504)
 - Proposed remediation: Documented key rollover और unpair UI, durable enrollment तथा operations का sanitized audit trail दें।
 - Verification required: Code + Device
-- Current source verification: Audited commit matches current main. Further investigation pending.
+- Current source verification: Owner-local enrollment and authorized lifecycle operation intents now persist in the host private state directory.
 - Root cause: Investigation pending.
-- Solution and changed files: Host retains the enrolled key across restarts, retains session-only revocation, and requires the old public-key fingerprint for local replacement.
-- Commit: 6fec10e.
-- Regression tests and results: 66 host tests passed locally.
-- CI evidence: Host fixture run 52415355993 passed.
+- Solution and changed files: Host retains the enrolled key across restarts, retains session-only revocation and requires the old public-key fingerprint for local replacement. enrollment_audit.py adds atomic mode-0600 storage retaining the most recent 256 operation intents, with strict schema and byte bounds; device_auth.py records authorized enroll/recover/renew/revoke/clear operations before mutation. Failed writes block pairing/renewal/clearing; revocation still invalidates the bearer. The journal contains only sequence, time, operation and public-key fingerprint, not credentials or request bodies.
+- Commit: 6fec10e, 767183fd08d6.
+- Regression tests and results: 72 host tests passed locally (python3 -m unittest discover -s scripts/host -v); six added regressions cover authorization-only intents, rotation, restart, unsafe/corrupt files, staging failure and safe revocation on audit failure.
+- CI evidence: Host fixture run 52595485473 passed on c6ebf2a; new host audit batch CI pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Device rotation walkthrough, enrollment UI and sanitized operation audit trail remain.
+- Remaining blocker: Device rotation walkthrough, enrollment UI and physical acceptance remain. The local journal is bounded, not tamper-proof, and records authorized intent rather than proving mutation completion.
 
 ## AS-39 — Medium
 
