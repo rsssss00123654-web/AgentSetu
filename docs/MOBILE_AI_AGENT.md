@@ -87,13 +87,16 @@ adapter. Use the separately prepared CLI wrapper below.
 The deterministic state machine binds each message to a random run and unique
 nonce, role, task and attempt. It sends one prompt at a time; accepts only one
 complete non-editable JSON result matching the exact outstanding request, two
-stable observations and an idle composer, then plans/reviews/corrects.
-Up to 2 tasks, 2 attempts each, 12 messages, 15 minutes. Failed/unknown tests
-cannot be accepted; a model-reported final result is not independent proof.
+stable observations and an idle composer, then plans/reviews/corrects. A single complete ```json fenced result is also accepted, but split or ambiguous nodes are not assembled.
+Up to 2 tasks, 2 attempts each, 12 messages, 15 minutes. A conversation-only review
+is advisory: even PASSED/ACCEPT or CORRECT cannot advance to another developer
+dispatch. The owner must reconcile the prior run. Only the Termux path with
+a complete authorized patch and digest-bound review can advance automatically.
+Failed/unknown tests cannot be accepted; a model-reported final result is not independent proof.
 Exact app/window/node/readback checks precede Send. Only a labelled SEND
 control recognized by upstream RiskGuard is clicked. A local atomic receipt
 records intent before send; no automatic replay, no automatic restart after
-process loss. Pause waits at boundaries, STOP prevents further local sends,
+process loss. The previous terminal or explicitly reconciled marker is archived before a fresh start (last 32, only UUID/state metadata; no prompts, replies or goals). A corrupt archive blocks a new start; inspect and preserve the private state before owner-controlled repair. A read-only selector preview can check the configured anchor, composer, Send and busy states from the local overlay without inserting text or making a provider request. It does not establish remote account/workspace identity. Pause waits at boundaries, STOP prevents further local sends,
 not necessarily remote cancellation. Timeout, UI drift, stale/ambiguous or
 truncated results block the run. User explicitly inspects uncertainty before
 starting a fresh run. UI reports cannot prove actual test results, remote
@@ -134,7 +137,7 @@ service starts; refusal/timeout stops rather than falling back to shell/UI.
 The wrapper verifies Git repo root, origin, branch and unchanged HEAD, reserves
 a nonce on disk (no duplicate dispatch), runs bounded Codex exec JSON, checks
 terminal event and identities, executes approved test argv, and replaces the
-model test claim with actual exit status. It rejects ignored, staged, and out-of-scope changes. The Termux-only callback carries the base commit, changed-file count, fingerprint and test exit code. The Android app requires that evidence to accept a Termux result. After an interruption, the owner can inspect the corresponding record in `~/.agentsetu/relay-results/` by nonce. No push/merge/deploy by wrapper.
+model test claim with actual exit status. It rejects ignored, staged, and out-of-scope changes. The Termux-only callback carries the verified repository and branch, base commit, changed-file count, fingerprint, test exit code and a complete small textual patch when it fits (800 UTF-8 bytes, bounded callback). A binary, large or unreadable patch is omitted, never truncated and treated as complete. The app requires the scope-bound receipt, a consistent base and distinct digest across developer turns; only after separate owner consent to share a complete patch and a reviewer response echoing the exact receipt digest can another developer task proceed. Otherwise the advisory review ends the run and requires owner reconciliation. The owner must use a disposable non-sensitive repository. After an interruption, the owner can inspect the corresponding metadata-only record in `~/.agentsetu/relay-results/` by nonce, without the patch or model report. Update the Android app and wrapper together; older receipt formats fail closed. No push/merge/deploy by wrapper.
 Termux callbacks must have successful status and non-truncated stdout; only
 bounded structured output is returned. Process timeout is local; descendant
 process or provider cancellation is not guaranteed. STOP requires inspecting
@@ -166,3 +169,19 @@ The existing Termux external-command permission remains Mobile Agent-only.
 
 
 Native permission routing samples the connected accessibility service and current Termux command permission again at the start/dispatch boundary; permission changes invalidate draft consent and the service watchdog prevents further actions. Android's permission dialog and settings remain owner-operated. Revocation or STOP cannot guarantee cancellation of an already-dispatched external process. Physical-device acceptance remains required.
+
+
+### Local setup and supervised prompt privacy
+
+The automatic setup screen explicitly saves/restores only encrypted repository,
+feature branch and route choices. Restoring clears the goal, conversation identity,
+patch-sharing opt-in and execution consent; re-enter those values for every new
+authorization. The setup can be cleared. Main route/form labels are localized in
+English, Hindi, Arabic and Korean. The rest of the diagnostics and real small-screen,
+IME and TalkBack behavior still require device acceptance.
+For supervised mobile actions, provider prompts contain node indices, supported
+action types and an exact allowlist of generic control names only. Arbitrary
+clickable labels, editable values, resource IDs and passive labels are withheld;
+the owner sees the actual local action proposal before approval. This does not
+establish blanket privacy for the distinct explicitly authorized automatic
+conversation/Termux relay or for the user-entered goal.

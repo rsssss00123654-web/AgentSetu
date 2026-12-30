@@ -18,6 +18,7 @@ ROOT = Path.home() / ".agentsetu"
 MAX_OUTPUT = 2_000_000
 IO_CHUNK = 16_384
 MAX_INTENTS = 1000
+MAX_REVIEW_PATCH = 800
 TERMUX_BIN = "/data/data/com.termux/files/usr/bin"
 
 def require(ok):
@@ -127,7 +128,12 @@ def git(work, *args):
 def safe_scope_path(raw):
     return (isinstance(raw, str) and 0 < len(raw) <= 240
             and not raw.startswith("/") and all(not c.isspace() and c.isprintable() and c != "\\" for c in raw)
-            and all(part not in {"", ".", "..", ".git", ".github"} for part in raw.split("/")))
+            and all(part.lower() not in {"", ".", "..", ".git", ".github", ".codex", ".ssh",
+                                         ".gnupg", ".env", "credentials.json", "auth.json",
+                                         "keystore.properties", "local.properties"}
+                    and not part.lower().startswith(".env.")
+                    and not part.lower().endswith((".jks", ".keystore", ".p12", ".pfx", ".pem", ".key"))
+                    for part in raw.split("/")))
 
 def workspace_evidence(work, head, allowed):
     require(not git(work, "diff", "--cached", "--name-only", "-z"))
@@ -155,6 +161,33 @@ def workspace_evidence(work, head, allowed):
             digest.update(b"DELETED\0")
     return len(paths), digest.hexdigest()
 
+def review_patch(work, head):
+    """Return a complete small text Git patch, or an empty owner-review signal."""
+    command = ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+               "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+               "--no-relative", "--ignore-submodules=none", "--full-index"]
+    try:
+        exit_code, patch = run(command + [head, "--"], work, 10)
+        require(exit_code == 0)
+        if len(patch.encode()) > MAX_REVIEW_PATCH:
+            return ""
+        for path in git(work, "ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+            if not path:
+                continue
+            require(safe_scope_path(path))
+            exit_code, addition = run(command + ["--no-index", "--", "/dev/null", path], work, 10)
+            require(exit_code == 1 and addition)
+            patch += addition
+            if len(patch.encode()) > MAX_REVIEW_PATCH:
+                return ""
+        if not patch or "\0" in patch or "Binary files " in patch or "GIT binary patch" in patch:
+            return ""
+        return patch
+    except (ValueError, UnicodeError, subprocess.TimeoutExpired, OSError):
+        # A missing/large/unreadable patch cannot authorize another task.
+        return ""
+
+
 def main(argv):
     require(len(argv) == 7)
     repo, branch, run_id, nonce, task, attempt, prompt = argv
@@ -180,7 +213,9 @@ def main(argv):
         def scope():
             require(Path(git(work,"rev-parse","--show-toplevel")).resolve() == work)
             require(git(work,"branch","--show-current") == branch)
-            require(git(work,"remote","get-url","origin") in (f"https://github.com/{repo}.git",f"https://github.com/{repo}",f"git@github.com:{repo}.git"))
+            expected = (f"https://github.com/{repo}.git", f"https://github.com/{repo}", f"git@github.com:{repo}.git")
+            for args in (("--all",), ("--push", "--all")):
+                require(git(work, "remote", "get-url", *args, "origin") in expected)
             return git(work,"rev-parse","HEAD")
         head = scope()
         require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", head))
@@ -227,8 +262,16 @@ def main(argv):
                 status,_ = run([str(runner), *tests[1:]],work,40,env=clean_env)
             require(scope() == head and workspace_evidence(work, head, allowed) == evidence)
             reply["tests"] = "PASSED" if status == 0 else "FAILED"
-            reply["evidence"] = {"base": head, "digest": evidence[1], "changedFiles": evidence[0], "testExit": status}
-            record_result(ROOT / "relay-results", nonce, {"run": run_id, "task": int(task), "attempt": int(attempt), **reply["evidence"]})
+            receipt = {"repository": repo, "branch": branch, "base": head, "digest": evidence[1],
+                       "changedFiles": evidence[0], "testExit": status}
+            patch = review_patch(work, head)
+            require(scope() == head and workspace_evidence(work, head, allowed) == evidence)
+            reply["evidence"] = {**receipt, "patch": patch}
+            # Match Android's bounded callback. Never truncate a patch and present it as complete.
+            if len(json.dumps(reply, ensure_ascii=False, separators=(",", ":")).encode()) > 1950:
+                reply["evidence"]["patch"] = ""
+            # Persist identity and test evidence, not the patch or model report.
+            record_result(ROOT / "relay-results", nonce, {"run": run_id, "task": int(task), "attempt": int(attempt), **receipt})
         else:
             reply["tests"] = "UNKNOWN"
         print(json.dumps(reply,ensure_ascii=False,separators=(",",":")))

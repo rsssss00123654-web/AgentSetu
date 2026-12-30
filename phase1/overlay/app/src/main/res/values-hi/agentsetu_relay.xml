@@ -1,0 +1,30 @@
+<resources>
+    <string name="agentsetu_relay_back">वापस</string>
+    <string name="agentsetu_relay_title">स्वचालित योजना → विकास → समीक्षा</string>
+    <string name="agentsetu_relay_repo">रिपॉजिटरी मालिक/नाम</string>
+    <string name="agentsetu_relay_branch">फीचर ब्रांच</string>
+    <string name="agentsetu_relay_goal">प्रोजेक्ट का लक्ष्य</string>
+    <string name="agentsetu_relay_save">सेटअप सहेजें</string>
+    <string name="agentsetu_relay_restore">सेटअप वापस लाएँ</string>
+    <string name="agentsetu_relay_clear">सहेजा सेटअप हटाएँ</string>
+    <string name="agentsetu_relay_planner">योजनाकार / समीक्षक</string>
+    <string name="agentsetu_relay_existing">मौजूदा ChatGPT बातचीत</string>
+    <string name="agentsetu_relay_providers">सहेजे गए AI प्रदाता रूट</string>
+    <string name="agentsetu_relay_preview_planner">योजनाकार के चयनकर्ता जाँचें</string>
+    <string name="agentsetu_relay_preview_developer">डेवलपर के चयनकर्ता जाँचें</string>
+    <string name="agentsetu_relay_executor">कोड चलाने का माध्यम</string>
+    <string name="agentsetu_relay_codex">ChatGPT Codex बातचीत</string>
+    <string name="agentsetu_relay_termux">Termux Codex · निश्चित CLI रैपर</string>
+    <string name="agentsetu_relay_app">ऐप पैकेज</string>
+    <string name="agentsetu_relay_link">सटीक chatgpt.com बातचीत URL (यदि समर्थित)</string>
+    <string name="agentsetu_relay_anchor">अलग पहचान वाला दृश्य लेबल / बातचीत का शीर्षक</string>
+    <string name="agentsetu_relay_input">खाली संदेश बॉक्स का सटीक लेबल या view ID</string>
+    <string name="agentsetu_relay_send">Send का सटीक लेबल या view ID</string>
+    <string name="agentsetu_relay_busy">Generating/Stop का सटीक लेबल</string>
+    <string name="agentsetu_relay_start">अनुमति देकर स्वचालित लूप शुरू करें</string>
+    <string name="agentsetu_relay_stop">रोकें (STOP)</string>
+    <string name="agentsetu_relay_reconcile">पिछले रन की जाँच स्वीकार करें</string>
+    <string name="agentsetu_relay_share_patch">चुने गए समीक्षक को पूरा छोटा Git patch भेजने दें। अन्यथा आपकी समीक्षा के लिए रुकें। निजी डेटा के लिए सक्षम न करें।</string>
+    <string name="agentsetu_relay_setup_disclosure">केवल एन्क्रिप्टेड रिपॉजिटरी, ब्रांच और रूट विकल्प सहेजें या वापस लाएँ। लक्ष्य, बातचीत की पहचान और अनुमति इस फॉर्म से नहीं सहेजी जाती।</string>
+    <string name="agentsetu_relay_consent">मैंने खाता और सटीक बातचीत जाँची है, इन संदेशों तथा अलग रिपॉजिटरी/ब्रांच की अनुमति दी है और पिछले अनिश्चित काम की जाँच की है। कोई गोपनीय या उत्पादन डेटा नहीं।</string>
+</resources>

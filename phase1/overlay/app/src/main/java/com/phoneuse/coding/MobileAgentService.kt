@@ -34,6 +34,7 @@ class MobileAgentService : AccessibilityService() {
     private var watchdog: Job? = null
     private var session: Session? = null
     private var relay: RelayConfig? = null
+    private var selectorPreview: RelayEndpoint? = null
     private var relayFinished = false
     private var relayJournal: AtomicFile? = null
     private var relayRunId: String? = null
@@ -74,7 +75,7 @@ class MobileAgentService : AccessibilityService() {
 
     internal fun start(s: Session, first: String): Boolean {
         if (NativePermissionRouter.blocked(NativeRoute.SUPERVISED_MOBILE, nativeState()) != null ||
-            job?.isCompleted == false || session != null || relay != null || first !in s.apps || s.apps.size !in 1..3 ||
+            job?.isCompleted == false || session != null || relay != null || selectorPreview != null || first !in s.apps || s.apps.size !in 1..3 ||
             s.apps.any { !MobileAgentPolicy.permittedPackage(it) || it == packageName } ||
             s.goal.length !in 1..MobileAgentPolicy.MAX_GOAL || MobileAgentPolicy.sensitive(s.goal)) return false
         session = s; deadline = SystemClock.elapsedRealtime() + 5 * 60_000; calls = 0
@@ -89,9 +90,9 @@ class MobileAgentService : AccessibilityService() {
         } catch (_: Exception) { stop(); false }
     }
 
-    private fun live(checkDeadline: Boolean = true): Boolean = (session != null || relay != null) &&
+    private fun live(checkDeadline: Boolean = true): Boolean = (session != null || relay != null || selectorPreview != null) &&
         NativePermissionRouter.blocked(if (relay?.developer == null && relay != null) NativeRoute.TERMUX_RELAY
-            else if (relay != null) NativeRoute.UI_RELAY else NativeRoute.SUPERVISED_MOBILE, nativeState()) == null &&
+            else if (relay != null || selectorPreview != null) NativeRoute.UI_RELAY else NativeRoute.SUPERVISED_MOBILE, nativeState()) == null &&
         (!checkDeadline || SystemClock.elapsedRealtime() < deadline) &&
         getSystemService(PowerManager::class.java)?.isInteractive == true &&
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
@@ -125,7 +126,7 @@ class MobileAgentService : AccessibilityService() {
         return root
     }
 
-    private fun allowedApps(): Set<String> = session?.apps ?: relay?.let { setOfNotNull(if (it.apiPlanning) null else it.planner.pkg, it.developer?.pkg) } ?: emptySet()
+    private fun allowedApps(): Set<String> = session?.apps ?: relay?.let { setOfNotNull(if (it.apiPlanning) null else it.planner.pkg, it.developer?.pkg) } ?: selectorPreview?.let { setOf(it.pkg) } ?: emptySet()
 
     private fun read(): PhoneView {
         check(live())
@@ -138,7 +139,7 @@ class MobileAgentService : AccessibilityService() {
             if (!n.isVisibleToUser) return
             check(!n.isPassword && n.packageName?.toString() == pkg)
             val label = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).distinct().joinToString(" · ")
-            check(label.length <= (if (relay != null) 4500 else MobileAgentPolicy.MAX_TEXT) && !MobileAgentPolicy.sensitive(label))
+            check(label.length <= (if (relay != null || selectorPreview != null) 4500 else MobileAgentPolicy.MAX_TEXT) && !MobileAgentPolicy.sensitive(label))
             val rect = Rect(); n.getBoundsInScreen(rect)
             if (label.isNotBlank() || n.isEditable || n.isScrollable)
                 nodes.add(PhoneNode(path, label, n.isClickable, n.isEditable, n.isScrollable, rect.flattenToString(), n.text?.toString().orEmpty(), n.isEnabled, n.isShowingHintText, n.viewIdResourceName.orEmpty()))
@@ -169,6 +170,10 @@ class MobileAgentService : AccessibilityService() {
             panel.addView(Button(this).apply { text = label; setOnClickListener { action() } })
         }
         button("STOP") { stop() }
+        if (selectorPreview != null) {
+            if (job?.isCompleted != false) button("Check configured selectors (read-only)") { inspectSelectorPreview() }
+            return
+        }
         if (relay != null) {
             if (!relayFinished) button(if (paused) "Resume automatic loop" else "Pause at next boundary") {
                 paused = !paused
@@ -184,6 +189,47 @@ class MobileAgentService : AccessibilityService() {
         if (!paused && pending != null) button("Approve this exact action") { executePending() }
         if (!paused && pending == null && job?.isCompleted != false && calls < MobileAgentPolicy.MAX_STEPS)
             button("Read selected screen and ask AI") { ask() }
+    }
+
+    internal fun startSelectorPreview(endpoint: RelayEndpoint): Boolean {
+        if (session != null || relay != null || selectorPreview != null || job?.isCompleted == false ||
+            instance !== this || endpoint.pkg == packageName) return false
+        return try {
+            endpoint.validate()
+            check(NativePermissionRouter.blocked(NativeRoute.UI_RELAY, nativeState()) == null)
+            selectorPreview = endpoint
+            deadline = SystemClock.elapsedRealtime() + 60_000
+            calls = 0
+            relayReadProbes = 0
+            relayReadTimeMs = 0L
+            restrictEvents(setOf(endpoint.pkg))
+            render("Read-only selector preview. Open the configured conversation manually, then check. No text entry, Send or AI request.")
+            watchdog = scope.launch {
+                while (isActive) { delay(500); if (!live()) { stop(); break } }
+            }
+            true
+        } catch (_: Exception) { stop(); false }
+    }
+
+    private fun inspectSelectorPreview() {
+        val endpoint = selectorPreview ?: return
+        if (!live() || job?.isCompleted == false) return
+        val work = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                render("Checking selected destination locally…")
+                val view = checkedRead()
+                check(selectorPreview === endpoint)
+                val status = previewRelaySelectors(view, endpoint).summary()
+                if (job === coroutineContext[Job]) job = null
+                render(status)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                if (job === coroutineContext[Job]) job = null
+                if (selectorPreview === endpoint) render("Preview blocked: wrong app, unreadable or protected screen. No action or request sent.")
+            } finally { if (job === coroutineContext[Job]) job = null }
+        }
+        job = work
+        work.start()
     }
 
     private fun ask() {
@@ -253,18 +299,20 @@ class MobileAgentService : AccessibilityService() {
         }
     }
 
-    private fun readRelayMarker(): String? {
-        val journal = AtomicFile(File(filesDir, "agentsetu-ui-relay-state"))
+    private fun readRelayMarker(): String? =
+        readBoundedRelayFile(AtomicFile(File(filesDir, "agentsetu-ui-relay-state")), 1024)
+
+    private fun readBoundedRelayFile(journal: AtomicFile, limit: Int): String? {
         return try {
             journal.openRead().use { input ->
-                val bounded = ByteArray(1025)
+                val bounded = ByteArray(limit + 1)
                 var size = 0
                 while (size < bounded.size) {
                     val count = input.read(bounded, size, bounded.size - size)
                     if (count < 0) break
                     size += count
                 }
-                if (size > 1024) "" else bounded.decodeToString(endIndex = size, throwOnInvalidSequence = true)
+                if (size > limit) "" else bounded.decodeToString(endIndex = size, throwOnInvalidSequence = true)
             }
         } catch (_: java.io.FileNotFoundException) {
             if (journal.baseFile.exists()) "" else null
@@ -273,13 +321,33 @@ class MobileAgentService : AccessibilityService() {
         }
     }
 
+    private fun relayHistoryFile() = AtomicFile(File(filesDir, "agentsetu-ui-relay-history"))
+
+    private fun loadRelayHistory(): List<String> {
+        val raw = readBoundedRelayFile(relayHistoryFile(), 8192) ?: return emptyList()
+        val entries = raw.split('\n')
+        require(entries.size in 1..MAX_RELAY_HISTORY && entries.all { !relayRequiresRecovery(it) })
+        return entries
+    }
+
+    private fun archivePriorRelay() {
+        val history = loadRelayHistory()
+        val marker = readRelayMarker() ?: return
+        val updated = appendRelayHistory(history, marker)
+        if (updated != history) writeRelayMarker(relayHistoryFile(), updated.joinToString("\n"))
+    }
+
+    // Only previously validated states and UUIDs are returned; no goals, prompts or replies.
+    internal fun recentRelayHistory(): List<String>? =
+        runCatching { loadRelayHistory().takeLast(3).asReversed() }.getOrNull()
+
     internal fun pendingRelayRecovery(): Boolean = relay == null && relayRecoveryPending
 
     internal fun pendingRelayRecoveryIds(): List<String> =
         if (relay != null) emptyList() else readRelayMarker()?.takeIf(::relayRequiresRecovery)?.let(::relayRecoveryIds).orEmpty()
 
     internal fun acknowledgeRelayRecovery(): Boolean {
-        if (relay != null || job?.isCompleted == false) return false
+        if (relay != null || selectorPreview != null || job?.isCompleted == false) return false
         val marker = readRelayMarker()?.takeIf(::relayRequiresRecovery) ?: return false
         return try {
             writeRelayMarker(AtomicFile(File(filesDir, "agentsetu-ui-relay-state")), reconciledRelayMarker(marker))
@@ -306,7 +374,7 @@ class MobileAgentService : AccessibilityService() {
     }
 
     internal fun startAutomatic(config: RelayConfig, apiAdvice: (suspend (RelayRequest) -> String)? = null): Boolean {
-        if (session != null || relay != null || job?.isCompleted == false) return false
+        if (session != null || relay != null || selectorPreview != null || job?.isCompleted == false) return false
         relayRecoveryPending = readRelayMarker()?.let(::relayRequiresRecovery) == true
         if (pendingRelayRecovery()) return false
         return try {
@@ -315,6 +383,9 @@ class MobileAgentService : AccessibilityService() {
             check(!config.apiPlanning || apiAdvice != null)
             val route = if (config.developer == null) NativeRoute.TERMUX_RELAY else NativeRoute.UI_RELAY
             check(NativePermissionRouter.blocked(route, nativeState()) == null)
+            // Archive before overwriting the last safe marker. A crash between these
+            // writes leaves the previous marker intact; archive retry is idempotent.
+            archivePriorRelay()
             relay = config; relayFinished = false; paused = false; calls = 0
             relayReadProbes = 0; relayReadTimeMs = 0L
             deadline = SystemClock.elapsedRealtime() + 15 * 60_000
@@ -379,7 +450,7 @@ class MobileAgentService : AccessibilityService() {
                         if (next.role == RelayRole.DEVELOPER) termuxEvidence = accepted.termuxEvidence
                         record("REPLY_ACCEPTED",next)
                     }
-                    record("AI_REPORTED_TERMINAL",req)
+                    record(if (loop.ownerReviewRequired) "OWNER_REVIEW_REQUIRED" else "AI_REPORTED_TERMINAL", req)
                     relayFinished = true
                     render(checkNotNull(loop.terminal))
                 } catch (e: TimeoutCancellationException) {
@@ -492,7 +563,7 @@ class MobileAgentService : AccessibilityService() {
         job?.cancel(); watchdog?.cancel(); watchdog = null
         val wasRelaying = relay != null
         if (relay != null && !relayFinished) runCatching { record("STOPPED_OUTCOME_UNCONFIRMED", lastRelayRequest) }
-        session = null; relay = null; relayFinished = false; relayJournal = null
+        session = null; relay = null; selectorPreview = null; relayFinished = false; relayJournal = null
         if (wasRelaying) relayRecoveryPending = readRelayMarker()?.let(::relayRequiresRecovery) == true
         lastRelayRequest = null; relayRunId = null
         pending = null; buffer = null; paused = false; previous = "none"

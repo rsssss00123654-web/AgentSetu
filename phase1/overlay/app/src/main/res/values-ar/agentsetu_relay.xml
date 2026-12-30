@@ -1,0 +1,30 @@
+<resources>
+    <string name="agentsetu_relay_back">رجوع</string>
+    <string name="agentsetu_relay_title">المخطط ← المطور ← المراجع التلقائي</string>
+    <string name="agentsetu_relay_repo">مالك المستودع/الاسم</string>
+    <string name="agentsetu_relay_branch">فرع الميزة</string>
+    <string name="agentsetu_relay_goal">هدف المشروع</string>
+    <string name="agentsetu_relay_save">حفظ الإعداد</string>
+    <string name="agentsetu_relay_restore">استعادة الإعداد</string>
+    <string name="agentsetu_relay_clear">مسح الإعداد المحفوظ</string>
+    <string name="agentsetu_relay_planner">المخطط / المراجع</string>
+    <string name="agentsetu_relay_existing">محادثة ChatGPT الحالية</string>
+    <string name="agentsetu_relay_providers">مسارات مزودي الذكاء الاصطناعي المحفوظة</string>
+    <string name="agentsetu_relay_preview_planner">معاينة محددات المخطط</string>
+    <string name="agentsetu_relay_preview_developer">معاينة محددات المطور</string>
+    <string name="agentsetu_relay_executor">منفذ التطوير</string>
+    <string name="agentsetu_relay_codex">محادثة ChatGPT Codex</string>
+    <string name="agentsetu_relay_termux">Termux Codex · غلاف CLI ثابت</string>
+    <string name="agentsetu_relay_app">حزمة التطبيق</string>
+    <string name="agentsetu_relay_link">عنوان محادثة chatgpt.com الدقيق (إذا كان مدعوماً)</string>
+    <string name="agentsetu_relay_anchor">تسمية الهوية الظاهرة الفريدة / عنوان المحادثة</string>
+    <string name="agentsetu_relay_input">تسمية محرر فارغ أو معرّف العرض بدقة</string>
+    <string name="agentsetu_relay_send">تسمية الإرسال الدقيقة أو معرّف العرض</string>
+    <string name="agentsetu_relay_busy">تسمية الإنشاء/الإيقاف الدقيقة</string>
+    <string name="agentsetu_relay_start">التصريح وبدء الحلقة التلقائية</string>
+    <string name="agentsetu_relay_stop">إيقاف</string>
+    <string name="agentsetu_relay_reconcile">تأكيد مراجعة التشغيل السابق</string>
+    <string name="agentsetu_relay_share_patch">السماح بمشاركة تصحيح Git صغير وكامل مع المراجع المحدد. وإلا توقف للمراجعة. لا تفعّل للبيانات الخاصة.</string>
+    <string name="agentsetu_relay_setup_disclosure">احفظ أو استعد خيارات المستودع والفرع والمسار المشفرة فقط. لا يحفظ هذا النموذج الهدف أو معرّفات المحادثة أو الموافقات.</string>
+    <string name="agentsetu_relay_consent">تحققت من الحساب والمحادثات المحددة وأذنت بالإرسال والمستودع والفرع المعزولين وراجعت أي عملية سابقة غير مؤكدة. لا أسرار أو بيانات إنتاج.</string>
+</resources>

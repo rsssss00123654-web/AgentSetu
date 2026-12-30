@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,7 @@ private suspend fun requestPhoneStep(settings: ProviderSettings, profile: Provid
 @Composable
 internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPlanSession, onBack: () -> Unit) {
     val context = LocalContext.current
-    var automatic by remember { mutableStateOf(false) }
+    var automatic by rememberSaveable { mutableStateOf(false) }
     var settings by remember { mutableStateOf<ProviderSettings?>(null) }
     var profileId by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptyList<String>()) }
@@ -79,7 +80,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         Text("Mobile AI agent · Experimental", style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(enabled = accessDisclosure, onClick = { automatic = true }) { Text("Automatic ChatGPT / Codex / Termux loop") }
         Text("Choose up to three apps, including ChatGPT or Termux if installed. Only visible accessible text is used; open the intended conversation/workspace yourself. Each model request and action requires a tap. No guaranteed access to all apps, no automatic merge or deployment.")
-        Text("Accessibility can read visible text and operate controls in selected apps. During an authorized task, bounded screen text can be sent to the selected AI or relayed to a selected conversation. Existing editable field contents are withheld from manual AI prompts. Screenshots are used only to check OS capture restrictions and discarded; no pixels are sent. Never select banking, password or private court-record screens. Use STOP to end local operations; remote requests may continue.")
+        Text("Accessibility can read visible text and operate controls in selected apps. During an authorized task, bounded screen text can be sent to the selected AI or relayed to a selected conversation. Manual AI prompts send only control types and fixed generic control names; existing editable text and other labels are withheld. Screenshots are used only to check OS capture restrictions and discarded; no pixels are sent. Never select banking, password or private court-record screens. Use STOP to end local operations; remote requests may continue.")
         Row {
             Checkbox(accessDisclosure, onCheckedChange = { accessDisclosure = it; consent = false; if (!it) MobileAgentService.instance?.stop() })
             Text("I understand the accessibility data access and sharing described above.")
@@ -108,7 +109,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         } }
         Row {
             Checkbox(consent, onCheckedChange = { consent = it })
-            Text("I authorize sending bounded visible text from these apps and my goal to the selected AI. Usage may be billed; no hard billing cap. System speech may use its own service. Do not include secrets.")
+            Text("I authorize sending bounded control types, fixed generic control names and my goal to the selected AI. Usage may be billed; no hard billing cap. System speech may use its own service. Do not include secrets.")
         }
         Button(enabled = accessDisclosure && ready && consent && selected.isNotEmpty() && profileId.isNotBlank() && goal.isNotBlank(), onClick = {
             val saved = settings ?: return@Button

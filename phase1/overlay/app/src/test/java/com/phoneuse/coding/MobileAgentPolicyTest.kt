@@ -60,6 +60,20 @@ class MobileAgentPolicyTest {
         assertTrue(prompt.contains("2 [click ] Send"))
     }
 
+    @Test fun arbitraryClickableLabelsAreNeverForwardedEvenWithoutSecretKeywords() {
+        val changed = view.copy(nodes = listOf(
+            view.nodes[0].copy(label = "Ramesh Kumar 47 Civil Lines", rawText = "private value", viewId = "private/id"),
+            view.nodes[0].copy(label = "Send personal document"),
+            view.nodes[0].copy(label = "भेजें"),
+            PhoneNode(listOf(3), "private read-only item", false, false, false, "")
+        ))
+        val prompt = MobileAgentPolicy.prompt("Continue", changed, setOf(app), false, "none")
+        for (privateValue in listOf("Ramesh", "Civil Lines", "private value", "private/id", "personal document", "private read-only item"))
+            assertFalse(prompt.contains(privateValue))
+        assertTrue(prompt.contains("0 [click ] [control label withheld]"))
+        assertTrue(prompt.contains("2 [click ] भेजें"))
+        assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.COPY, 3), changed, setOf(app), null))
+    }
     @Test fun changedOrSensitiveScreenNotEquivalent() {
         val changed = view.copy(window=4)
         assertNotEquals(view, changed)

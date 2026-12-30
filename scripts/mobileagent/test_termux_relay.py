@@ -115,7 +115,12 @@ print(json.dumps({"type":"turn.completed"}))
         self.assertEqual(reply["evidence"]["testExit"], 0)
         self.assertRegex(reply["evidence"]["digest"], "^[0-9a-f]{64}$")
         stored = json.loads((self.root / "relay-results" / (self.nonce + ".json")).read_text())
-        self.assertEqual(stored, {"run": self.run_id, "task": 1, "attempt": 1, **reply["evidence"]})
+        self.assertEqual(stored, {"run": self.run_id, "task": 1, "attempt": 1,
+                                  **{k: v for k, v in reply["evidence"].items() if k != "patch"}})
+        self.assertEqual(reply["evidence"]["repository"], "demo/repo")
+        self.assertEqual(reply["evidence"]["branch"], "feat/test")
+        self.assertIn("+fixture change", reply["evidence"]["patch"])
+        self.assertNotIn("patch", stored)
         self.assertNotEqual(self.call().returncode,0)
 
     def test_crashes_reuse_result_staging_without_replaying_intents(self):
@@ -146,6 +151,21 @@ print(json.dumps({"type":"turn.completed"}))
         self.assertEqual(published.read_bytes(), original_result)
         for nonce in crashed_nonces:
             self.assertEqual((ledger / (nonce + ".intent")).read_text(), self.run_id + "\n")
+
+    def test_large_patch_is_not_truncated_and_identity_is_retained(self):
+        self.codex.write_text(self.codex.read_text().replace("fixture change\\n", "x" * 1000 + "\\n"))
+        result = self.call()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        receipt = json.loads(result.stdout)["evidence"]
+        self.assertEqual(receipt["patch"], "")
+        self.assertEqual(receipt["changedFiles"], 1)
+        self.assertRegex(receipt["digest"], "^[0-9a-f]{64}$")
+
+    def test_wrong_push_origin_refuses_before_intent(self):
+        subprocess.run(["git", "remote", "set-url", "--push", "origin", "https://github.com/wrong/repo.git"],
+                       cwd=self.work, env=self.env, check=True)
+        self.assertNotEqual(self.call().returncode, 0)
+        self.assertFalse((self.root / "relay-intents").exists())
 
     def test_failed_test_overrides_model_claim(self):
         self.config["test_argv"]=[sys.executable,"-c","raise SystemExit(1)"]

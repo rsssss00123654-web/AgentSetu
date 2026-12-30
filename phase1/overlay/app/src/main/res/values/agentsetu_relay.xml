@@ -1,0 +1,30 @@
+<resources>
+    <string name="agentsetu_relay_back">Back</string>
+    <string name="agentsetu_relay_title">Automatic Planner → Developer → Reviewer</string>
+    <string name="agentsetu_relay_repo">Repository owner/name</string>
+    <string name="agentsetu_relay_branch">Feature branch</string>
+    <string name="agentsetu_relay_goal">Project goal</string>
+    <string name="agentsetu_relay_save">Save setup</string>
+    <string name="agentsetu_relay_restore">Restore setup</string>
+    <string name="agentsetu_relay_clear">Clear saved setup</string>
+    <string name="agentsetu_relay_planner">Planner / Reviewer</string>
+    <string name="agentsetu_relay_existing">Existing ChatGPT conversation</string>
+    <string name="agentsetu_relay_providers">Saved AI provider routes</string>
+    <string name="agentsetu_relay_preview_planner">Preview planner selectors</string>
+    <string name="agentsetu_relay_preview_developer">Preview developer selectors</string>
+    <string name="agentsetu_relay_executor">Developer executor</string>
+    <string name="agentsetu_relay_codex">ChatGPT Codex conversation</string>
+    <string name="agentsetu_relay_termux">Termux Codex · fixed CLI wrapper</string>
+    <string name="agentsetu_relay_app">App package</string>
+    <string name="agentsetu_relay_link">Exact chatgpt.com conversation URL (if supported)</string>
+    <string name="agentsetu_relay_anchor">Unique visible identity label / conversation title</string>
+    <string name="agentsetu_relay_input">Exact empty composer label or view ID</string>
+    <string name="agentsetu_relay_send">Exact Send label or view ID</string>
+    <string name="agentsetu_relay_busy">Exact generating/Stop label</string>
+    <string name="agentsetu_relay_start">Authorize and start automatic loop</string>
+    <string name="agentsetu_relay_stop">STOP</string>
+    <string name="agentsetu_relay_reconcile">Acknowledge prior relay</string>
+    <string name="agentsetu_relay_share_patch">Allow sharing a complete small Git patch with the selected reviewer. Otherwise stop for your review. Do not enable for private data.</string>
+    <string name="agentsetu_relay_setup_disclosure">Save or restore the encrypted repository, branch and route choices only. Goal, conversation identifiers and approvals are never saved by this form.</string>
+    <string name="agentsetu_relay_consent">I verified the account and exact conversations, authorized these sends and the isolated repo/branch, and checked any previous uncertain operation. No secrets or production data.</string>
+</resources>
