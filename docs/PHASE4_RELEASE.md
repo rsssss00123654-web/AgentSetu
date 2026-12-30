@@ -33,6 +33,29 @@ python3 scripts/phase4/device_acceptance.py --owner-authorized-device SERIAL \
 
 Use `--variant core` with the distinct Core APK. The script checks the candidate signer against the independently supplied fingerprint, rejects emulators and non-ARM64 devices, and compares the actual installed base APK checksum to the candidate. It does not install, grant permissions, change Play Protect, open a provider session or collect account logs. The owner must exercise and truthfully attest each listed behavior; a failure or NOT_RUN produces INCOMPLETE. The resulting record distinguishes observed device facts from owner-attested outcomes and does not establish final security clearance. Keep it private or share only sanitized evidence.
 
+### Read-only relay safety observation
+
+With a separately authorized, already installed Mobile Agent candidate, open
+a clean synthetic relay setup (no real goal, credentials, conversations or
+provider accounts). Leave activation consent unchecked. Scroll until Start is
+visible while STOP remains fixed. On the owner's trusted machine, obtain a
+local UI dump only of this non-sensitive fixture. Then verify the exact variant
+and the selected language:
+
+```sh
+python3 scripts/release/check_execution_ui.py verify-blocked-relay \
+  io.github.rsssss00123654_web.agentsetu.mobileagent fixture-ui.xml --locale hi
+```
+
+Supported observation locales are `en`, `hi`, `ar`, `ko`. The checker
+rejects missing, duplicate, invalid-bounds and wrong-variant controls, checks
+disabled ancestors, refuses password surfaces and prints only a fixed result.
+Do not upload the raw UI tree; remove the local dump after verification.
+This is limited to one supplied UI tree, not proof that STOP cancels remote
+work, that permissions are revoked, that a signed candidate was installed or
+that authenticated device acceptance passed. Record the exact APK separately
+with the device acceptance helper above.
+
 ## Signing and eventual release
 
 Do not sign, upload a GitHub release or distribute the APK until the owner authorizes it and the release gate is passed. Use the project's own protected signing key (outside source and CI logs); follow the pinned Android Gradle release configuration only on a trusted machine. Verify a candidate signed APK using Android SDK `aapt` and `apksigner`, with the expected certificate fingerprint obtained independently from the trusted key:

@@ -1,5 +1,112 @@
 # AgentSetu — fresh verification report (release not cleared)
 
+**Audit date:** 2026-12-30 (IST). **PR:** [#24](https://github.com/rsssss00123654-web/AgentSetu/pull/24), draft, branch `feat/complete-audit-remediation`.
+**Latest reviewed Android/code commit:** `7cf4f550e3574d37e6da5de42440489b1fef7bba`. This report also covers subsequent offline relay UI observer, its tests and documentation in the same report commit. The original audit base is `913b93bef07be763702861e72121bc6fc8a6be74`. Git history and the earlier report below preserve prior evidence.
+
+This is a fresh **same-reviewer source/evidence re-audit**, not independent security testing, live acceptance or a merge/release approval. All 55 findings were reclassified against the current sources, added changes, historical evidence and the exact-head CI snapshot. No provider/account login, paid requests, real remote execution, device access, signing, publication, settings change or merge occurred.
+
+## Latest CI and corrections
+
+| Reviewed PR head | Observed checks | Disposition |
+| --- | --- | --- |
+| 519cc0e | Ten applicable workflows passed | Historical all-green baseline, not the new head |
+| 5a5918d | Host positive native benchmark fixture could not traverse reviewed helper directory; Android missing translations | Fixed private root staging and translated resource coverage; no suppressed lint |
+| 7a59f26 | Five successful: Phase 0 52731371970; Phase 2 52731371906; Phase 4 52731371926; host 52731371979; isolated runner 52731371887. Three failed: Phase 1 52731371797, mobiletest 52731371899, mobileagent 52731371877. Core 52731371829 and Stable 52731371894 still in progress when checked. | Positive native scope fixture passed. Phase 1 job 163205849625 specifically reports MissingTranslation in ar/ko for relay_safety.xml. |
+| 7cf4f55 | Phase 2 52733850017, Phase 4 52733849913, host 52733849994, isolated runner 52733849924 passed; Phase 0 52733850204, Phase 1 52733849922, mobileagent 52733849919, mobiletest 52733850076 in progress; Core 52733849944 and Stable 52733850262 pending at this snapshot | Exact new Android and unsigned release CI not yet confirmed. Do not count pending as pass. |
+
+New code fixes: 44 Arabic and 44 Korean localized safety resources; role probe binds role and unique challenge, distinguishes a structurally valid reply from adoption; interrupted reservations settle conservatively as UNKNOWN for manual reconciliation, not as free/failed or eligible for retry; cached input and wire counters also reported for in-memory fixtures; multi-run event order and globally unique nonce checked, corrupt history cannot be acknowledged and digest/base identity is visible. The offline relay tree observer is limited to one owner-supplied clean fixture, exact Mobile Agent package, disabled Start and enabled visible STOP, and checks all four supported locales. It does not perform or verify actual remote STOP or Android permissions.
+
+## Local regression evidence (latest reviewed sources)
+
+All seven Python suites ran via `python -m unittest discover -s scripts/<suite> -p 'test_*.py'` with exit 0.
+
+| Suite | Passed | Skipped |
+| --- | ---: | ---: |
+| host | 77 | 1 |
+| mobileagent | 29 | 0 |
+| phase1 | 23 | 0 |
+| phase2 | 79 | 0 |
+| phase4 | 52 | 0 |
+| release | 13 | 0 |
+| runner | 9 | 0 |
+| **Total** | **282** | **1** |
+
+Host skip is the unsupported local Landlock syscall; the mandatory positive native CI on 7a59f26 and 7cf4f55 is separate. The release observer suite additionally reran 13/13. New Kotlin regressions were added but local Android SDK/Gradle are absent; new compiler, JVM, lint and unsigned artifact results are CI-dependent. Git whitespace checks passed. No fixture evidence is promoted to an authenticated result.
+
+## Fresh AS-01–AS-55 disposition
+
+**R** = remediation code present, exact CI and/or external verification still required; **P** = residual implementation/assurance or missing trust/evidence, not closed; **X** = external contract/authority/configuration required; **V** = narrow historical finding verified, exact latest CI still required. These are disjoint and cover all 55 IDs.
+
+Counts: **39 R, 10 P, 5 X, 1 V**.
+
+| ID | Disposition | Current source/evidence and unresolved boundary |
+| --- | --- | --- |
+| AS-01 | R | ProviderHealth unique role/challenge probe, RoutingDiagnostics and durable usage; original missing Planner response needs affected live account/device. |
+| AS-02 | R | Role readiness plus distinct valid reply/eligible adoption states; same-model unique Developer challenge, usage-unknown blocks Reviewer. Reproduce original live failure. |
+| AS-03 | R | 90s shared role deadline, bounded session/stream; real HTTP timing and cancellation pending. |
+| AS-04 | R | API advice is not Developer execution in AutomaticRelayScreen/MobileAgentService; authenticate actual routes. |
+| AS-05 | R | AutomaticUiRelay and Termux verify exact repo/branch/base/digest/test exit and bounded approved patch before continuation. Real authenticated loop/independent artifact review pending. |
+| AS-06 | R | AgentSetuActivity separates simulation/live routes; advisory claims cannot authorize next executor task. Real loop pending. |
+| AS-07 | R | MultiProviderEngine and RoutingDiagnostics govern ordered fallback/typed decisions; actual providers untested. |
+| AS-08 | X | HostExecutionScreen official UI handoff is explicit; no source-supported direct existing ChatGPT Project/Codex Cloud submission contract established. |
+| AS-09 | R | AuthorizedProviderServices scope/re-consent/refresh paths; owner OAuth and entitlement check last. |
+| AS-10 | R | Profile fingerprint and subject/registration mutex binding; actual entitlement and account switching pending. |
+| AS-11 | R | device_auth.py / HostDeviceProof challenge/key possession; actual Android Keystore and TLS pairing pending; no hardware-attestation claim. |
+| AS-12 | R | Encrypted HostRecoveryStore and explicit renewal/reconciliation; device process death and re-pair required. |
+| AS-13 | P | Same-profile unique per-role JSON challenge rejects wrong-role/stale responses; text-only role contract and meter tests. Authenticated model/capability matrix and supported tool/vision tests remain absent. |
+| AS-14 | P | Claude bounded cursor walk partial/end; other typed catalogs and manual ID report unknown coverage. Provider-specific pagination completeness is not established against real endpoints. |
+| AS-15 | P | ProviderLimitPolicy and bounded transport meter distinguish generation/ancillary/unclassified attempts and cached tokens; missing usage blocks dispatch. Universal hard money cap and actual provider billing are not established. |
+| AS-16 | P | Shared usage ledger, exact destination, clock floor, provenance and cancellation-to-UNKNOWN; owner-entered evidence digest is not independent authenticated billing reconciliation. |
+| AS-17 | R | Settled-run retention, bounded reusable staging and clock rollback guard; long-term physical storage, tampering/power-loss acceptance unverified. |
+| AS-18 | R | First-request reasoning/stream-usage switches and fixed limits; no new automatic retry. Authenticated provider interoperability pending. |
+| AS-19 | R | isolated_tests sandbox startup preflight, mandatory positive native CI on 7a59f26 and 7cf4f55 host; dedicated configured owner host not exercised. |
+| AS-20 | R | Termux native boundary, read-only test candidate, capped tmpfs, network/PID/mount isolation, actual exit/receipt and native preflight. Android compatibility, CLI and callback still external. |
+| AS-21 | R | Host and Termux exact CLI checks, disposable native preflight, JSONL terminal handling; owner OS/version/credential-free preflight required. |
+| AS-22 | R | Landlock write rules plus read-only bubblewrap mount namespace, metadata and native preflight. Mandatory positive host CI passed; local syscall skipped, Termux/owner native and filesystem compatibility external. |
+| AS-23 | R | GitHubExecution binds expected SHA, idempotent read-only recovery; live owner dispatch needed. |
+| AS-24 | R | GitHubCandidateEvidence bounds ZIP and verifies actual receipt, reviewed SHA, run/attempt, candidate artifact and patch digests. New JVM tests and real authorized dispatch/artifact pending. |
+| AS-25 | R | Host exact reviewed commit/ref and non-force publication reconciliation; no actual push tested by fixtures. |
+| AS-26 | R | RelayUiTarget read-only selector preview and exact package/target state; real Accessibility trees, locale and OEM behavior pending. |
+| AS-27 | X | Termux receipt binds inspected Git target; UI conversation identity remains owner-confirmed, not trusted remote identity. |
+| AS-28 | R | NativePermissionRouter and TermuxRelay recheck permission/service; physical denial/revocation and builds. |
+| AS-29 | R | MobileVoiceControls Hindi/English dictation and STOP actions; real recognizer and STOP acceptance. |
+| AS-30 | R | Durable relay markers and distinct simulation/live screens; process death, reboot and OEM device behavior pending. |
+| AS-31 | X | Local STOP and supported host/GitHub cancel, ambiguous Termux/UI outcome unreconciled; no supported remote cancel established. |
+| AS-32 | R | Bounded durable per-run/per-nonce intent and accepted evidence, full digest/base/exit in recovery, contiguous run/nonce validation, corrupt acknowledgement blocked. No automatic resend or continuation from ambiguous remote outcome; device recovery pending. |
+| AS-33 | R | Bounded watchdog and visible phase/terminal reason; physical lifecycle and pause expiry. |
+| AS-34 | R | RelaySetupStore encrypts owner-saved route/repo/branch only, activation not persisted; real Keystore and rotation needed. |
+| AS-35 | P | All 44 relay safety strings in en/hi/ar/ko with exact format slots, resource-ID recomposition, Next focus and fixed STOP. Other provider/diagnostic literals and complete TalkBack/font/IME/device acceptance remain. |
+| AS-36 | R | Encrypted ProviderSettingsStore, backup keys off, per-profile replacement; device invalidation and remote revoked session behavior. |
+| AS-37 | P | Destination/registration binding and exact consent, Claude redirects blocked, minimized labels, explicit re-consent. Real private clipboard/content redaction and broader cross-provider credential behavior remain unverified. |
+| AS-38 | R | Enrollment state and sanitized bounded owner-local operation intents; physical rotation/unpair and UI walkthrough. |
+| AS-39 | P | Strict runtime and root buildscript locks, reviewed coordinates, SBOM/license/OSV and trust-gated metadata/selected artifact hashes. Independent owner-reviewed checksums, complete license/asset clearance and exact release CI needed. |
+| AS-40 | P | APK size/inventory, bounded streamed per-artifact R8 mapping/usage attribution and verified installed-base recorder; total device size, startup/PSS/energy and reachability evidence pending. No speculative pruning. |
+| AS-41 | R | Adaptive polling/capture counters; real long-thread CPU/energy baseline pending. |
+| AS-42 | V | set_release_identity centralizes narrow release identity with prior verified CI; no new acceptance claim. |
+| AS-43 | P | Variant activation and supplied clean relay UI tree checks (all four locales), exact signer/APK identity and schema 3 physical owner scenarios. Actual authenticated workflow, Accessibility, speech, Termux and signed device runs remain NOT_RUN. |
+| AS-44 | R | Both workflows define API30–36 emulator matrix, explicit signing authorization required; OEM test pending. |
+| AS-45 | X | Explicit workflow dispatch/environment/signer gate; actual required reviewer and repository settings owner-dependent, not altered. |
+| AS-46 | X | Ten unconditional PR/main workflows; 12 unique proposed required contexts. Actual ruleset and main-push CI require owner configuration and merge decision. |
+| AS-47 | R | Fixture readiness/exchange separate deadlines and redacted diagnostics. Historical intermittent failure cause remains unproven. |
+| AS-48 | R | device_acceptance verifies exact APK/cert/source metadata and owner attestations separately; trusted artifact retrieval/device needed. |
+| AS-49 | R | Unsigned PR gates, explicit signing/install/publication authorization and verified independent checksum input; latest release CI pending. |
+| AS-50 | R | Bounded decoded body/SSE units and Claude redirect guard; real provider oversized/partial responses pending. |
+| AS-51 | P | Bounded ledger retention and staging, hard per-file and native test tmpfs bounds; sampled aggregate developer workspace/scratch guard is not instantaneous kernel quota. Owner device/storage measurements and enforceable aggregate quota remain. |
+| AS-52 | R | Generic supervision labels, separate patch consent and no raw recovery prompts/patches. Real screen and destination redaction assessment pending. |
+| AS-53 | R | Mock background capability confined to mobiletest; current variant Android CI/device verification pending. |
+| AS-54 | R | Pre-launch role/parallel minimum/worst-case call budget; live calls depend on account and usage. |
+| AS-55 | R | Fixed Mistral /v1/ endpoints and local request fixtures; actual Mistral inference requires owner-authorized account. |
+
+## Release decision and next evidence
+
+Release not cleared. In particular AS-13/14/15/16/35/37/39/40/43/51 still have explicit assurance or implementation limits, and AS-08/27/31/45/46 require supported external contracts or owner settings. AS-42 is narrowly verified only. Do not auto-continue unknown remote work, weaken sandbox preflight, self-certify trusted checksums, fake provider billing, or suppress lint. Exact-head Android and Stable/Core unsigned artifact CI must finish before considering release. Owner-authorized next steps: native Termux preflight on the actual device, trusted dependency metadata review, real GitHub artifact workflow and provider/billing matrix, API 30–36 and physical device acceptance (including process death, Accessibility, TalkBack/voice, STOP and redaction), independently verified branch/release protection, and ChatGPT OAuth login last. Signing, installation of a signed release, publication and merge require separate owner authorization.
+
+---
+
+## Historical verification snapshots (not current-head results)
+
+# AgentSetu — fresh verification report (release not cleared)
+
 **Audit date:** 2026-12-30 (IST). **PR:** [#24](https://github.com/rsssss00123654-web/AgentSetu/pull/24), draft, feature branch `feat/complete-audit-remediation`.
 **Code candidate:** `435729acb46dcc4ff9e1a49bf47a58f9ab303814`,
 tree `0494a0d48a70bc0c706539e146b231d23f970abf`, parent

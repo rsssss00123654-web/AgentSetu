@@ -65,15 +65,75 @@ def check_execution_route(tree, package):
         raise ValueError("Unexpected permission route in Core")
 
 
+RELAY_PACKAGE = "io.github.rsssss00123654_web.agentsetu.mobileagent"
+LOCALES = {"en": "values", "hi": "values-hi", "ar": "values-ar", "ko": "values-ko"}
+
+
+def relay_labels(locale):
+    if locale not in LOCALES:
+        raise ValueError("Unsupported observation locale")
+    resources = Path(__file__).resolve().parents[2] / "phase1/overlay/app/src/main/res"
+    tree = ET.parse(resources / LOCALES[locale] / "agentsetu_relay.xml")
+    labels = {}
+    for key in ("start", "stop"):
+        node = tree.find(f"./string[@name='agentsetu_relay_{key}']")
+        if node is None or not node.text:
+            raise ValueError("Missing reviewed relay label")
+        labels[key] = node.text
+    return labels
+
+
+def check_blocked_relay(tree, package, locale):
+    """Observe the two controls in the same clean, owner-prepared screen only.
+    This is not a STOP action, permission check, signed APK or device attestation.
+    """
+    if package != RELAY_PACKAGE or tree.tag != "hierarchy":
+        raise ValueError("Unexpected relay variant or UI tree")
+    if any(node.get("password") == "true" for node in tree.iter("node")):
+        raise ValueError("Password surface; use only an empty synthetic fixture")
+    labels = relay_labels(locale)
+    parents = {child: parent for parent in tree.iter() for child in parent}
+
+    def control(label):
+        nodes = matching(tree, package, label)
+        if len(nodes) != 1:
+            raise ValueError("Expected exactly one relay control")
+        node = nodes[0]
+        bounds = re.fullmatch(r"\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]", node.get("bounds", ""))
+        if bounds is None:
+            raise ValueError("Missing relay bounds")
+        left, top, right, bottom = map(int, bounds.groups())
+        if not (0 <= left < right <= 8192 and 0 <= top < bottom <= 8192):
+            raise ValueError("Invalid relay bounds")
+        enabled, disabled = False, False
+        while node is not None:
+            if node.tag == "node":
+                if node.get("package") not in (None, package):
+                    raise ValueError("Unexpected relay ancestor")
+                enabled |= node.get("enabled") == "true"
+                disabled |= node.get("enabled") == "false"
+            node = parents.get(node)
+        if not enabled and not disabled:
+            raise ValueError("Unknown relay control state")
+        return enabled and not disabled
+
+    if control(labels["start"]) or not control(labels["stop"]):
+        raise ValueError("Expected blocked start and enabled visible STOP")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("navigate", "verify"))
+    parser.add_argument("mode", choices=("navigate", "verify", "verify-blocked-relay"))
     parser.add_argument("package")
     parser.add_argument("dump", type=Path)
+    parser.add_argument("--locale", choices=LOCALES, default="en")
     args = parser.parse_args()
     tree = read_tree(args.dump)
     if args.mode == "navigate":
         print(*launch_coordinates(tree, args.package))
+    elif args.mode == "verify-blocked-relay":
+        check_blocked_relay(tree, args.package, args.locale)
+        print("Blocked start and enabled visible STOP observed in supplied UI tree; no action performed")
     else:
         check_execution_route(tree, args.package)
         print("Execution navigation and live activation boundary observed")

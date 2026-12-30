@@ -1,7 +1,7 @@
 import unittest
 import xml.etree.ElementTree as ET
 
-from check_execution_ui import CHAT_BUTTON, CORE_DISCLOSURE, MAIN_BUTTON, TERMUX_TITLE, check_execution_route, launch_coordinates
+from check_execution_ui import CHAT_BUTTON, CORE_DISCLOSURE, MAIN_BUTTON, TERMUX_TITLE, check_execution_route, launch_coordinates, RELAY_PACKAGE, relay_labels, check_blocked_relay
 
 
 class ExecutionUiTests(unittest.TestCase):
@@ -35,3 +35,44 @@ class ExecutionUiTests(unittest.TestCase):
         for package, labels in (("other", [button]), ("fixture", [button, button]), ("fixture", [(MAIN_BUTTON, "false")])):
             with self.subTest(package=package, labels=labels), self.assertRaises(ValueError):
                 launch_coordinates(self.tree(package, labels), "fixture")
+
+
+    def test_blocked_relay_observes_controls_in_each_reviewed_locale(self):
+        for locale in ("en", "hi", "ar", "ko"):
+            labels = relay_labels(locale)
+            root = self.tree(RELAY_PACKAGE, [(labels["start"], "false"), (labels["stop"], "true")])
+            check_blocked_relay(root, RELAY_PACKAGE, locale)
+            for node in root:
+                node.set("enabled", "true")
+            with self.assertRaises(ValueError):
+                check_blocked_relay(root, RELAY_PACKAGE, locale)
+
+    def test_blocked_relay_refuses_wrong_variant_hidden_duplicate_and_password(self):
+        labels = relay_labels("en")
+        data = [(labels["start"], "false"), (labels["stop"], "true")]
+        for root, package in (
+            (self.tree("fixture", data), "fixture"),
+            (self.tree(RELAY_PACKAGE, data + [data[1]]), RELAY_PACKAGE),
+            (self.tree(RELAY_PACKAGE, [(labels["start"], "false"), (labels["stop"], "false")]), RELAY_PACKAGE),
+        ):
+            with self.assertRaises(ValueError):
+                check_blocked_relay(root, package, "en")
+        root = self.tree(RELAY_PACKAGE, data)
+        root[1].set("bounds", "[0,0][0,0]")
+        with self.assertRaises(ValueError):
+            check_blocked_relay(root, RELAY_PACKAGE, "en")
+        root = self.tree(RELAY_PACKAGE, data)
+        ET.SubElement(root, "node", password="true")
+        with self.assertRaises(ValueError):
+            check_blocked_relay(root, RELAY_PACKAGE, "en")
+
+    def test_blocked_relay_checks_disabled_ancestor(self):
+        labels = relay_labels("en")
+        root = self.tree(RELAY_PACKAGE, [(labels["stop"], "true")])
+        parent = ET.SubElement(root, "node", package=RELAY_PACKAGE, enabled="false")
+        ET.SubElement(parent, "node", package=RELAY_PACKAGE, text=labels["start"],
+                      enabled="true", bounds="[0,10][100,20]")
+        check_blocked_relay(root, RELAY_PACKAGE, "en")
+        parent.set("enabled", "true")
+        with self.assertRaises(ValueError):
+            check_blocked_relay(root, RELAY_PACKAGE, "en")
