@@ -17,5 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Install Ubuntu Bubblewrap for native mount scope
+        run: sudo apt-get install -y bubblewrap
       - name: Test local host contract and Git evidence
         run: python3 -m unittest discover -s scripts/host -v

@@ -12,7 +12,8 @@ import kotlinx.coroutines.sync.withLock
 /** A sanitized definite HTTP rejection, never a raw credential, provider body or unknown-delivery result. */
 internal class ProviderRejected(val retryDelayMs: Long? = null, val diagnostic: ProviderHealthStatus = ProviderHealthStatus.UNKNOWN) : IllegalStateException("Provider rejected the request")
 
-internal class AdapterLease(val adapter: Phase2ModelAdapter, private val release: () -> Unit = {}) {
+internal class AdapterLease(val adapter: Phase2ModelAdapter, private val meter: () -> ProviderWireUsage? = { null }, private val release: () -> Unit = {}) {
+    fun transportUsage(): ProviderWireUsage? = meter()
     fun close() = release()
 }
 
@@ -34,11 +35,14 @@ data class ProviderAttempt<T>(
     val retryDelayMs: Long? = null,
     val timedOut: Boolean = false,
     val diagnosticLabel: String? = null,
+    val wireUsage: ProviderWireUsage? = null,
 )
 
 data class ProviderUsageSummary(val attempts: Int, val observedTokens: Long, val unknownUsage: Boolean, val limitReached: Boolean = false,
                                 val ownerEnteredTokens: Long = 0, val legacyUnattributedTokens: Long = 0,
-                                val ownerEnteredAttempts: Int = 0)
+                                val ownerEnteredAttempts: Int = 0, val cachedInputTokens: Long = 0,
+                                val httpGenerationAttempts: Int = 0, val httpAncillaryAttempts: Int = 0,
+                                val httpUnclassifiedAttempts: Int = 0, val transportUnknownAttempts: Int = 0)
 data class ProviderResult<T>(
     val selected: T?,
     val attempts: List<ProviderAttempt<T>>,
@@ -60,7 +64,7 @@ internal class MultiProviderEngine(
     private val settings = settings.copy(
         profiles = settings.profiles.toList(), planner = settings.planner.copy(profileIds = settings.planner.profileIds.toList()),
         reviewer = settings.reviewer.copy(profileIds = settings.reviewer.profileIds.toList()),
-        developer = settings.developer.copy(profileIds = settings.developer.profileIds.toList()), keys = emptyMap())
+        developer = settings.developer.copy(profileIds = settings.developer.profileIds.toList()), keys = emptyMap(), credentialBindings = emptyMap())
     private val permit = permit.copy(allowedProfileIds = permit.allowedProfileIds.toSet())
     private val profiles = this.settings.profiles.associateBy { it.id }
     private val usageScopes = if (resolver is ProviderAdapterFactory) this.settings.usageScopes() else emptyMap()
@@ -150,7 +154,7 @@ internal class MultiProviderEngine(
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { return ProviderAttempt(id, ProviderAttemptState.UNKNOWN) }
         if (lease == null) return ProviderAttempt(id, ProviderAttemptState.UNAVAILABLE)
-        return try {
+        val result: ProviderAttempt<T> = try {
             val r = call(lease.adapter)
             ProviderAttempt(id, ProviderAttemptState.SUCCESS, r.value, r.usage)
         } catch (e: CancellationException) { throw e }
@@ -163,6 +167,7 @@ internal class MultiProviderEngine(
         catch (e: ProviderProbeUnknown) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN, diagnosticLabel = e.status.label) }
         catch (_: Exception) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN) }
         finally { runCatching { lease.close() } }
+        return result.copy(wireUsage = lease.transportUsage())
     }
 
     private suspend fun <T : Any> run(

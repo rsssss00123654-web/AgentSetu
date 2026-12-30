@@ -57,6 +57,31 @@ data class ProviderProfile(
         if (kind.needsBase) endpoint() else require(baseUrl.isEmpty())
     }
 
+    /** Exact approved API base, including account/tenant path, not just host. */
+    internal val contractProtocol: String get() = when (kind) {
+        ProviderKind.CHATGPT -> "OpenAI Responses / plan OAuth"
+        ProviderKind.OPENAI -> "OpenAI Responses / API key"
+        ProviderKind.CLAUDE -> "Anthropic Messages / API version 2023-06-01"
+        ProviderKind.GEMINI -> "Gemini OpenAI-compatible / v1beta"
+        ProviderKind.GROK -> "xAI Chat Completions / v1"
+        else -> "Configured Chat Completions compatibility contract"
+    }
+    internal val moneyCoverageLabel: String get() = if (kind == ProviderKind.OPENROUTER && requireProviderSpendCap)
+        "Provider key cap required before inference; not an atomic per-run money reservation."
+        else "No provider-backed hard money cap; local token/call policy only."
+
+    internal fun credentialDestination(): String = when (kind) {
+        ProviderKind.CHATGPT, ProviderKind.OPENAI -> "https://api.openai.com/v1/"
+        ProviderKind.CLAUDE -> "https://api.anthropic.com/v1/"
+        ProviderKind.GEMINI -> "https://generativelanguage.googleapis.com/v1beta/openai/"
+        ProviderKind.GROK -> "https://api.x.ai/v1/"
+        else -> endpoint()
+    }
+
+    internal fun credentialBinding(key: String): String =
+        HostProofProtocol.sha256(("agentsetu-key-v1\n" + kind.name + "\n" +
+            credentialDestination() + "\n" + key).toByteArray(Charsets.UTF_8))
+
     fun endpoint(): String {
         require(!kind.native)
         val raw = kind.fixedBase ?: baseUrl
@@ -104,6 +129,8 @@ data class ProviderSettings(
     val maxCalls: Int = 8,
     val maxObservedTokens: Long = 8192,
     val developer: ProviderRoute = ProviderRoute(),
+    // Missing bindings from legacy encrypted data are deliberately unapproved.
+    val credentialBindings: Map<String, String> = emptyMap(),
 ) {
     fun route(role: ProviderRole): ProviderRoute = when (role) {
         ProviderRole.PLANNER -> planner
@@ -114,18 +141,36 @@ data class ProviderSettings(
     internal fun withProfileKey(profile: ProviderProfile, key: String): ProviderSettings {
         require(profiles.singleOrNull { it.id == profile.id } == profile && profile.kind != ProviderKind.CHATGPT)
         val next = if (key.isEmpty()) keys - profile.id else keys + (profile.id to key)
-        return copy(keys = next).also { it.validate() }
+        val bindings = if (key.isEmpty()) credentialBindings - profile.id
+            else credentialBindings + (profile.id to profile.credentialBinding(key))
+        return copy(keys = next, credentialBindings = bindings).also { it.validate() }
     }
+
+    internal fun credentialApproved(profile: ProviderProfile): Boolean {
+        val key = keys[profile.id].orEmpty()
+        return key.isEmpty() || credentialBindings[profile.id] == profile.credentialBinding(key)
+    }
+
+    internal fun keyFor(profile: ProviderProfile): String {
+        require(profiles.singleOrNull { it.id == profile.id } == profile)
+        check(credentialApproved(profile)) { "Credential destination requires explicit approval" }
+        return keys[profile.id].orEmpty()
+    }
+
+    internal fun withoutKeys(): ProviderSettings = copy(keys = emptyMap(), credentialBindings = emptyMap())
 
     fun validate() {
         require(schema == 1 && profiles.size <= 20 && profiles.map { it.id }.distinct().size == profiles.size)
         profiles.forEach { it.validate() }
         val ids = profiles.map { it.id }.toSet()
         require(keys.keys.all { it in ids })
+        require(credentialBindings.keys.all { it in keys && keys[it].orEmpty().isNotEmpty() })
+        require(credentialBindings.values.all { it.matches(Regex("[0-9a-f]{64}")) })
         profiles.forEach { p ->
             val key = keys[p.id].orEmpty()
             require(key.length <= 4096 && key.none { it.isWhitespace() || it.isISOControl() })
             if (p.kind == ProviderKind.CHATGPT) require(key.isEmpty())
+            if (p.id in credentialBindings) require(credentialApproved(p))
         }
         val enabledIds = profiles.filter { it.enabled }.map { it.id }.toSet()
         planner.validate(enabledIds)

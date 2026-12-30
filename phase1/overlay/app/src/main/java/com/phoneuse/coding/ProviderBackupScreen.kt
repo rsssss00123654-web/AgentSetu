@@ -65,7 +65,7 @@ internal fun ProviderBackupScreen(store: ProviderSettingsStore, onBack: (Provide
                         }
                         out.toByteArray()
                     }
-                    ProviderBackup.decode(bytes, chars)
+                    ProviderBackup.decode(bytes, chars).copy(credentialBindings = emptyMap())
                 }
                 message = "Backup authenticated. Review before replacing settings."
             } catch (e: CancellationException) { throw e }
@@ -101,7 +101,7 @@ internal fun ProviderBackupScreen(store: ProviderSettingsStore, onBack: (Provide
                 candidate.profiles.forEach { profile ->
                     Text(profile.kind.label + " · " + profile.model + (if (profile.kind.native) "" else " · " + profile.endpoint()))
                 }
-                Text("Verify these destinations before restoring or authorizing live requests. No requests are made during restore.")
+                Text("Imported keys require individual destination approval after restore. No requests are made during restore.")
                 Button(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {

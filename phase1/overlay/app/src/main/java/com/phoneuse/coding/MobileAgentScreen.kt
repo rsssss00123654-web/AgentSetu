@@ -32,7 +32,7 @@ private suspend fun requestPhoneStep(settings: ProviderSettings, profile: Provid
             } catch (e: ProviderRejected) {
                 outcome = ProviderAttempt(profile.id, if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttemptState.LIMIT_REACHED else ProviderAttemptState.REJECTED)
                 throw e
-            } finally { withContext(NonCancellable) { usage.finish(batch, listOf(outcome)) } }
+            } finally { withContext(NonCancellable) { usage.finish(batch, listOf(outcome.copy(wireUsage = lease.transportUsage()))) } }
         } finally { lease.close() }
     }
 

@@ -330,6 +330,14 @@ def review_patch(work, head):
         return ""
 
 
+def prepare_native(root, work, binary_dir, run_process):
+    from termux_native import NativeTermux
+    native = NativeTermux(root, work, binary_dir)
+    native.preflight(run_process)
+    native.preflight_developer()
+    return native
+
+
 def main(argv):
     require(len(argv) == 7)
     repo, branch, run_id, nonce, task, attempt, prompt = argv
@@ -371,6 +379,12 @@ def main(argv):
         version_exit, version = run([str(codex),"--version"],work,10)
         version = version.strip()
         require(version_exit == 0 and version in ("codex-cli 0.172.0-alpha.2","codex-cli 0.177.4"))
+        # Fail before consuming a nonce or contacting a provider if native
+        # test/metadata isolation cannot actually be demonstrated.
+        native = prepare_native(ROOT, work, TERMUX_BIN, run)
+        codex_home = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))).resolve(strict=True)
+        require(codex_home.is_dir() and not codex_home.is_relative_to(work) and
+                not work.is_relative_to(codex_home) and not ROOT.is_relative_to(codex_home))
         # Persist the nonce before dispatch. A failed/unknown request cannot be retried.
         record_intent(ROOT / "relay-intents-v2", nonce, run_id, ROOT / "relay-results-v2")
         command = [str(codex),"exec","--json","--ephemeral","--ignore-user-config",
@@ -383,7 +397,12 @@ def main(argv):
         if version == "codex-cli 0.177.4":
             command.append("--strict-config")
         scope_notice = "\nOwner-approved file or directory paths: " + json.dumps(allowed) + "."
-        code, output = run(command+["-"],work,150,(prompt + scope_notice).encode())
+        with tempfile.TemporaryDirectory(prefix="developer-runtime-", dir=ROOT) as scratch:
+            env = dict(os.environ, CODEX_HOME=str(codex_home), TMPDIR=scratch)
+            budget = WorkspaceBudget((work, Path(scratch)))
+            scoped = native.developer(allowed, [codex_home, Path(scratch)], command + ["-"])
+            code, output = run(scoped, work, 150, (prompt + scope_notice).encode(), env=env,
+                               file_limit=MAX_TEST_FILE_BYTES, monitor=budget.check)
         require(code == 0 and scope() == head)
         events = [json.loads(line) for line in output.splitlines() if line.strip()]
         require(events and events[-1].get("type") == "turn.completed"
@@ -404,12 +423,8 @@ def main(argv):
         evidence = workspace_evidence(work, head, allowed)
         if reply["decision"] == "RESULT":
             require(evidence[0] > 0 and evidence != before)
-            with tempfile.TemporaryDirectory(prefix="test-", dir=ROOT) as tmp:
-                clean_env = {"PATH": os.pathsep.join([str(runner.parent), TERMUX_BIN, os.defpath]), "HOME": tmp, "TMPDIR": tmp,
-                             "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
-                budget = WorkspaceBudget((work, Path(tmp)))
-                status,_ = run([str(runner), *tests[1:]],work,40,env=clean_env,file_limit=MAX_TEST_FILE_BYTES,
-                               monitor=budget.check)
+            status,_ = native.run_tests(run, git, runner, tests[1:],
+                                        time.monotonic() + 40, MAX_TEST_FILE_BYTES)
             require(scope() == head and workspace_evidence(work, head, allowed) == evidence)
             reply["tests"] = "PASSED" if status == 0 else "FAILED"
             receipt = {"repository": repo, "branch": branch, "base": head, "digest": evidence[1],

@@ -32,9 +32,10 @@ internal class ProviderAdapterFactory private constructor(
         fun roleRouting(settings: ProviderSettings, planSession: AuthorizedPlanSession?, liveVerificationApproved: Boolean): ProviderAdapterFactory =
             ProviderAdapterFactory(settings, planSession, liveVerificationApproved, { _, _ -> }, { _, _ -> }, ROLE_REQUEST_TIMEOUT_MS)
     }
-    private val settings = settings.copy(profiles = settings.profiles.toList(), keys = settings.keys.toMap())
+    private val settings = settings.copy(profiles = settings.profiles.toList(), keys = settings.keys.toMap(), credentialBindings = settings.credentialBindings.toMap())
     // Fresh client, no inherited interceptors or credential-logging configuration.
-    private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private fun http(meter: ProviderWireMeter) = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+        .addInterceptor(meter.interceptor())
         .retryOnConnectionFailure(false).apply {
             callTimeout(requestTimeoutMs + 5_000L, TimeUnit.MILLISECONDS)
             if (requestTimeoutMs == ROLE_REQUEST_TIMEOUT_MS) readTimeout(requestTimeoutMs, TimeUnit.MILLISECONDS)
@@ -62,7 +63,8 @@ internal class ProviderAdapterFactory private constructor(
             strictTurnTokens = strictAllocation, chatOutputCap = outputCap,
             chatRequestReasoningEffort = profile.chatRequestReasoningEffort,
             chatRequestStreamUsage = profile.chatRequestStreamUsage)
-        val key = settings.keys[profile.id].orEmpty()
+        val key = settings.keyFor(profile)
+        val meter = ProviderWireMeter(profile)
         val backend = when (profile.kind) {
             ProviderKind.CHATGPT -> {
                 val auth = planSession?.modelAuth(profile.planAccountFingerprint ?: return null) ?: return null
@@ -72,13 +74,13 @@ internal class ProviderAdapterFactory private constructor(
             ProviderKind.CLAUDE -> {
                 // A separate SDK client per lease; upstream shared cache closes old keys,
                 // which would corrupt concurrent requests across multiple Claude profiles.
-                val sdk = agentSetuClaudeClient(key)
-                return AdapterLease(Phase2ModelAdapter(ClaudeClient(sdk, options), timeoutMs = requestTimeoutMs, streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) })) { sdk.close() }
+                val sdk = agentSetuClaudeClient(key, endpoint = "https://api.anthropic.com", onDispatch = { meter.record() })
+                return AdapterLease(Phase2ModelAdapter(ClaudeClient(sdk, options), timeoutMs = requestTimeoutMs, streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) }), meter::snapshot) { sdk.close() }
             }
             ProviderKind.GEMINI -> ModelBackend.Chat(AuthMode.GEMINI, checkNotNull(ModelProviders.endpoint(AuthMode.GEMINI)), key)
             ProviderKind.GROK -> ModelBackend.Chat(AuthMode.GROK, checkNotNull(ModelProviders.endpoint(AuthMode.GROK)), key)
             else -> ModelBackend.Chat(AuthMode.COMPATIBLE, ModelProviders.compatibleEndpoint(profile.endpoint()), key)
         }
-        return AdapterLease(Phase2ModelAdapter(backend.client(options, http), timeoutMs = requestTimeoutMs, streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) }))
+        return AdapterLease(Phase2ModelAdapter(backend.client(options, http(meter)), timeoutMs = requestTimeoutMs, streamProgress = { onStreamProgress(profile.id, it) }, streamText = { onStreamText(profile.id, it) }), meter::snapshot)
     }
 }

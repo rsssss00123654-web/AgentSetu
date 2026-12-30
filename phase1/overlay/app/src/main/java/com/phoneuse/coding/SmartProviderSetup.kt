@@ -27,7 +27,9 @@ internal object SmartProviderSetup {
             planAccountFingerprint = accountFingerprint)
         require(!kind.keyRequired || key.isNotBlank())
         require(kind != ProviderKind.CHATGPT || key.isEmpty())
-        val settings = ProviderSettings(profiles = listOf(profile), keys = if (key.isEmpty()) emptyMap() else mapOf(profile.id to key))
+        val settings = ProviderSettings(profiles = listOf(profile)).let {
+            if (key.isEmpty()) it else it.withProfileKey(profile, key)
+        }
         settings.validate()
         return settings to profile
     }

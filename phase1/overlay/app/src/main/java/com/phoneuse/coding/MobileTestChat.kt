@@ -35,7 +35,7 @@ internal suspend fun sendMobileChat(settings: ProviderSettings, profile: Provide
                 outcome = ProviderAttempt(profile.id, if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttemptState.LIMIT_REACHED else ProviderAttemptState.REJECTED)
                 throw e
             } finally {
-                withContext(NonCancellable) { usage.finish(batch, listOf(outcome)) }
+                withContext(NonCancellable) { usage.finish(batch, listOf(outcome.copy(wireUsage = lease.transportUsage()))) }
             }
         } finally { lease.close() }
     }
@@ -179,6 +179,8 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
             val label = settings?.profiles?.firstOrNull { it.id == id }?.let { it.kind.label + " · " + it.model } ?: "Removed profile"
             Text("$label: ${count.attempts} attempts, ${count.observedTokens} accounted tokens" +
                 (if (count.ownerEnteredAttempts > 0) " · ${count.ownerEnteredTokens} owner-entered (${count.ownerEnteredAttempts} attempts)" else "") +
+                " · ${count.cachedInputTokens} cached input tokens · HTTP dispatches: ${count.httpGenerationAttempts} generation / ${count.httpAncillaryAttempts} ancillary / ${count.httpUnclassifiedAttempts} unclassified" +
+                (if (count.transportUnknownAttempts > 0) " · ${count.transportUnknownAttempts} attempts without transport evidence" else "") +
                 (if (count.legacyUnattributedTokens > 0) " · ${count.legacyUnattributedTokens} legacy source unknown" else "") + (if (count.unknownUsage) " · unknown usage" else "") + (if (count.limitReached) " · provider limit reached" else ""))
         }
         OutlinedButton(enabled = !busy, onClick = {

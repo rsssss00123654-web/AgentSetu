@@ -6,12 +6,12 @@ import org.junit.Test
 class ProviderBackupTest {
     private val pass = "fixture-password-123".toCharArray()
     private val profile = ProviderProfile("fixture", ProviderKind.FREEMODEL, "fixture-model")
-    private val cfg = ProviderSettings(profiles = listOf(profile), keys = mapOf(profile.id to "synthetic-fixture"),
-        planner = ProviderRoute(profileIds = listOf(profile.id)), maxCalls = 3)
+    private val cfg = ProviderSettings(profiles = listOf(profile),
+        planner = ProviderRoute(profileIds = listOf(profile.id)), maxCalls = 3).withProfileKey(profile, "synthetic-fixture")
 
     @Test fun defaultExportExcludesKeysAndKeepsRoutes() {
         val bytes = ProviderBackup.encode(cfg, pass)
-        assertEquals(cfg.copy(keys = emptyMap()), ProviderBackup.decode(bytes, pass))
+        assertEquals(cfg.withoutKeys(), ProviderBackup.decode(bytes, pass))
     }
     @Test fun optionalKeysEncryptedAndRoundTrip() {
         val one = ProviderBackup.encode(cfg, pass, true)

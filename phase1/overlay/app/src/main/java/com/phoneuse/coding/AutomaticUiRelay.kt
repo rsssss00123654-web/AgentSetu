@@ -45,6 +45,7 @@ internal fun termuxRequestNonce(nowMs: Long = System.currentTimeMillis(), entrop
         (entropy.leastSignificantBits and 0x3fffffffffffffffL) or Long.MIN_VALUE).toString()
 }
 
+@kotlinx.serialization.Serializable
 internal enum class RelayRole { PLANNER, DEVELOPER, REVIEWER }
 internal data class RelayEndpoint(val pkg: String, val link: String, val anchor: String,
     val input: String, val send: String, val busy: String) {

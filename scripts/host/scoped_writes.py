@@ -1,9 +1,10 @@
 """Linux Landlock write-scope layer, additional to the native Codex sandbox.
 
-It constrains content writes, truncation, creation, removal and rename. It is
-not a read/confidentiality sandbox and does not claim to mediate chmod/xattrs.
-The trusted CLI may write its dedicated runtime directories; its existing
-native sandbox must still constrain agent commands and network access.
+Landlock constrains content writes, truncation, creation, removal and rename.
+An enclosing read-only mount namespace additionally protects metadata outside
+approved roots. This is not a read/confidentiality sandbox. The trusted CLI
+may write dedicated runtime directories; its native sandbox must still
+constrain agent commands and network access.
 """
 import argparse
 import ctypes
@@ -116,7 +117,7 @@ def apply_scope(rules):
         os.close(fd)
 
 
-def wrapped_command(workspace, approved, runtime, command):
+def wrapped_command(workspace, approved, runtime, command, bwrap="/usr/bin/bwrap"):
     helper = Path(__file__).resolve()
     check(not helper.is_relative_to(workspace), "trusted host helper must be installed outside the workspace")
     args = [sys.executable, "-I", str(helper), "--workspace", str(workspace)]
@@ -124,14 +125,27 @@ def wrapped_command(workspace, approved, runtime, command):
         args += ["--allow", path]
     for path in runtime:
         args += ["--runtime", str(path)]
-    return args + ["--", *command]
+    return args + ["--bwrap", str(bwrap), "--", *command]
 
 
-def preflight(parent):
+def metadata_mount_command(bwrap, workspace, rules, command):
+    """Outer mount confinement; keep network for the trusted API client only."""
+    executable = Path(bwrap).resolve(strict=True)
+    check(Path(bwrap).is_absolute() and executable.is_file() and os.access(executable, os.X_OK)
+          and not executable.is_relative_to(workspace), "trusted bubblewrap required")
+    args = [str(executable), "--unshare-user", "--unshare-pid", "--unshare-ipc",
+            "--cap-drop", "ALL", "--die-with-parent", "--new-session",
+            "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev"]
+    for path, _ in rules:
+        args += ["--bind", str(path), str(path)]
+    return args + ["--chdir", str(workspace), "--", *command]
+
+
+def preflight(parent, bwrap="/usr/bin/bwrap"):
     """Exercise real kernel effects in a disposable process; never fall back."""
     probe = """
 from pathlib import Path
-from os import rename, truncate
+from os import rename, truncate, chmod, setxattr, utime
 def denied(change):
     try: change()
     except OSError: return
@@ -144,6 +158,10 @@ denied(lambda: truncate('sibling.txt', 0))
 denied(lambda: rename('allowed-dir/new', 'out'))
 denied(lambda: Path('sibling.txt').unlink())
 denied(lambda: Path('../outside.txt').write_text('bad'))
+denied(lambda: chmod('sibling.txt', 0o777))
+denied(lambda: chmod('../outside.txt', 0o777))
+denied(lambda: utime('sibling.txt', (1, 1)))
+denied(lambda: setxattr('sibling.txt', 'user.agentsetu', b'bad'))
 print('SCOPED_WRITES_READY')
 """
     with tempfile.TemporaryDirectory(prefix="scope-preflight-", dir=parent) as raw:
@@ -154,9 +172,11 @@ print('SCOPED_WRITES_READY')
         (work / "sibling.txt").write_text("before")
         (work / "allowed-dir").mkdir()
         (root / "outside.txt").write_text("before")
-        command = wrapped_command(work, ["allowed.txt", "allowed-dir"], [], [sys.executable, "-I", "-c", probe])
+        command = wrapped_command(work, ["allowed.txt", "allowed-dir"], [], [sys.executable, "-I", "-c", probe], bwrap=bwrap)
         result = subprocess.run(command, cwd=work, env={"PATH": os.defpath}, capture_output=True, timeout=20)
         check(result.returncode == 0 and result.stdout == b"SCOPED_WRITES_READY\n", "native scoped write preflight failed")
+        check(stat.S_IMODE((work / "sibling.txt").stat().st_mode) != 0o777 and
+              stat.S_IMODE((root / "outside.txt").stat().st_mode) != 0o777, "native metadata scope mismatch")
         check((work / "allowed.txt").read_text() == "ok" and (work / "allowed-dir/new").read_text() == "ok"
               and (work / "sibling.txt").read_text() == "before" and (root / "outside.txt").read_text() == "before"
               and not (work / "new-sibling").exists() and not (work / "out").exists(), "native write scope effects mismatch")
@@ -167,6 +187,8 @@ def main():
     parser.add_argument("--workspace", required=True, type=Path)
     parser.add_argument("--allow", action="append", required=True)
     parser.add_argument("--runtime", action="append", default=[], type=Path)
+    parser.add_argument("--bwrap", default="/usr/bin/bwrap")
+    parser.add_argument("--landlock-inner", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
@@ -178,6 +200,10 @@ def main():
                   "runtime must be separate from the workspace")
             rules.append((path, RUNTIME_RIGHTS))
         check(len(args.command) > 1 and args.command[0] == "--" and Path(args.command[1]).is_absolute(), "trusted absolute executable required")
+        if not args.landlock_inner:
+            inner = [sys.executable, "-I", str(Path(__file__).resolve()), "--landlock-inner", *sys.argv[1:]]
+            mounted = metadata_mount_command(args.bwrap, args.workspace, rules, inner)
+            os.execv(mounted[0], mounted)
         apply_scope(rules)
         os.execv(args.command[1], args.command[1:])
     except (ValueError, OSError):

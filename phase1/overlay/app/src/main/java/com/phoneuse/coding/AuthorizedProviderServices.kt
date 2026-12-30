@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.util.concurrent.TimeUnit
 
 /** No tokens, email or account IDs are returned to UI. No login is invoked by the offline launcher. */
@@ -122,13 +123,14 @@ internal fun secureProviderHttp(): OkHttpClient = OkHttpClient.Builder().followR
     .followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(30, TimeUnit.SECONDS).build()
 
 internal enum class CatalogCoverage {
-    COMPLETE_PROVIDER_PAGES, PARTIAL_LIMIT, PROVIDER_PAGINATION_UNKNOWN
+    COMPLETE_PROVIDER_PAGES, PARTIAL_LIMIT, PARTIAL_UNSUPPORTED_CURSOR, PROVIDER_PAGINATION_UNKNOWN
 }
 
-internal data class ModelCatalog(val models: List<String>, val coverage: CatalogCoverage) {
+internal data class ModelCatalog(val models: List<String>, val coverage: CatalogCoverage, val requestAttempts: Int? = null) {
     val coverageLabel: String get() = when (coverage) {
         CatalogCoverage.COMPLETE_PROVIDER_PAGES -> "Provider reported end of catalog; filtered to chat candidates."
         CatalogCoverage.PARTIAL_LIMIT -> "Catalog is partial (page or display limit reached). Use a manual exact model ID if needed."
+        CatalogCoverage.PARTIAL_UNSUPPORTED_CURSOR -> "Provider advertised more pages, but its cursor contract is not supported. Use a manual exact model ID."
         CatalogCoverage.PROVIDER_PAGINATION_UNKNOWN -> "Provider pagination coverage is unverified; use a manual exact model ID if needed."
     }
 }
@@ -149,7 +151,7 @@ internal class ModelDiscovery(private val loader: ModelCatalogLoader) {
             it.matches(Regex("[A-Za-z0-9@][A-Za-z0-9_.:/@+-]{0,159}")) &&
                 it.lowercase() !in setOf("auto", "openrouter/auto") && ModelProviders.chatCapable(it)
         }.distinct().take(501).toList()
-        return ModelCatalog(candidates.take(500), if (candidates.size > 500) CatalogCoverage.PARTIAL_LIMIT else catalog.coverage)
+        return catalog.copy(models = candidates.take(500), coverage = if (candidates.size > 500) CatalogCoverage.PARTIAL_LIMIT else catalog.coverage)
     }
 
     companion object {
@@ -157,8 +159,7 @@ internal class ModelDiscovery(private val loader: ModelCatalogLoader) {
                     approved: Boolean = false): ModelDiscovery {
             check(approved) { "Live discovery not authorized" }
             settings.validate()
-            val frozen = settings.copy(profiles = settings.profiles.toList(), keys = settings.keys.toMap())
-            val http = secureProviderHttp()
+            val frozen = settings.copy(profiles = settings.profiles.toList(), keys = settings.keys.toMap(), credentialBindings = settings.credentialBindings.toMap())
             return ModelDiscovery(ModelCatalogLoader { p ->
                 require(frozen.profiles.singleOrNull { it.id == p.id } == p)
                 val mode = when (p.kind) {
@@ -174,11 +175,13 @@ internal class ModelDiscovery(private val loader: ModelCatalogLoader) {
                     check(session.status() in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED))
                     val binding = checkNotNull(p.planAccountFingerprint)
                     checkNotNull(session.modelAuth(binding).headers()["Authorization"]).removePrefix("Bearer ")
-                } else frozen.keys[p.id].orEmpty()
+                } else frozen.keyFor(p)
                 require(!p.kind.keyRequired || key.isNotBlank())
-                if (mode == AuthMode.CLAUDE) claudeModelCatalog(http, key)
-                else ModelCatalog(ModelProviders.listModels(mode, key, http, if (mode == AuthMode.COMPATIBLE) p.endpoint() else ""),
-                    CatalogCoverage.PROVIDER_PAGINATION_UNKNOWN)
+                val meter = ProviderWireMeter(p)
+                val http = secureProviderHttp().newBuilder().addInterceptor(meter.interceptor()).build()
+                val result = if (mode == AuthMode.CLAUDE) claudeModelCatalog(http, key)
+                else providerModelCatalog(http, p, key, (p.credentialDestination() + "models").toHttpUrl())
+                result.copy(requestAttempts = meter.snapshot().total)
             })
         }
     }

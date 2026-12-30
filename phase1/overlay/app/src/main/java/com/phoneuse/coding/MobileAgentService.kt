@@ -322,6 +322,17 @@ class MobileAgentService : AccessibilityService() {
     }
 
     private fun relayHistoryFile() = AtomicFile(File(filesDir, "agentsetu-ui-relay-history"))
+    private fun relayAttemptsFile() = AtomicFile(File(filesDir, "agentsetu-ui-relay-attempts"))
+
+    private fun loadRelayAttempts(): List<RelayAttemptEvent> =
+        readBoundedRelayFile(relayAttemptsFile(), RelayAttemptHistory.MAX_BYTES)?.let(RelayAttemptHistory::decode)
+            ?: emptyList()
+
+    internal fun recentRelayAttempts(): List<String>? = runCatching {
+        val rows = loadRelayAttempts()
+        val run = pendingRelayRecoveryIds().firstOrNull() ?: rows.lastOrNull()?.run
+        rows.filter { it.run == run }.takeLast(AutomaticUiRelay.MAX_MESSAGES * 4).map { it.summary() }
+    }.getOrNull()
 
     private fun loadRelayHistory(): List<String> {
         val raw = readBoundedRelayFile(relayHistoryFile(), 8192) ?: return emptyList()
@@ -358,9 +369,15 @@ class MobileAgentService : AccessibilityService() {
         }
     }
 
-    private fun record(state: String, req: RelayRequest?) {
+    private fun record(state: String, req: RelayRequest?, response: RelayResponse? = null) {
         val journal = checkNotNull(relayJournal)
         if (req != null) lastRelayRequest = req
+        // Record dispatch before any external side effect. Keep the last marker
+        // conservative until the accepted response metadata has been persisted.
+        if (req != null && state in setOf("ADVICE_INTENT", "ADVICE_RETURNED", "DISPATCH_INTENT", "REPLY_ACCEPTED")) {
+            val events = RelayAttemptHistory.append(loadRelayAttempts(), RelayAttemptHistory.event(req, state, response))
+            writeRelayMarker(relayAttemptsFile(), RelayAttemptHistory.encode(events))
+        }
         writeRelayMarker(journal, "$state ${req?.run ?: relayRunId.orEmpty()} ${req?.nonce.orEmpty()} " +
             "${req?.role?.name.orEmpty()} ${req?.task ?: 0} ${req?.attempt ?: 0}")
     }
@@ -386,6 +403,7 @@ class MobileAgentService : AccessibilityService() {
             // Archive before overwriting the last safe marker. A crash between these
             // writes leaves the previous marker intact; archive retry is idempotent.
             archivePriorRelay()
+            loadRelayAttempts() // Corrupt or oversized attempt history blocks dispatch.
             relay = config; relayFinished = false; paused = false; calls = 0
             relayReadProbes = 0; relayReadTimeMs = 0L
             deadline = SystemClock.elapsedRealtime() + 15 * 60_000
@@ -423,10 +441,11 @@ class MobileAgentService : AccessibilityService() {
                         render("${next.role.name} · task ${next.task} · attempt ${next.attempt}$evidenceLabel")
                         var dispatch = next
                         if (config.apiPlanning && next.role == RelayRole.DEVELOPER) {
-                            record("DISPATCH_INTENT", next)
+                            record("ADVICE_INTENT", next)
                             render("DEVELOPER · provider advice (optional) · task ${next.task} · attempt ${next.attempt}")
                             val hint = checkNotNull(apiAdvice).invoke(next)
                             check(live() && relay === config)
+                            record("ADVICE_RETURNED", next)
                             if (hint.isNotBlank()) {
                                 val prompt = next.prompt + ADVISORY_HINT_PREFIX + hint
                                 require(prompt.length <= 3500 && !MobileAgentPolicy.sensitive(prompt))
@@ -448,7 +467,7 @@ class MobileAgentService : AccessibilityService() {
                         check(live() && relay === config)
                         val accepted = loop.accept(next,answer)
                         if (next.role == RelayRole.DEVELOPER) termuxEvidence = accepted.termuxEvidence
-                        record("REPLY_ACCEPTED",next)
+                        record("REPLY_ACCEPTED",next,accepted)
                     }
                     record(if (loop.ownerReviewRequired) "OWNER_REVIEW_REQUIRED" else "AI_REPORTED_TERMINAL", req)
                     relayFinished = true

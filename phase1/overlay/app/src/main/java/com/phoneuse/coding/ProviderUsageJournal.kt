@@ -16,7 +16,8 @@ internal data class UsageEntry(val ticket: String, val run: String, val profile:
                                val maxCalls: Int, val maxTokens: Long,
                                val state: String = "PENDING", val tokens: Long? = null,
                                val recordedAt: Long? = null, val providerScope: String? = null,
-                               val usageSource: String? = null)
+                               val usageSource: String? = null, val cachedInputTokens: Long? = null,
+                               val wireUsage: ProviderWireUsage? = null)
 internal data class UsageBatch(val run: String, val tickets: List<String>)
 
 /** Durable per-profile usage/reservation ledger. Pending or unknown cannot silently be retried after process death. */
@@ -77,6 +78,8 @@ internal class ProviderUsageJournal(
                 check(valid(it.run) && valid(it.profile) && valid(it.ticket) && it.state in STATES)
                 check(it.maxCalls in 1..40 && it.maxTokens in 1..1_000_000)
                 check(it.tokens == null || (it.tokens in 0..4_294_967_294L && it.state == "SUCCESS"))
+                check(it.cachedInputTokens == null || (it.tokens != null && it.cachedInputTokens in 0..it.tokens))
+                it.wireUsage?.validate()
                 check(it.recordedAt == null || it.recordedAt >= 0)
                 check(it.providerScope == null || it.providerScope.matches(SCOPE))
                 check(it.usageSource == null || (it.tokens != null &&
@@ -159,9 +162,11 @@ internal class ProviderUsageJournal(
             check(old.run == batch.run && old.profile == attempt.profileId && old.state == "PENDING")
             require(attempt.state.name in STATES && attempt.state.name != "PENDING")
             val usage = attempt.usage
-            require(usage == null || (attempt.state == ProviderAttemptState.SUCCESS && usage.inputTokens >= 0 && usage.outputTokens >= 0))
+            require(usage == null || (attempt.state == ProviderAttemptState.SUCCESS && usage.inputTokens >= 0 && usage.outputTokens >= 0 && usage.cachedTokens in 0..usage.inputTokens))
+            attempt.wireUsage?.validate()
             ticket to old.copy(state = attempt.state.name, tokens = usage?.let { it.inputTokens.toLong() + it.outputTokens.toLong() },
-                usageSource = if (usage != null) "PROVIDER_RESPONSE" else null)
+                usageSource = if (usage != null) "PROVIDER_RESPONSE" else null,
+                cachedInputTokens = usage?.cachedTokens?.toLong(), wireUsage = attempt.wireUsage)
         }
         write(all.map { changes[it.ticket] ?: it })
     }
@@ -187,7 +192,12 @@ internal class ProviderUsageJournal(
                 rows.any { it.state == "LIMIT_REACHED" },
                 ownerEnteredTokens = rows.filter { it.usageSource == "OWNER_ENTERED" }.sumOf { it.tokens ?: 0L },
                 legacyUnattributedTokens = rows.filter { it.usageSource == null }.sumOf { it.tokens ?: 0L },
-                ownerEnteredAttempts = rows.count { it.usageSource == "OWNER_ENTERED" })
+                ownerEnteredAttempts = rows.count { it.usageSource == "OWNER_ENTERED" },
+                cachedInputTokens = rows.sumOf { it.cachedInputTokens ?: 0L },
+                httpGenerationAttempts = rows.sumOf { it.wireUsage?.generation ?: 0 },
+                httpAncillaryAttempts = rows.sumOf { it.wireUsage?.ancillary ?: 0 },
+                httpUnclassifiedAttempts = rows.sumOf { it.wireUsage?.unclassified ?: 0 },
+                transportUnknownAttempts = rows.count { it.wireUsage == null })
         }
     }
     companion object {

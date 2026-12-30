@@ -86,6 +86,7 @@ internal object ProviderHealth {
             } else {
                 var attempt = ProviderAttempt<String>(profile.id, ProviderAttemptState.UNKNOWN)
                 var status = ProviderHealthStatus.UNKNOWN
+                var wire: ProviderWireUsage? = null
                 try {
                     val lease = resolver.resolve(profile)
                     if (lease == null) {
@@ -96,7 +97,10 @@ internal object ProviderHealth {
                         // The text itself is discarded; a completed response proves text connectivity only.
                         attempt = ProviderAttempt(profile.id, ProviderAttemptState.SUCCESS, usage = reply.usage)
                         status = if (reply.usage == null) ProviderHealthStatus.WORKING_USAGE_UNKNOWN else ProviderHealthStatus.WORKING
-                    } finally { runCatching { lease.close() } }
+                    } finally {
+                        wire = lease.transportUsage()
+                        runCatching { lease.close() }
+                    }
                 } catch (e: ProviderRejected) {
                     attempt = ProviderAttempt(profile.id, if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttemptState.LIMIT_REACHED else ProviderAttemptState.REJECTED)
                     status = e.diagnostic
@@ -110,7 +114,7 @@ internal object ProviderHealth {
                     // Unknown delivery: leave the batch blocked.
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { /* Unknown delivery; never try another destination in this batch. */ }
-                finally { journal.finish(batch, listOf(attempt)) }
+                finally { journal.finish(batch, listOf(attempt.copy(wireUsage = wire))) }
                 val tokens = attempt.usage?.let { it.inputTokens.toLong() + it.outputTokens.toLong() }
                 blocked = attempt.state in setOf(ProviderAttemptState.UNKNOWN, ProviderAttemptState.LIMIT_REACHED) ||
                     (attempt.state == ProviderAttemptState.SUCCESS && attempt.usage == null)

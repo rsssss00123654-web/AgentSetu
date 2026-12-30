@@ -441,7 +441,7 @@ class MultiProviderEngineTest {
     }
 
     @Test fun readinessSeparatesMissingKeyAllocationAndOptionalAdvice() {
-        val cfg = settings(ProviderMode.FALLBACK).copy(keys = mapOf("b" to "fixture-key"))
+        val cfg = settings(ProviderMode.FALLBACK).let { it.withProfileKey(it.profiles.single { p -> p.id == "b" }, "fixture-key") }
         val fallback = cfg.routeReadiness(ProviderRole.PLANNER, null)
         assertTrue(fallback.ready)
         assertTrue(fallback.message.contains("API key missing"))

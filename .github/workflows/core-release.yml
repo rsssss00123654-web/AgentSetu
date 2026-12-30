@@ -51,12 +51,18 @@ jobs:
         run: python3 -m unittest discover -s scripts/release -p test_core_manifest.py -v
       - name: Materialize stable package and monotonic release version
         run: bash scripts/release/materialize_core.sh baseline "$((10000 + GITHUB_RUN_NUMBER))" "1.0.$GITHUB_RUN_NUMBER"
+      - name: Install independently reviewed Gradle SHA-256 metadata before plugin execution
+        if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+        run: |
+          python3 scripts/phase4/gradle_verification_gate.py \
+            docs/audit/evidence/trusted-core-verification-metadata.xml \
+            docs/audit/evidence/trusted-core-artifacts.tsv baseline
       - name: Resolve pinned Gradle plugins
         working-directory: baseline
         run: bash "$GITHUB_WORKSPACE/scripts/phase1/gradle_plugin_preflight.sh"
       - name: Build unsigned release and run checks
         working-directory: baseline
-        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleRelease --console=plain
+        run: ./gradlew --dependency-verification strict testDebugUnitTest lintDebug lintRelease assembleRelease --console=plain
       - name: Verify stable manifest
         run: python3 scripts/mobiletest/check_manifest.py baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml --core
       - name: Audit actual unsigned release dependencies and packaged notices

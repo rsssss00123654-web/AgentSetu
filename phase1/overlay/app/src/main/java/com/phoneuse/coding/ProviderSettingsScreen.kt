@@ -57,12 +57,14 @@ internal fun ProviderSettingsScreen(
     var health by remember { mutableStateOf<Map<String, ProviderHealthResult>>(emptyMap()) }
     var roleComparison by remember { mutableStateOf(emptyMap<ProviderRole, String>()) }
     var roleComparisonDestination by remember { mutableStateOf("") }
+    var billingSnapshot by remember { mutableStateOf<Pair<String, com.phoneuse.model.AgentSetuOpenRouterSpend.KeySnapshot>?>(null) }
     var healthUsage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var maxCalls by remember { mutableStateOf("8") }
     var maxTokens by remember { mutableStateOf("8192") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(testIds) { roleComparison = emptyMap() }
+    LaunchedEffect(settings) { billingSnapshot = null }
 
     LaunchedEffect(store) {
         try {
@@ -93,7 +95,7 @@ internal fun ProviderSettingsScreen(
         if (editingCredential == id) { replacementKey = ""; editingCredential = null }
         testIds = testIds - id; testConfirmed = false; health = health - id
         settings = settings.copy(profiles = settings.profiles.filterNot { it.id == id },
-            keys = settings.keys - id, planner = without(settings.planner, id), reviewer = without(settings.reviewer, id),
+            keys = settings.keys - id, credentialBindings = settings.credentialBindings - id, planner = without(settings.planner, id), reviewer = without(settings.reviewer, id),
             developer = without(settings.developer, id))
     }
     fun toggle(p: ProviderProfile) {
@@ -233,9 +235,14 @@ internal fun ProviderSettingsScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(p.kind.label + " · " + p.model)
+                            Text(p.contractProtocol + " · exact model ID: " + p.model)
                             Text(p.kind.tokenCoverage.label)
+                            Text(p.moneyCoverageLabel)
+                            Text("Application capability: text/structured role replies only. Vision and tools are disabled, not verified.")
                             Text(if (p.kind == ProviderKind.CHATGPT) "App-specific sign-in: ${planState?.name ?: "not enabled"}"
-                                else if (settings.keys[p.id].isNullOrEmpty()) "No API key" else "API key configured")
+                                else if (settings.keys[p.id].isNullOrEmpty()) "No API key"
+                                else if (settings.credentialApproved(p)) "API key configured · destination approved"
+                                else "Saved API key · destination approval required")
                             if (p.kind == ProviderKind.CHATGPT) {
                                 val bound = p.planAccountFingerprint
                                 Text(when {
@@ -255,8 +262,16 @@ internal fun ProviderSettingsScreen(
                                 }
                             }
                             if (p.kind != ProviderKind.CHATGPT) {
+                                if (!settings.credentialApproved(p)) {
+                                    Text("Approve this saved key only for: ${p.credentialDestination()}")
+                                    OutlinedButton(onClick = {
+                                        settings = settings.withProfileKey(p, settings.keys.getValue(p.id))
+                                        testConfirmed = false; health = health - p.id; discovered = null
+                                        message = "Destination approved in draft. Save to apply."
+                                    }) { Text("Approve saved key for this destination") }
+                                }
                                 if (editingCredential == p.id) {
-                                    Text("Credential destination: ${if (p.kind.native) p.kind.label else p.endpoint()}")
+                                    Text("Credential destination: ${p.credentialDestination()}")
                                     OutlinedTextField(replacementKey, { replacementKey = it.trim().take(4096) },
                                         label = { Text("Replacement API key") }, singleLine = true,
                                         visualTransformation = PasswordVisualTransformation(),
@@ -305,6 +320,26 @@ internal fun ProviderSettingsScreen(
                                 if (!p.chatRequestStreamUsage) Text("Missing usage still blocks automatic continuation and requires reconciliation.")
                             }
                             if (p.kind == ProviderKind.OPENROUTER) {
+                                Text("Read-only key metadata check contacts openrouter.ai. Amounts are key-wide provider-reported USD, not per-request reconciliation.")
+                                OutlinedButton(enabled = !loading && settings.credentialApproved(p) && !settings.keys[p.id].isNullOrEmpty(), onClick = {
+                                    billingSnapshot = null; loading = true
+                                    val key = settings.keyFor(p)
+                                    scope.launch {
+                                        try {
+                                            val meter = ProviderWireMeter(p)
+                                            val client = secureProviderHttp().newBuilder().addInterceptor(meter.interceptor()).build()
+                                            val evidence = com.phoneuse.model.AgentSetuOpenRouterSpend.fetchSnapshot(key, client)
+                                            billingSnapshot = p.id to evidence
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (_: Exception) { message = "Provider key metadata unavailable; no inference sent." }
+                                        finally { loading = false }
+                                    }
+                                }) { Text("Authorize read-only key usage check") }
+                                billingSnapshot?.takeIf { it.first == p.id }?.second?.let { evidence ->
+                                    Text("Key usage USD: ${evidence.usage ?: "unknown"} · today: ${evidence.usageDaily ?: "unknown"} · BYOK: ${evidence.byokUsage ?: "unknown"}")
+                                    Text("Limit: ${evidence.limit ?: "unknown"} · remaining: ${evidence.remaining ?: "unknown"} · cap available: ${evidence.finiteAvailable}")
+                                    Text("Aggregate key status cannot settle an unresolved individual attempt.")
+                                }
                                 Row {
                                     Checkbox(p.requireProviderSpendCap, onCheckedChange = { checked ->
                                         settings = settings.copy(profiles = settings.profiles.map {
@@ -411,6 +446,7 @@ internal fun ProviderSettingsScreen(
                 discovered?.let { (id, catalog) ->
                     val models = catalog.models
                     Text(catalog.coverageLabel)
+                    catalog.requestAttempts?.let { Text("Catalog HTTP attempts: $it (not inference or billing evidence)") }
                     val original = settings.profiles.firstOrNull { it.id == id }
                     if (original != null && models.isNotEmpty()) {
                         Text("Discovered models: ${models.size}")
@@ -419,9 +455,10 @@ internal fun ProviderSettingsScreen(
                                 val nextId = UUID.randomUUID().toString()
                                 val next = original.copy(id = nextId, model = models[i], enabled = true)
                                 next.validate()
-                                val key = settings.keys[id]
-                                settings = settings.copy(profiles = settings.profiles + next,
-                                    keys = if (key == null) settings.keys else settings.keys + (nextId to key))
+                                val key = settings.keyFor(original)
+                                settings = settings.copy(profiles = settings.profiles + next).let {
+                                    if (key.isEmpty()) it else it.withProfileKey(next, key)
+                                }
                                 discovered = null
                                 message = "New model profile added. Select routes and save."
                             } else message = "Profile limit reached."
@@ -482,6 +519,7 @@ internal fun ProviderSettingsScreen(
                     draftModels?.let { catalog ->
                         val models = catalog.models
                         Text(catalog.coverageLabel)
+                    catalog.requestAttempts?.let { Text("Catalog HTTP attempts: $it (not inference or billing evidence)") }
                         Text("${models.size} candidate chat models returned (bounded catalog).")
                         OutlinedTextField(catalogFilter, { catalogFilter = it.take(160) }, label = { Text("Search models") }, singleLine = true)
                         val matches = models.filter { it.contains(catalogFilter, ignoreCase = true) }
@@ -506,8 +544,9 @@ internal fun ProviderSettingsScreen(
                                     ProviderProfile(UUID.randomUUID().toString(), kind, id, if (kind.needsBase) endpoint.trim() else "",
                                         planAccountFingerprint = activePlanFingerprint.takeIf { kind == ProviderKind.CHATGPT })
                                 }
-                                val next = settings.copy(profiles = settings.profiles + added,
-                                    keys = settings.keys + (if (apiKey.isEmpty()) emptyMap() else added.associate { it.id to apiKey }))
+                                val next = added.fold(settings.copy(profiles = settings.profiles + added)) { draft, p ->
+                                    if (apiKey.isEmpty()) draft else draft.withProfileKey(p, apiKey)
+                                }
                                 require(!kind.keyRequired || apiKey.isNotBlank())
                                 next.validate(); settings = next
                                 testIds = added.map { it.id }; testConfirmed = false
@@ -519,6 +558,9 @@ internal fun ProviderSettingsScreen(
                 }
                 OutlinedTextField(model, { model = it }, label = { Text("Manual exact model ID") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (kind != ProviderKind.CHATGPT && apiKey.isNotEmpty()) {
+                    Text("The selected key will be stored for the selected provider and exact API destination only.")
+                }
                 Button(enabled = settings.profiles.size < 20, onClick = {
                     try {
                         val id = UUID.randomUUID().toString()
@@ -526,8 +568,9 @@ internal fun ProviderSettingsScreen(
                             planAccountFingerprint = activePlanFingerprint.takeIf { kind == ProviderKind.CHATGPT })
                         p.validate()
                         require(!kind.keyRequired || apiKey.isNotBlank())
-                        val next = settings.copy(profiles = settings.profiles + p,
-                            keys = if (kind == ProviderKind.CHATGPT || apiKey.isEmpty()) settings.keys else settings.keys + (id to apiKey))
+                        val next = settings.copy(profiles = settings.profiles + p).let {
+                            if (kind == ProviderKind.CHATGPT || apiKey.isEmpty()) it else it.withProfileKey(p, apiKey)
+                        }
                         require(apiKey.length <= 4096 && apiKey.none { it.isWhitespace() || it.isISOControl() })
                         settings = next
                         apiKey = ""; model = ""; endpoint = ""; resetDraftCatalog(); message = "Profile added to draft. Save to apply."

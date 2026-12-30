@@ -11,6 +11,8 @@ gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
 source_sha="$(git -C "$root" rev-parse --verify HEAD)"
 cd "$build"
 status=0
+local_paths="$(mktemp)"
+trap 'rm -f "$local_paths"' EXIT
 ./gradlew -I "$root/scripts/phase0/dependency_inventory.init.gradle" \
   -Dphase0.output="$evidence/resolved.tsv" :app:phase0DependencyInventory --console=plain || status=1
 if [[ -s "$evidence/resolved.tsv" ]]; then
@@ -49,7 +51,7 @@ else
 fi
 # Current candidate hashes are evidence, not independent upstream verification.
 ./gradlew -I "$root/scripts/phase0/dependency_inventory.init.gradle" \
-  -Dphase0.artifactChecksumsOutput="$evidence/artifact-checksums.tsv" phase0ArtifactChecksums --console=plain || status=1
+  -Dphase0.artifactChecksumsOutput="$evidence/artifact-checksums.tsv" -Dphase0.artifactPathsOutput="$local_paths" phase0ArtifactChecksums --console=plain || status=1
 [[ -s "$evidence/artifact-checksums.tsv" ]] || status=1
 printf '%s\n' "$source_sha" > "$evidence/artifact-checksums-source.txt"
 trusted="$root/docs/audit/evidence/trusted-$variant-artifacts.tsv"
@@ -68,6 +70,10 @@ if [[ "${#apks[@]}" -eq 1 && -f "$notice" ]]; then
   python3 "$root/scripts/phase4/apk_performance.py" "${apks[0]}" "$source_sha" \
     --baseline "$root/docs/audit/evidence/$variant-apk-baseline.json" \
     > "$evidence/apk-metrics.json" || status=1
+  apk_sha="$(sha256sum "${apks[0]}" | cut -d ' ' -f 1)"
+  python3 "$root/scripts/phase4/dependency_reachability.py" "$local_paths" "$evidence/artifact-checksums.tsv" \
+    app/build/outputs/mapping/release/mapping.txt app/build/outputs/mapping/release/usage.txt \
+    "$source_sha" "$apk_sha" > "$evidence/dependency-reachability.json" || status=1
   python3 "$root/scripts/phase4/apk_notices.py" "${apks[0]}" "$notice" app/src/main/res/raw \
     | tee "$evidence/apk-notices.json" || status=1
 else

@@ -57,6 +57,7 @@ gradle.projectsEvaluated {
             def out = new File(System.getProperty('phase0.artifactChecksumsOutput'))
             out.parentFile.mkdirs()
             def rows = []
+            def localPaths = []
             def configs = [
                 releaseRuntimeClasspath: app.configurations.getByName('releaseRuntimeClasspath'),
                 rootBuildscriptClasspath: gradle.rootProject.buildscript.configurations.getByName('classpath')
@@ -80,6 +81,12 @@ gradle.projectsEvaluated {
                             while ((count = stream.read(buffer)) != -1) digest.update(buffer, 0, count)
                         }
                         rows << (values + [file.length(), digest.digest().encodeHex().toString()]).join('\t')
+                        if (name == 'releaseRuntimeClasspath') {
+                            if (file.absolutePath.contains('\t') || file.absolutePath.contains('\n')) {
+                                throw new GradleException("Invalid local artifact path")
+                            }
+                            localPaths << (values + [file.absolutePath]).join('\t')
+                        }
                     }
                 }
             }
@@ -88,6 +95,11 @@ gradle.projectsEvaluated {
             }
             out.text = 'configuration\tgroup\tmodule\tversion\tfile\tbytes\tsha256\n' +
                 rows.unique().sort().join('\n') + '\n'
+            def pathOutput = System.getProperty('phase0.artifactPathsOutput')
+            if (pathOutput) {
+                new File(pathOutput).text = 'configuration\tgroup\tmodule\tversion\tfile\tpath\n' +
+                    localPaths.unique().sort().join('\n') + '\n'
+            }
         }
     }
 }

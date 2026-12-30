@@ -7,7 +7,7 @@ log="$(mktemp)"
 inventory="$(mktemp)"
 trap 'rm -f "$log" "$inventory"' EXIT
 for attempt in 1 2 3 4; do
-    args=(-I "$root/scripts/phase0/dependency_inventory.init.gradle" "-Dphase0.buildPluginsOutput=$inventory" phase0BuildPluginInventory --console=plain)
+    args=(--dependency-verification strict -I "$root/scripts/phase0/dependency_inventory.init.gradle" "-Dphase0.buildPluginsOutput=$inventory" phase0BuildPluginInventory --console=plain)
     if (( attempt > 1 )); then args+=(--refresh-dependencies --no-daemon --info); fi
     echo "Gradle plugin preflight attempt ${attempt}/4"
     set +e

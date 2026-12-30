@@ -131,7 +131,8 @@ class TermuxRelayTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name)
         self.root = self.home / ".agentsetu"
-        self.root.mkdir()
+        self.root.mkdir(mode=0o700)
+        (self.home / ".codex").mkdir(mode=0o700)
         self.work = self.home / "workspace"
         self.work.mkdir()
         self.env = dict(os.environ, HOME=str(self.home))
@@ -165,14 +166,45 @@ print(json.dumps({"type":"turn.completed"}))
         self.run_id,self.nonce = str(uuid.uuid4()),nonce_v7()
         self.reply = {"run":self.run_id,"nonce":self.nonce,"role":"DEVELOPER","task":1,"attempt":1,
                       "decision":"RESULT","detail":"Fixture result","tests":"UNKNOWN"}
-    def call(self, repo="demo/repo", *, crash_during_result=False):
+    def call(self, repo="demo/repo", *, crash_during_result=False, native_fixture=True):
         (self.root/"relay-config.json").write_text(json.dumps(self.config))
-        command = [sys.executable]
+        # Inject only in the isolated test process, not via a production flag.
+        # Native effects are verified by separate kernel tests/preflight.
+        fixture = """
+import os, sys, runpy, tempfile
+from pathlib import Path
+script = sys.argv.pop(1)
+ns = runpy.run_path(script)
+g = ns['main'].__globals__
+class FakeNative:
+    def developer(self, approved, runtime, command):
+        return command
+    def run_tests(self, runner, git, executable, args, deadline, limit):
+        with tempfile.TemporaryDirectory(dir=g['ROOT']) as tmp:
+            env = {'HOME':tmp,'TMPDIR':tmp,'PATH':os.defpath}
+            return runner([str(executable),*args], Path(g['__fixture_work']), 5, env=env, file_limit=limit)
+def prepare(root, work, binary, run):
+    g['__fixture_work'] = str(work)
+    return FakeNative()
+g['prepare_native'] = prepare
+try:
+    ns['main'](sys.argv[1:])
+except Exception:
+    print('AgentSetu relay blocked; inspect local Termux workspace.', file=sys.stderr)
+    sys.exit(1)
+"""
         if crash_during_result:
-            command += ["-c", "import os, runpy, sys; real_replace = os.replace; os.replace = lambda src,dst: os._exit(42) if str(src).endswith('.pending-result') else real_replace(src,dst); "
-                        "runpy.run_path(sys.argv.pop(1), run_name='__main__')"]
+            fixture = ("import os; real_replace = os.replace; os.replace = lambda src,dst: os._exit(42) "
+                       "if str(src).endswith('.pending-result') else real_replace(src,dst)\n") + fixture
+        command = [sys.executable, "-c", fixture] if native_fixture else [sys.executable]
         return subprocess.run([*command,str(SCRIPT),repo,"feat/test",self.run_id,self.nonce,"1","1",
                                json.dumps(self.reply)],env=self.env,capture_output=True,text=True,timeout=15)
+
+    def test_missing_native_companion_or_namespace_refuses_before_intent(self):
+        result = self.call(native_fixture=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root/"relay-intents-v2").exists())
+
     def test_actual_fake_test_result_and_duplicate_block(self):
         r=self.call(); self.assertEqual(r.returncode,0,r.stderr)
         reply = json.loads(r.stdout)

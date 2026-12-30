@@ -235,6 +235,13 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                 ids.getOrNull(0)?.let { Text("Previous relay run: $it") }
                 ids.getOrNull(1)?.let { Text("Previous request nonce: $it") }
             }
+            val attempts = MobileAgentService.instance?.recentRelayAttempts()
+            if (attempts == null) Text("Attempt history unreadable. Do not replay; inspect the executor independently.",
+                color = MaterialTheme.colorScheme.error)
+            else if (attempts.isNotEmpty()) {
+                Text("Durable attempt checkpoints (local only; no automatic resume)")
+                attempts.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
             Text("The previous relay may still have work in flight. Inspect the conversation or Termux before starting again.",
                 color = MaterialTheme.colorScheme.error)
             Row {

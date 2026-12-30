@@ -12,15 +12,18 @@ import okio.source
 import java.util.concurrent.CompletableFuture
 
 /** Apply the same decoded-body limit before the Claude SDK decodes JSON or SSE. */
-internal fun agentSetuClaudeClient(key: String, endpoint: String? = null): AnthropicClient =
+internal fun agentSetuClaudeClient(key: String, endpoint: String? = null, onDispatch: () -> Unit = {}): AnthropicClient =
     AnthropicOkHttpClient.builder().apiKey(key).maxRetries(0)
         .apply { endpoint?.let { baseUrl(it) } }
         .addInterceptor(Interceptor { transport ->
             object : HttpClient {
-                override fun execute(request: HttpRequest, requestOptions: RequestOptions): HttpResponse =
-                    limitedClaudeResponse(transport.execute(request, requestOptions.toBuilder().followRedirects(false).build()))
+                override fun execute(request: HttpRequest, requestOptions: RequestOptions): HttpResponse {
+                    onDispatch()
+                    return limitedClaudeResponse(transport.execute(request, requestOptions.toBuilder().followRedirects(false).build()))
+                }
 
                 override fun executeAsync(request: HttpRequest, requestOptions: RequestOptions): CompletableFuture<HttpResponse> {
+                    onDispatch()
                     val original = transport.executeAsync(request, requestOptions.toBuilder().followRedirects(false).build())
                     val wrapped = CompletableFuture<HttpResponse>()
                     original.whenComplete { response, failure ->

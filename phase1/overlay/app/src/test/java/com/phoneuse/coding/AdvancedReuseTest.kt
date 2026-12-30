@@ -24,6 +24,21 @@ class AdvancedReuseTest {
         assertThrows(IllegalArgumentException::class.java) { edited.withProfileKey(a.copy(model = "other"), "fixture") }
         assertThrows(IllegalArgumentException::class.java) { edited.withProfileKey(a, "invalid key") }
     }
+    @Test fun credentialsRemainBoundToExactDestinationAndKeyAcrossCopies() {
+        val a = ProviderProfile("a", ProviderKind.CUSTOM, "fixture", "https://example.org/tenant1/v1/")
+        val legacy = ProviderSettings(profiles = listOf(a), keys = mapOf("a" to "fixture-key"))
+        legacy.validate()
+        assertFalse(legacy.credentialApproved(a))
+        assertThrows(IllegalStateException::class.java) { legacy.keyFor(a) }
+        val bound = legacy.withProfileKey(a, "fixture-key")
+        assertEquals("fixture-key", bound.keyFor(a))
+        val other = a.copy(baseUrl = "https://example.org/tenant2/v1/")
+        assertThrows(IllegalArgumentException::class.java) { bound.copy(profiles = listOf(other)).validate() }
+        assertThrows(IllegalArgumentException::class.java) { bound.copy(keys = mapOf("a" to "swapped")).validate() }
+        val changedModel = a.copy(model = "second")
+        assertEquals("fixture-key", bound.copy(profiles = listOf(changedModel)).keyFor(changedModel))
+        assertTrue(bound.withoutKeys().credentialBindings.isEmpty())
+    }
     @get:Rule val tmp = TemporaryFolder()
     private val scope = ProjectScope("fixture/repo", "fixture", "Synthetic project")
     private val profile = ProviderProfile("profile", ProviderKind.GROQ, "fixture-model")

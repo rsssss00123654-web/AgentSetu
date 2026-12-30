@@ -17,6 +17,7 @@ internal data class RouteReadiness(val ready: Boolean, val message: String)
 internal fun ProviderSettings.profileBlock(profile: ProviderProfile, planStatus: PlanStatus?): String? = when {
     !profile.enabled -> "Profile disabled"
     profile.kind.keyRequired && keys[profile.id].isNullOrBlank() -> "API key missing"
+    !credentialApproved(profile) -> "Credential destination approval required"
     profile.kind == ProviderKind.CHATGPT && planStatus !in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED) ->
         "ChatGPT sign-in or plan access unavailable"
     profile.kind == ProviderKind.CHATGPT && profile.planAccountFingerprint == null -> "ChatGPT profile needs account binding"
