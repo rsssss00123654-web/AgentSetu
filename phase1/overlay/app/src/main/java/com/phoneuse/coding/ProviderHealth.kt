@@ -3,8 +3,8 @@ package com.phoneuse.coding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.UUID
 
 internal enum class ProviderHealthStatus(val label: String) {
@@ -57,13 +57,19 @@ internal object ProviderHealth {
         val routed = settings.copy(planner = route, developer = route, reviewer = route)
         val engine = MultiProviderEngine(routed, ProviderPermit("role-probe-" + UUID.randomUUID(), setOf(profileId)), resolver, journal)
         return ProviderRole.entries.associateWith { role ->
-            val result = engine.advise(role, "Return one JSON object exactly like this: {\"ready\":true}. No additional text.") { reply ->
-                val objectValue = runCatching { Json.parseToJsonElement(reply).jsonObject }.getOrNull()
-                true.takeIf { objectValue?.keys == setOf("ready") && objectValue?.get("ready") == JsonPrimitive(true) }
+            val challenge = buildJsonObject {
+                put("ready", true)
+                put("role", role.name)
+                put("challenge", UUID.randomUUID().toString())
+            }
+            fun accepts(reply: String) = runCatching { Json.parseToJsonElement(reply) == challenge }.getOrDefault(false)
+            val result = engine.advise(role, "Return exactly this JSON object and no additional text:\n$challenge") { reply ->
+                true.takeIf { accepts(reply) }
             }
             val attempt = result.attempts.singleOrNull()
             when {
                 result.selected != null -> "Valid structured reply and reported usage · ${attempt?.routingDiagnostic().orEmpty()}"
+                attempt?.value?.let(::accepts) == true -> "Valid structured reply · not eligible for adoption · ${checkNotNull(attempt).routingDiagnostic()}"
                 attempt != null -> attempt.routingDiagnostic()
                 else -> "No request dispatched · inspect call limit or unresolved usage"
             }

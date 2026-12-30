@@ -36,9 +36,9 @@ internal data class RelayAttemptEvent(
         require(reviewedDigest == null || (role == RelayRole.REVIEWER && reviewedDigest.matches(Regex("[a-f0-9]{64}"))))
     }
 
-    fun summary(): String = "$role · $task/$attempt · $stage" +
+    fun summary(): String = "$role · $task/$attempt · $stage · nonce $nonce" +
         (decision?.let { " · $it / $tests" } ?: "") +
-        (digest?.let { " · ${changedFiles} files · exit $testExit · digest ${it.take(12)}" } ?: "")
+        (digest?.let { " · ${changedFiles} files · exit $testExit · base $base · digest $it" } ?: "")
 }
 
 internal object RelayAttemptHistory {
@@ -67,6 +67,10 @@ internal object RelayAttemptHistory {
 
     private fun validate(rows: List<RelayAttemptEvent>) {
         require(rows.size <= MAX_RELAY_HISTORY * MAX_PER_RUN)
+        fun contiguous(keys: List<String>): Boolean =
+            keys.filterIndexed { index, key -> index == 0 || keys[index - 1] != key }.let { it.size == it.distinct().size }
+        require(contiguous(rows.map { it.run }) && contiguous(rows.map { it.nonce }))
+        require(rows.groupBy { it.nonce }.values.all { group -> group.map { it.run }.distinct().size == 1 })
         val runs = rows.groupBy { it.run }
         require(runs.size <= MAX_RELAY_HISTORY && runs.values.all { it.size <= MAX_PER_RUN })
         rows.forEach { it.validate() }

@@ -137,6 +137,12 @@ internal class MultiProviderEngine(
         }
     }
 
+    private fun retainInterruptedReservation() {
+        val batch = pending ?: return
+        // If the durable transition fails, leave PENDING intact; never permit a retry.
+        runCatching { checkNotNull(journal).markUnknown(batch) }.onSuccess { pending = null }
+    }
+
     private fun <T : Any> observe(a: ProviderAttempt<T>) {
         val old = checkNotNull(ledger[a.profileId])
         val unknown = a.state == ProviderAttemptState.UNKNOWN ||
@@ -144,7 +150,12 @@ internal class MultiProviderEngine(
         val tokens = a.usage?.let { it.inputTokens.toLong() + it.outputTokens.toLong() } ?: 0
         ledger[a.profileId] = old.copy(observedTokens = old.observedTokens + tokens,
             unknownUsage = old.unknownUsage || unknown,
-            limitReached = old.limitReached || a.state == ProviderAttemptState.LIMIT_REACHED)
+            limitReached = old.limitReached || a.state == ProviderAttemptState.LIMIT_REACHED,
+            cachedInputTokens = old.cachedInputTokens + (a.usage?.cachedTokens ?: 0),
+            httpGenerationAttempts = old.httpGenerationAttempts + (a.wireUsage?.generation ?: 0),
+            httpAncillaryAttempts = old.httpAncillaryAttempts + (a.wireUsage?.ancillary ?: 0),
+            httpUnclassifiedAttempts = old.httpUnclassifiedAttempts + (a.wireUsage?.unclassified ?: 0),
+            transportUnknownAttempts = old.transportUnknownAttempts + if (a.wireUsage == null) 1 else 0)
         if (a.state == ProviderAttemptState.LIMIT_REACHED) providerLimitReached = true
         if (unknown) uncertain = true
     }
@@ -167,7 +178,7 @@ internal class MultiProviderEngine(
         catch (e: ProviderProbeUnknown) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN, diagnosticLabel = e.status.label) }
         catch (_: Exception) { ProviderAttempt(id, ProviderAttemptState.UNKNOWN) }
         finally { runCatching { lease.close() } }
-        return result.copy(wireUsage = lease.transportUsage())
+        return result.copy(wireUsage = lease.transportUsage()?.also { it.validate() })
     }
 
     private suspend fun <T : Any> run(
@@ -225,9 +236,11 @@ internal class MultiProviderEngine(
         } catch (e: CancellationException) {
             // Reservations cannot be refunded after cancellation: delivery may be unknown.
             uncertain = true
+            retainInterruptedReservation()
             throw e
         } catch (e: Exception) {
             uncertain = true
+            retainInterruptedReservation()
             throw e
         }
         val successes = attempts.filter { it.state == ProviderAttemptState.SUCCESS }.mapNotNull { it.value }

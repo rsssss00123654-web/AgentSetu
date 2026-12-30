@@ -173,6 +173,16 @@ internal class ProviderUsageJournal(
         }
         write(all.map { changes[it.ticket] ?: it })
     }
+    /** Terminalize a reserved batch after interruption without assuming delivery or refunding it. */
+    fun markUnknown(batch: UsageBatch) = locked {
+        require(batch.tickets.isNotEmpty() && batch.tickets.distinct() == batch.tickets)
+        val rows = read()
+        val tickets = batch.tickets.toSet()
+        require(rows.count { it.ticket in tickets } == tickets.size)
+        check(rows.filter { it.ticket in tickets }.all { it.run == batch.run && it.state == "PENDING" })
+        write(rows.map { if (it.ticket in tickets) it.copy(state = "UNKNOWN") else it })
+    }
+
     private fun canReconcile(entry: UsageEntry): Boolean =
         entry.state == "UNKNOWN" || (entry.state == "SUCCESS" && entry.tokens == null)
 

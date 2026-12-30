@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_relay_experimental">تجريبي. عيّن عنوان المحادثة أو مساحة العمل الحالية بدقة وعلامة مرئية فريدة. اختر فرع ميزة معزولًا. لا يتم تشغيل سوى حقل الكتابة وزر الإرسال المحددين. تتوقف الحلقة إذا تعذرت قراءة الواجهة أو تغيرت. لا دمج أو دفع أو نشر تلقائي؛ إجراءات Codex عبر الواجهة ونتائج الاختبار مُبلّغ عنها وليست مثبتة بشكل مستقل.</string>
+    <string name="agentsetu_relay_identity">في ترحيل المحادثة، أنت من يؤكد الوجهة. يتحقق Android من التطبيق والعلامة المرئية؛ لا تثبت المحادثة هوية المستودع أو الحساب أو الفرع أو الالتزام. تتوقف الحلقة بعد المراجعة الاستشارية لتفحصها بنفسك.</string>
+    <string name="agentsetu_relay_saved">تم حفظ الإعداد.</string>
+    <string name="agentsetu_relay_save_failed">لم يُحفظ الإعداد؛ تحقق من المستودع وفرع الميزة.</string>
+    <string name="agentsetu_relay_no_setup">لا يوجد إعداد محفوظ.</string>
+    <string name="agentsetu_relay_restored">تمت استعادة الإعداد. أعد إدخال الهدف وهوية المحادثة الدقيقة ووافق من جديد.</string>
+    <string name="agentsetu_relay_restore_failed">تعذرت قراءة الإعداد المحفوظ؛ لم تتم استعادة أي إعداد.</string>
+    <string name="agentsetu_relay_cleared">تم مسح الإعداد المحفوظ.</string>
+    <string name="agentsetu_relay_clear_failed">تعذر مسح الإعداد المحفوظ.</string>
+    <string name="agentsetu_relay_stop_requested">طُلب الإيقاف؛ افحص أي عمل بعيد لا يزال قيد التنفيذ.</string>
+    <string name="agentsetu_relay_planner_preview">افتح محادثة المخطط وتحقق من المحددات باستخدام الطبقة المخصصة للقراءة فقط.</string>
+    <string name="agentsetu_relay_developer_preview">افتح محادثة المطور وتحقق من المحددات باستخدام الطبقة المخصصة للقراءة فقط.</string>
+    <string name="agentsetu_relay_preview_blocked">مُنعت المعاينة. تحقق من المحددات وأوقف أي جلسة نشطة.</string>
+    <string name="agentsetu_relay_limit_increase">ارفع حد طلبات المزود المحفوظ قبل البدء.</string>
+    <string name="agentsetu_relay_destinations">تتلقى الوجهات المدرجة أهدافًا ومهام وتقارير مطور محدودة. يقدم مسار المطور المضبوط المشورة قبل تنفيذ Codex أو Termux؛ إذا لم يُضبط المسار يتم تجاوز المشورة. تتوقف الحلقة عند عدم وضوح النتائج.</string>
+    <string name="agentsetu_relay_termux_setup">ثبّت جميع ملفات التشغيل والمساعدة الثلاثة المراجعة في Termux واجتز اختبار --check-native المحلي قبل إعداد مساحة العمل المعزولة التي يملكها المستخدم. يمنح هذا إذن الأوامر الخارجية لـ Termux؛ لا يستخدم AgentSetu سوى برنامج التشغيل الثابت. لا يمكن للإيقاف في AgentSetu إلغاء عملية Termux قيد التشغيل.</string>
+    <string name="agentsetu_relay_grant_settings">امنح إذن أوامر Termux من إعدادات التطبيق في Android.</string>
+    <string name="agentsetu_relay_permission_grant">منح إذن أوامر Termux</string>
+    <string name="agentsetu_relay_permission_settings">فتح إعدادات أذونات التطبيق</string>
+    <string name="agentsetu_relay_permission_granted">تم منح الإذن · تحديث</string>
+    <string name="agentsetu_relay_permission_refresh">تحديث حالة الإذن</string>
+    <string name="agentsetu_relay_disclosure">تقرأ خدمة إمكانية الوصول نص المحادثة المرئي وتشغّل حقل الكتابة وزر الإرسال المحددين. يشارك الترحيل رسائل المهام وردودها المحدودة مع وجهات الذكاء الاصطناعي التي تختارها. يوقف زر الإيقاف العمليات المحلية لا العمل المرسل بالفعل. استخدم مشاريع اختبار غير حساسة وأتمتة مدعومة فقط.</string>
+    <string name="agentsetu_relay_limits">الحدود: مهمتان، محاولتان لكل مهمة، 12 رسالة، 15 دقيقة. قد تُفرض رسوم على الاشتراك أو استخدام المزود. لا يوجد حد مالي صارم.</string>
+    <string name="agentsetu_relay_access_required">فعّل خدمة إمكانية الوصول الموضحة قبل البدء.</string>
+    <string name="agentsetu_relay_service_required">ثبّت أو فعّل إصدار Termux الذي يدعم خدمة RUN_COMMAND المحمية.</string>
+    <string name="agentsetu_relay_command_required">امنح إذن أوامر Termux صراحة قبل البدء.</string>
+    <string name="agentsetu_relay_executor_ready">إعداد المنفذ جاهز · يتم التحقق من هوية مساحة العمل والتطبيق في أثناء التنفيذ</string>
+    <string name="agentsetu_relay_executor_invalid">أكمل إعداد المنفذ قبل البدء.</string>
+    <string name="agentsetu_relay_history_failed">تعذرت قراءة سجل الترحيل. افحص السجل المحلي الخاص قبل البدء.</string>
+    <string name="agentsetu_relay_history_title">عمليات الترحيل المؤرشفة مؤخرًا (علامات محلية، لا تثبت اكتمال العمل البعيد)</string>
+    <string name="agentsetu_relay_attempt_failed">تعذرت قراءة سجل المحاولات. لا تعِد الإرسال؛ افحص المنفذ بشكل مستقل.</string>
+    <string name="agentsetu_relay_attempt_title">نقاط تحقق دائمة للمحاولات (محلية فقط؛ لا استئناف تلقائي)</string>
+    <string name="agentsetu_relay_recovery_warning">قد يظل عمل الترحيل السابق قيد التنفيذ. افحص المحادثة أو Termux قبل البدء مجددًا.</string>
+    <string name="agentsetu_relay_recovery_confirm">فحصت المنفذ البعيد وراجعت نتيجة المحاولة السابقة.</string>
+    <string name="agentsetu_relay_recovery_ack">تم الإقرار بالترحيل السابق.</string>
+    <string name="agentsetu_relay_recovery_unavailable">يتعذر الإقرار. أوقف الترحيل المحلي السابق أولًا.</string>
+    <string name="agentsetu_relay_started">بدأ الترحيل التلقائي. استخدم الإيقاف أو الإيقاف المؤقت في الطبقة العائمة.</string>
+    <string name="agentsetu_relay_start_blocked">مُنع البدء. فعّل إمكانية الوصول وتحقق من نقاط الاتصال.</string>
+    <string name="agentsetu_relay_invalid_scope">نطاق أو رابط أو محددات غير صالحة. لم يبدأ الترحيل.</string>
+    <string name="agentsetu_relay_budget">محاولات المزود للمهمة الأولى والمتابعة: %1$d على الأقل، وحتى %2$d للعملية الكاملة. الحد المحفوظ: %3$d.</string>
+    <string name="agentsetu_relay_prior_run">عملية الترحيل السابقة: %1$s</string>
+    <string name="agentsetu_relay_prior_nonce">معرّف الطلب السابق الفريد: %1$s</string>
+    <string name="agentsetu_relay_not_configured">غير مضبوط</string>
+    <string name="agentsetu_relay_role_route">%1$s: %2$s</string>
+</resources>

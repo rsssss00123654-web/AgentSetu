@@ -361,6 +361,7 @@ class MobileAgentService : AccessibilityService() {
         if (relay != null || selectorPreview != null || job?.isCompleted == false) return false
         val marker = readRelayMarker()?.takeIf(::relayRequiresRecovery) ?: return false
         return try {
+            loadRelayAttempts() // corrupt evidence cannot be acknowledged or silently discarded
             writeRelayMarker(AtomicFile(File(filesDir, "agentsetu-ui-relay-state")), reconciledRelayMarker(marker))
             relayRecoveryPending = false
             true

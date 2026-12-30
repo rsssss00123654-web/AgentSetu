@@ -28,6 +28,21 @@ class RelayAttemptHistoryTest {
         assertEquals("b".repeat(64), reopened.last().digest)
     }
 
+    @Test fun interleavedRunsAndReusedNoncesAreRejected() {
+        val first = request()
+        val next = request()
+        val result = RelayResponse("BLOCK", "fixture", "UNKNOWN")
+        val a = RelayAttemptHistory.event(first, "DISPATCH_INTENT")
+        val b = RelayAttemptHistory.event(next, "DISPATCH_INTENT")
+        val done = RelayAttemptHistory.event(first, "REPLY_ACCEPTED", result)
+        assertThrows(IllegalArgumentException::class.java) { RelayAttemptHistory.encode(listOf(a, b, done)) }
+        assertThrows(IllegalArgumentException::class.java) {
+            RelayAttemptHistory.encode(listOf(a, done, b.copy(nonce = first.nonce)))
+        }
+        assertTrue(done.summary().contains(first.nonce))
+        assertFalse(done.summary().contains("fixture"))
+    }
+
     @Test fun developerAdviceAndActualDispatchAreSeparateAndHistoryIsBounded() {
         val req = request()
         var rows = emptyList<RelayAttemptEvent>()

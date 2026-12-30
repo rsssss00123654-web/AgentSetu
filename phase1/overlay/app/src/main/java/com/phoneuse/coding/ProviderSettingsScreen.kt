@@ -394,7 +394,7 @@ internal fun ProviderSettingsScreen(
                     Text("${testIds.size} selected. Each sends one small text prompt to its listed destination; usage may be charged. The call/token limits apply. Unknown delivery or usage stops subsequent tests.")
                     Row { Checkbox(testConfirmed, onCheckedChange = { testConfirmed = it })
                         Text("I approve these selected destinations and their potential charges.") }
-                    Text("Role comparison uses three synthetic requests to the same model, one for each role. It checks text, JSON and usage.")
+                    Text("Role comparison uses three synthetic requests to the same model, one for each role. Each response must echo its unique challenge and role. It checks text, JSON and reported usage only, not tools, vision or coding execution.")
                     OutlinedButton(enabled = testConfirmed && testIds.size == 1 && (maxCalls.toIntOrNull() ?: 0) >= 3, onClick = {
                         val selected = testIds.single()
                         val draft = settings.copy(maxCalls = maxCalls.toInt(), maxObservedTokens = maxTokens.toLongOrNull() ?: 0)

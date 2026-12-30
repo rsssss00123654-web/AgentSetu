@@ -22,7 +22,7 @@ class MultiProviderEngineTest {
                     assertTrue(tools.isEmpty())
                     val prompt = input.single() as InputItem.UserText
                     received += prompt.text
-                    return ModelTurn("{\"ready\":true}", emptyList(), Usage(10, 5).takeIf { received.size == 1 })
+                    return ModelTurn(prompt.text.substringAfterLast('\n'), emptyList(), Usage(10, 5).takeIf { received.size == 1 })
                 }
             }
             val outcome = ProviderHealth.compareRoles(settings(ProviderMode.SINGLE), "a", ProviderResolver { profile ->
@@ -34,11 +34,60 @@ class MultiProviderEngineTest {
             assertTrue(outcome.getValue(ProviderRole.DEVELOPER).contains("usage unknown"))
             assertFalse(outcome.getValue(ProviderRole.REVIEWER).contains("Valid structured reply"))
             assertEquals(2, received.size)
-            assertEquals(received[0].substringAfter('\n'), received[1].substringAfter('\n'))
+            assertNotEquals(received[0].substringAfterLast('\n'), received[1].substringAfterLast('\n'))
+            assertTrue(received[0].substringAfterLast('\n').contains("PLANNER"))
+            assertTrue(received[1].substringAfterLast('\n').contains("DEVELOPER"))
             assertEquals(2, journal.summary().getValue("a").attempts)
         } finally {
             path.deleteRecursively()
         }
+    }
+    @Test fun roleComparisonRejectsReplayAcrossRoles() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-replay-").toFile()
+        try {
+            var first: String? = null
+            val model = object : ModelClient {
+                override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                    onTextDelta: (String) -> Unit): ModelTurn {
+                    val reply = (input.single() as InputItem.UserText).text.substringAfterLast('\n')
+                    if (first == null) first = reply
+                    return ModelTurn(checkNotNull(first), emptyList(), Usage(10, 5))
+                }
+            }
+            val result = ProviderHealth.compareRoles(settings(ProviderMode.SINGLE), "a",
+                ProviderResolver { AdapterLease(Phase2ModelAdapter(model)) }, ProviderUsageJournal(path))
+            assertTrue(result.getValue(ProviderRole.PLANNER).contains("Valid structured reply"))
+            assertTrue(result.getValue(ProviderRole.DEVELOPER).contains("failed the relay contract"))
+            assertTrue(result.getValue(ProviderRole.REVIEWER).contains("failed the relay contract"))
+        } finally { path.deleteRecursively() }
+    }
+
+    @Test fun cancelledReservationIsExplicitlyUnresolvedAndCannotBeResent() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-cancel-").toFile()
+        try {
+            val journal = ProviderUsageJournal(path)
+            var calls = 0
+            val resolver = ProviderResolver { calls++; lease { throw CancellationException("fixture") } }
+            val cfg = settings(ProviderMode.SINGLE)
+            val engine = MultiProviderEngine(cfg, ProviderPermit("run", setOf("a")), resolver, journal)
+            try { engine.plan(snapshot); fail("expected cancellation") } catch (_: CancellationException) {}
+            assertEquals("UNKNOWN", journal.unresolvedUsage().single().state)
+            val fresh = MultiProviderEngine(cfg, ProviderPermit("run", setOf("a")), resolver, journal)
+            assertTrue(fresh.plan(snapshot).budgetBlocked)
+            assertEquals(1, calls)
+        } finally { path.deleteRecursively() }
+    }
+
+    @Test fun inMemoryUsageIncludesCachedAndTransportCounts() = runBlocking {
+        val result = engine(settings(ProviderMode.SINGLE)) {
+            AdapterLease(lease { turn(usage = Usage(10, 5, 3)) }.adapter, { ProviderWireUsage(1, 1, 0) })
+        }.plan(snapshot)
+        val summary = result.usage.getValue("a")
+        assertEquals(15L, summary.observedTokens)
+        assertEquals(3L, summary.cachedInputTokens)
+        assertEquals(1, summary.httpGenerationAttempts)
+        assertEquals(1, summary.httpAncillaryAttempts)
+        assertEquals(0, summary.transportUnknownAttempts)
     }
     private val project = ProjectScope("owner/repo", "feature/test", "Synthetic goal")
     private val snapshot = WorkflowSnapshot(runId = "run", version = 0, scope = project)

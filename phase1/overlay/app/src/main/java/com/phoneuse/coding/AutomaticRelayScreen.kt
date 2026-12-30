@@ -254,7 +254,7 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                 Checkbox(recoveryConfirmed, onCheckedChange = { recoveryConfirmed = it })
                 Text(stringResource(R.string.agentsetu_relay_recovery_confirm), modifier = Modifier.weight(1f))
             }
-            OutlinedButton(enabled = recoveryConfirmed, onClick = {
+            OutlinedButton(enabled = recoveryConfirmed && attempts != null, onClick = {
                 consent = false
                 recoveryConfirmed = false
                 if (MobileAgentService.instance?.acknowledgeRelayRecovery() == true) {
