@@ -17,3 +17,9 @@ class RelayLocalizationTest(unittest.TestCase):
                 self.assertNotEqual(value, hindi[key])
             self.assertEqual(sorted(re.findall(r'%\d+\$[ds]',value)), sorted(re.findall(r'%\d+\$[ds]',hindi[key])))
         self.assertLess(screen.index('R.string.agentsetu_relay_stop)'),screen.index('verticalScroll(rememberScrollState())'))
+
+    def test_status_ids_are_resolved_in_current_composition(self):
+        screen = (ROOT/'java/com/phoneuse/coding/AutomaticRelayScreen.kt').read_text()
+        self.assertNotIn('context.getString(', screen)
+        self.assertIn('mutableStateOf<Int?>(null)', screen)
+        self.assertIn('Text(stringResource(messageRes))', screen)

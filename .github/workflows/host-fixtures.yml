@@ -20,4 +20,21 @@ jobs:
       - name: Install Ubuntu Bubblewrap for native mount scope
         run: sudo apt-get install -y bubblewrap
       - name: Test local host contract and Git evidence
+        env:
+          AGENTSETU_HOST_CI: '1'
         run: python3 -m unittest discover -s scripts/host -v
+      - name: Mandatory positive native mount and Landlock effects (disposable CI launcher)
+        run: |
+          # A separate root-launched, capability-dropped bubblewrap fixture.
+          # Do not alter runner-wide AppArmor/userns policy or production code.
+          sudo -n /usr/bin/python3 -I - <<'PY'
+          from pathlib import Path
+          import sys, tempfile
+          sys.path.insert(0, str(Path.cwd() / "scripts/host"))
+          from scoped_writes import abi, preflight
+          if abi() < 3:
+              raise SystemExit("Required Landlock ABI unavailable")
+          with tempfile.TemporaryDirectory(prefix="agentsetu-ci-native-") as temp:
+              preflight(Path(temp), fixture_diagnostics=True)
+          print("Native mount/metadata/content effects passed (CI privileged launcher)")
+          PY

@@ -146,6 +146,9 @@ def preflight(parent, bwrap="/usr/bin/bwrap", fixture_diagnostics=False):
     probe = """
 from pathlib import Path
 from os import rename, truncate, chmod, setxattr, utime
+status = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+assert int(status['CapEff'].strip(), 16) == 0
+assert int(status['NoNewPrivs'].strip()) == 1
 def denied(change):
     try: change()
     except OSError: return

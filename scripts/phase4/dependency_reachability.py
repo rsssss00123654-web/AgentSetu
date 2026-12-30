@@ -12,7 +12,10 @@ from artifact_checksum_gate import read_manifest
 MAX_ARCHIVE_ENTRIES = 100_000
 MAX_CLASSES = 300_000
 MAX_NESTED = 64 * 1024 * 1024
-MAX_R8_REPORT = 64 * 1024 * 1024
+# Release R8 mapping files may be much larger than the compressed APK.
+# Bound bytes, line size and class count independently; never load the full report.
+MAX_R8_REPORT = 512 * 1024 * 1024
+MAX_R8_LINE = 1024 * 1024
 
 
 def classes_in_jar(archive):
@@ -69,22 +72,36 @@ def read_paths(paths, checksums):
 
 
 def r8_classes(path, usage=False):
-    if path is None or not path.exists():
+    if path is None:
         return None
-    if path.is_symlink() or not path.is_file() or path.stat().st_size>MAX_R8_REPORT:
-        raise ValueError("Invalid R8 report")
+    if path.is_symlink():
+        raise ValueError("R8 report must not be a symlink")
+    if not path.exists():
+        return None
+    if not path.is_file():
+        raise ValueError("R8 report must be an ordinary file")
+    size = path.stat().st_size
+    if size > MAX_R8_REPORT:
+        raise ValueError(f"R8 report exceeds byte ceiling ({size} > {MAX_R8_REPORT})")
     names=set()
-    with path.open(encoding="utf-8") as f:
-        for line in f:
+    read = 0
+    with path.open("rb") as f:
+        while raw := f.readline(MAX_R8_LINE + 1):
+            read += len(raw)
+            if len(raw)>MAX_R8_LINE or read>MAX_R8_REPORT:
+                raise ValueError("R8 report exceeds line or byte ceiling")
+            line = raw.decode("utf-8").rstrip("\r\n")
             # Usage's indented member lines and class headers ending ':' are
             # not evidence that the entire class disappeared.
             if usage:
-                if re.fullmatch(r"[A-Za-z0-9_.$]+\n?",line):
-                    names.add(line.strip())
+                if re.fullmatch(r"[A-Za-z0-9_.$]+",line):
+                    names.add(line)
             else:
-                match=re.fullmatch(r"([^\s]+) -> [^\s]+:\n?",line)
+                match=re.fullmatch(r"([^\s]+) -> [^\s]+:",line)
                 if match: names.add(match[1])
             if len(names)>MAX_CLASSES: raise ValueError("R8 class limit exceeded")
+    if read != size:
+        raise ValueError("R8 report changed while reading")
     return names
 
 
@@ -112,6 +129,8 @@ def report(paths, checksums, mapping, usage, source, apk_sha):
                      "usageReportedRemovedClasses":len(removed_only),"ambiguousOwners":len(classes-unique),
                      "conflictingEvidence":len(conflict),"unattributedClasses":len(unique-mapped_only-removed_only-conflict)})
     return {"source":source,"apkSha256":apk_sha,"mappingPresent":mapped is not None,"usagePresent":removed is not None,
+            "mappingBytes": mapping.stat().st_size if mapped is not None else None,
+            "usageBytes": usage.stat().st_size if removed is not None else None,
             "artifacts":rows,"limitation":"Mapping/usage observations are incomplete class attribution, not proof of safe removal. Resources, reflection, JNI, manifests and dynamic behavior require separate review."}
 
 

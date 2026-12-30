@@ -6,7 +6,7 @@ import unittest
 import zipfile
 
 from artifact_checksum_gate import HEADER
-from dependency_reachability import report
+from dependency_reachability import MAX_R8_LINE, MAX_R8_REPORT, r8_classes, report
 
 class DependencyReachabilityTest(unittest.TestCase):
     def test_checksum_bound_inventory_and_ambiguity(self):
@@ -36,3 +36,21 @@ class DependencyReachabilityTest(unittest.TestCase):
             a.write_bytes(b'changed')
             with self.assertRaises(ValueError):
                 report(paths,checksums,mapping,usage,'a'*40,'b'*64)
+
+
+    def test_bounded_streaming_r8_reports_and_diagnostics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mapping.txt"
+            path.write_bytes(b"a.Class -> a:\r\n    void member() -> x\r\n")
+            self.assertEqual(r8_classes(path), {"a.Class"})
+            link = Path(tmp) / "link.txt"
+            link.symlink_to(path)
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                r8_classes(link)
+            path.write_bytes(b"x" * (MAX_R8_LINE + 1))
+            with self.assertRaisesRegex(ValueError, "line or byte"):
+                r8_classes(path)
+            with path.open("wb") as stream:
+                stream.truncate(MAX_R8_REPORT + 1)
+            with self.assertRaisesRegex(ValueError, "byte ceiling"):
+                r8_classes(path)

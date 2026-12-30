@@ -101,7 +101,8 @@ def isolated_tests(root):
                    "--dev", "/dev", "--size", "536870912", "--perms", "1777", "--tmpfs", "/tmp",
                    "--ro-bind", str(scratch), "/candidate", "--chdir", "/candidate",
                    "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "HOME", "/tmp/home", "--setenv", "LANG", "C.UTF-8",
-                   "--setenv", "PYTHONDONTWRITEBYTECODE", "1", "--"]
+                   "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+                   "--setenv", "AGENTSETU_ISOLATED_CANDIDATE", "1", "--"]
         # This fixed probe never imports candidate code. Native startup errors can be logged safely here.
         probe = subprocess.run([*command, "python3", "-I", "-c",
                                 "import os, pathlib, socket; "
@@ -118,6 +119,8 @@ def isolated_tests(root):
                                   "mkdir -m 700 /tmp/home; python3 -m unittest discover -s scripts/host; "
                                   "python3 -m unittest discover -s scripts/mobileagent"],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=210)
+        if process.returncode:
+            print(f"Isolated candidate fixture process exited {process.returncode}", flush=True)
         return process.returncode
 
 

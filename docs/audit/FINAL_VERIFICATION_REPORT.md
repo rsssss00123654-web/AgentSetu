@@ -201,3 +201,40 @@ The actual native check remains mandatory. All other first-continuation runs
 were in progress when this addition was prepared. New exact-head CI and
 independent device/provider verification are necessary. No merge, sign, publish,
 live authentication or external task execution performed.
+
+### Next exact-head CI correction — December 30, 2026
+
+At `4e4d50c2ea31dcc11c4bfb5bc91a226b9c66a0a7`, Phase 0, Phase 2 and
+Phase 4 passed; the other seven workflows failed. All five Android jobs
+(Core 52692581839, Stable 52692582117, Phase 1 52692581916, mobiletest
+52692581962, mobileagent 52692581814) reached lint and failed the same
+`LocalContextGetResourceValueCall` rule. Relay UI now uses configuration-aware
+`stringResource` and stores message resource IDs rather than stale resolved
+strings; dynamic voice status remains separate. No lint suppression.
+
+Host run 52692581876, job 163072615114, reported
+`bwrap: setting up uid map: Permission denied`. Production continues to block
+when native capability is unavailable. CI tests this negative case explicitly,
+and separately requires a successful real native metadata/content probe with
+a root-launched bubblewrap on an ephemeral GitHub runner, all effective
+capabilities dropped and no-new-privileges checked in the inner process.
+This is not a claim of unprivileged owner-host support, nor an alternative
+to the user's own preflight. The isolated candidate runner (52692581945)
+uses a deliberately nested-user-namespace-disabled environment; the scoped
+fixture now checks that nested isolation fails closed there, while the separate
+host job retains the mandatory positive probe. Runner logs only the exit code,
+not untrusted child output.
+
+Earlier unsigned release runs at `b35e0cc` (Stable 52692090960, Core
+52692091033) reached the dependency audit and failed on `Invalid R8 report`
+while opening mapping, without reporting the reason. Valid ordinary reports
+are now streamed up to 512 MiB, with a 1 MiB line ceiling, a class count
+ceiling, byte-count validation and reason-specific errors; symlinks are refused
+and mapping/usage byte counts recorded. This addresses the likely too-small
+64 MiB bound; new CI must establish the actual outcome.
+
+Local follow-up: Phase 1 23/23, Phase 4 52/52, runner 9/9, host 77/78
+(one Landlock ABI test skipped on the current executor); `git diff --check`
+clean. New Android JVM tests, lint/builds, the mandatory positive native
+fixture and complete release evidence still require exact-head CI. No live
+provider/account, phone, signing, publication or merge performed.
