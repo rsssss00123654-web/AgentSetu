@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_routing_reason_disabled">프로필 비활성화</string>
+    <string name="agentsetu_routing_reason_missing_key">API 키 누락</string>
+    <string name="agentsetu_routing_reason_destination">자격 증명 대상 승인 필요</string>
+    <string name="agentsetu_routing_reason_plan">ChatGPT 로그인 또는 플랜 접근 불가</string>
+    <string name="agentsetu_routing_reason_account">ChatGPT 프로필 계정 연결 필요</string>
+    <string name="agentsetu_routing_reason_tokens">시도당 토큰 할당량이 16 미만</string>
+    <string name="agentsetu_routing_reason_missing_profile">프로필 누락</string>
+    <string name="agentsetu_routing_reason_advice_skipped">조언 건너뜀</string>
+    <string name="agentsetu_routing_reason_no_provider">설정된 제공자 없음</string>
+    <string name="agentsetu_routing_reason_ready">설정 준비 완료 · 실제 응답 미검증</string>
+    <string name="agentsetu_routing_mode_single">단일 제공자</string>
+    <string name="agentsetu_routing_mode_fallback">순차 대체</string>
+    <string name="agentsetu_routing_mode_smart_auto">순차 대체 (스마트 자동)</string>
+    <string name="agentsetu_routing_mode_parallel">병렬 · 경로 순서의 첫 적격 응답</string>
+    <string name="agentsetu_routing_mode_combined">결합 · 모든 응답이 일치해야 함</string>
+    <string name="agentsetu_routing_calls">호출 한도가 %1$d 미만</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_provider_back">뒤로</string>
+    <string name="agentsetu_provider_title">AI 제공업체</string>
+    <string name="agentsetu_provider_backup">설정 백업 / 복원</string>
+    <string name="agentsetu_provider_signout">로그아웃</string>
+    <string name="agentsetu_provider_profiles">저장된 프로필</string>
+    <string name="agentsetu_provider_capability">앱 기능: 텍스트 및 구조화된 역할 응답만 지원합니다. 비전과 도구는 비활성화되었으며 검증되지 않았습니다.</string>
+    <string name="agentsetu_provider_daily">이 설치의 모든 실시간 프로필에서 UTC 기준 하루 100회 예약 또는 관측 토큰 100만 개에 도달하면 새 요청이 중지됩니다. 제공업체 청구액은 관측 사용량과 다를 수 있습니다.</string>
+    <string name="agentsetu_provider_approve_key">이 대상에 저장된 키 승인</string>
+    <string name="agentsetu_provider_key_replace">교체 API 키</string>
+    <string name="agentsetu_provider_key_change">초안에서 키 교체</string>
+    <string name="agentsetu_provider_key_cancel">키 변경 취소</string>
+    <string name="agentsetu_provider_key_set">키 설정 또는 교체</string>
+    <string name="agentsetu_provider_key_remove">이 프로필에서 키 제거</string>
+    <string name="agentsetu_provider_missing_usage">사용량이 누락되면 자동 진행이 차단되며 조정이 필요합니다.</string>
+    <string name="agentsetu_provider_billing_read">읽기 전용 키 사용량 확인 승인</string>
+    <string name="agentsetu_provider_billing_aggregate">키 전체 사용량으로 미해결 개별 시도를 조정할 수 없습니다.</string>
+    <string name="agentsetu_provider_billing_cap">검증된 유한 OpenRouter 키 한도(BYOK 포함)가 필요합니다. 미검증 또는 소진 시 중지합니다.</string>
+    <string name="agentsetu_provider_select_test">연결 테스트 대상으로 선택</string>
+    <string name="agentsetu_provider_discover">모델 검색</string>
+    <string name="agentsetu_provider_remove">제거</string>
+    <string name="agentsetu_provider_tests">모델 연결 테스트</string>
+    <string name="agentsetu_provider_select_all">활성화된 모든 모델 선택</string>
+    <string name="agentsetu_provider_clear_selection">테스트 선택 해제</string>
+    <string name="agentsetu_provider_consent">선택한 대상과 발생할 수 있는 요금을 승인합니다.</string>
+    <string name="agentsetu_provider_matrix">역할 비교는 제한된 한 배치에서 선택한 모델마다 최대 세 개의 합성 요청을 보냅니다. 각 응답은 고유한 챌린지와 역할을 반환해야 합니다. 한도 또는 불확실한 사용량이 발생하면 나머지 검사를 중지합니다. 텍스트, JSON 및 보고된 사용량만 검사하며 도구, 비전 또는 코딩 실행은 검증하지 않습니다.</string>
+    <string name="agentsetu_provider_matrix_button">선택한 모델에서 세 역할 비교</string>
+    <string name="agentsetu_provider_test_button">선택 모델 테스트</string>
+    <string name="agentsetu_provider_no_models">호환 모델이 반환되지 않았습니다.</string>
+    <string name="agentsetu_provider_add">프로필 추가 · 스마트 설정</string>
+    <string name="agentsetu_provider_base_url">기본 URL</string>
+    <string name="agentsetu_provider_discover_consent">이 키가 해당 제공업체에 속함을 확인하고 모델 목록 요청을 승인합니다.</string>
+    <string name="agentsetu_provider_discover_available">사용 가능한 모델 검색</string>
+    <string name="agentsetu_provider_search">모델 검색</string>
+    <string name="agentsetu_provider_prev">이전</string>
+    <string name="agentsetu_provider_next">다음</string>
+    <string name="agentsetu_provider_add_selected">선택 모델 추가</string>
+    <string name="agentsetu_provider_manual">정확한 모델 ID 직접 입력</string>
+    <string name="agentsetu_provider_key_scope">선택한 키는 선택한 제공업체와 정확한 API 대상에 대해서만 저장됩니다.</string>
+    <string name="agentsetu_provider_add_profile">프로필 추가</string>
+    <string name="agentsetu_provider_call_limit">호출 한도 (1–40)</string>
+    <string name="agentsetu_provider_token_limit">관측 토큰 중지 임계값</string>
+    <string name="agentsetu_provider_offline_test">오프라인 라우팅 테스트</string>
+    <string name="agentsetu_provider_save">검증 및 저장</string>
+</resources>

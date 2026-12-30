@@ -30,17 +30,40 @@ if 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin
  raise ValueError('Unexpected Gradle wrapper distribution configuration')
 props.write_text(s+'distributionSha256Sum=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b\n')
 p=r/'app/build.gradle.kts'; s=p.read_text()
-for a,b in [('applicationId = "com.phoneuse"','applicationId = "io.github.rsssss00123654_web.agentsetu"'),('versionCode = 10','versionCode = 1'),('versionName = "0.0.10"','versionName = "0.1.0-dev"'),('.openphoneuse/keystore.properties','.agentsetu/keystore.properties')]:
+assert s.count('\nandroid {')==1
+s=s.replace('\nandroid {','\napply(from = "agentsetu-dependency-locking.gradle.kts")\n\nandroid {',1)
+for a,b in [('applicationId = "com.phoneuse"','applicationId = "io.github.rsssss00123654_web.agentsetu"'),('versionCode = 10','versionCode = 1'),('versionName = "0.0.10"','versionName = "0.1.0-dev"')]:
  assert a in s,a
  s=s.replace(a,b)
-p.write_text(s)
+# Release packaging never loads signing credentials. Dedicated release jobs
+# use apksigner on the resulting unsigned artifact.
+import_line = 'import java.util.Properties\n\n'
+assert s.startswith(import_line)
+s = s.removeprefix(import_line)
+start = s.index('    // The release key stays outside the repository:')
+end = s.index('    buildTypes {', start)
+s = s[:start] + s[end:]
+old = '            signingConfig = signingConfigs.findByName("release")'
+assert s.count(old) == 1
+s = s.replace(old, '            signingConfig = null')
+old = '    buildTypes {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '''    buildTypes {
+        if (providers.gradleProperty("agentsetuUnsignedDebug").orNull == "true") {
+            getByName("debug").signingConfig = null
+        }
+'''))
 # Remediate actual OSV matches in the root buildscript classpath, not the APK.
 # Resolve aligned Bouncy Castle modules together; keep exact versions until
 # the full Android build and plugin audit verify compatibility.
 p=r/'build.gradle.kts';s=p.read_text()
 assert s.startswith('plugins {\n')
 p.write_text('''buildscript {
+    dependencyLocking {
+        lockMode.set(org.gradle.api.artifacts.dsl.LockMode.STRICT)
+    }
     configurations.named("classpath") {
+        resolutionStrategy.activateDependencyLocking()
         resolutionStrategy.force(
             "com.google.guava:guava:33.7.2-jre",
             "org.apache.commons:commons-lang3:3.18.0",
@@ -88,12 +111,57 @@ p.write_text(s)
 for path,old,new in [('auth/PlanAuth.kt','const val AGENT_NAME = "OpenPhoneUse"','const val AGENT_NAME = "AgentSetu"'),
  ('security/SecretBox.kt','"phoneuse_secrets"','"agentsetu_secrets"')]:
  p=r/'app/src/main/java/com/phoneuse'/path;s=p.read_text();assert old in s;p.write_text(s.replace(old,new))
+# Bound decoded HTTP bodies before SSE parsing or error decoding.
+for name in ('OpenAiResponsesClient.kt', 'ChatCompletionsClient.kt'):
+    p = r / 'app/src/main/java/com/phoneuse/model' / name
+    s = p.read_text()
+    old = 'val source = response.body?.source() ?: throw ModelException'
+    assert s.count(old) == 1, name
+    s = s.replace(old, 'val rawSource = response.body?.source() ?: throw ModelException')
+    old = '                val parser = SseParser()'
+    assert s.count(old) == 1, name
+    s = s.replace(old, '                val source = modelStreamSource(rawSource)\n' +
+                  '                val parser = SseParser(maxEventChars = 256 * 1024)')
+    old = 'source.readUtf8Line()'
+    assert s.count(old) == 1, name
+    s = s.replace(old, 'source.readBoundedModelLine()')
+    old = 'response.body?.string().orEmpty() } catch (e: IOException) { "" }'
+    assert s.count(old) == 1, name
+    s = s.replace(old, 'response.peekBody(16L * 1024).string() } catch (e: IOException) { "" }')
+    p.write_text(s)
+
+# Bound catalog bodies before loading IDs into memory.
+p = r / 'app/src/main/java/com/phoneuse/model/SseParser.kt'
+s = p.read_text()
+old = 'class SseParser {'
+assert s.count(old) == 1
+s = s.replace(old, 'class SseParser(private val maxEventChars: Int = Int.MAX_VALUE) {')
+old = "                if (hasData) data.append('\\n')\n                data.append(value)"
+assert s.count(old) == 1
+s = s.replace(old, '''                val separator = if (hasData) 1 else 0
+                if (value.length > maxEventChars - data.length - separator) {
+                    throw java.io.IOException("Model response exceeds the SSE event limit")
+                }
+''' + old)
+p.write_text(s)
+
+p = r / 'app/src/main/java/com/phoneuse/model/ChatCompletionsClient.kt'
+s = p.read_text()
+old = 'val body = response.body?.string().orEmpty()'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'val body = response.body?.source()?.let { modelStreamSource(it).readUtf8() }.orEmpty()'))
+p = r / 'app/src/main/java/com/phoneuse/auth/PlanAuth.kt'
+s = p.read_text()
+old = 'parse(r.body?.string().orEmpty())'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'parse(r.body?.source()?.let { com.phoneuse.model.modelStreamSource(it).readUtf8() }.orEmpty())'))
+
 # Strict API-key text-route allocation: keep upstream source pristine, apply an
 # audited exact patch to the disposable build and never send a cap to SIWC.
 p=r/'app/src/main/java/com/phoneuse/model/ModelTypes.kt';s=p.read_text()
 old='    val verbosity: String? = null,\n)'
 assert s.count(old)==1
-p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n    val chatOutputCap: AgentSetuChatOutputCap? = null,\n)'))
+p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n    val chatOutputCap: AgentSetuChatOutputCap? = null,\n    val allowCompatibilityRetry: Boolean = true,\n    val chatRequestReasoningEffort: Boolean = true,\n    val chatRequestStreamUsage: Boolean = true,\n)'))
 p=r/'app/src/main/java/com/phoneuse/model/OpenAiResponsesClient.kt';s=p.read_text()
 old='                val turn = send(body(instructions, input, tools, verbosity, carry, searchSources), onTextDelta, onSearch)'
 assert s.count(old)==1
@@ -132,6 +200,9 @@ s=s.replace(old,'''                    val code = runCatching {
 p.write_text(s)
 # Exact fixed-provider output ceilings; don't retry by dropping parameters.
 p=r/'app/src/main/java/com/phoneuse/model/ChatCompletionsClient.kt';s=p.read_text()
+old = '                if (e.status != 400) throw e'
+assert s.count(old) == 1
+s = s.replace(old, '                if (!options.allowCompatibilityRetry || e.status != 400 || e.afterOutput) throw e')
 old='''        var effort = options.effort.takeIf { effortKey() !in noEffort }'''
 assert s.count(old)==1
 s=s.replace(old,'''        options.chatOutputCap?.let { cap ->
@@ -140,7 +211,12 @@ s=s.replace(old,'''        options.chatOutputCap?.let { cap ->
             if (cap.requireSpendCap) AgentSetuOpenRouterSpend.requireAvailable(apiKey, http)
             return send(body(instructions, input, tools, null, true), onTextDelta)
         }
-        var effort = options.effort.takeIf { effortKey() !in noEffort }''')
+        var effort = options.effort.takeIf {
+            options.chatRequestReasoningEffort && (!options.allowCompatibilityRetry || effortKey() !in noEffort)
+        }''')
+old='        var usage = endpoint.baseUrl !in noStreamOptions'
+assert s.count(old)==1
+s=s.replace(old, '        var usage = options.chatRequestStreamUsage && (!options.allowCompatibilityRetry || endpoint.baseUrl !in noStreamOptions)')
 old='            put("model", options.model)'
 assert s.count(old)==1
 s=s.replace(old,'''            put("model", options.model)

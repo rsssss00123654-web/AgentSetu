@@ -1,0 +1,7 @@
+<resources>
+    <string name="agentsetu_voice_disclosure">Android에서 음성을 인식하며 네트워크 서비스를 사용할 수 있습니다. 음성 중지 모드에서 “stop”이라고 말하면 로컬 작업이 중지됩니다.</string>
+    <string name="agentsetu_voice_dictate">목표 말하기</string>
+    <string name="agentsetu_voice_stop">“stop” 말하기</string>
+    <string name="agentsetu_voice_unrecognized">음성을 인식하지 못했습니다. 목표를 입력하거나 중지 버튼을 누르세요.</string>
+    <string name="agentsetu_voice_unavailable">음성 인식 서비스를 사용할 수 없습니다. 목표를 입력하거나 중지 버튼을 누르세요.</string>
+</resources>

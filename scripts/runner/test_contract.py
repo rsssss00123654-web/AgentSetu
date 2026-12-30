@@ -4,7 +4,51 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from contract import apply_candidate, validate_candidate, validate_review
+from unittest.mock import patch
+from contract import apply_candidate, final_receipt, isolated_tests, validate_candidate, validate_review
+
+
+class FinalReceiptTests(unittest.TestCase):
+    def test_receipt_binds_run_correlation_review_and_exact_candidate_artifact(self):
+        env = {"GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SHA": "a" * 40,
+               "REQUEST_ID": "00000000-0000-0000-0000-000000000001", "FIRST_RESULT": "success",
+               "FIRST_DECISION": "ACCEPT", "FIRST_DIGEST": "b" * 64, "FIRST_ARTIFACT": "456",
+               "SECOND_RESULT": "skipped"}
+        receipt = final_receipt(env)
+        self.assertEqual((receipt["candidate_attempt"], receipt["candidate_artifact_id"], receipt["patch_sha256"]), (1, 456, "b" * 64))
+        self.assertEqual((receipt["run_id"], receipt["run_attempt"], receipt["source_commit"]), (123, 2, "a" * 40))
+        revised = {**env, "FIRST_DECISION": "CORRECT", "SECOND_RESULT": "success", "SECOND_DECISION": "ACCEPT",
+                   "SECOND_DIGEST": "c" * 64, "SECOND_ARTIFACT": "789"}
+        receipt = final_receipt(revised)
+        self.assertEqual((receipt["candidate_attempt"], receipt["candidate_artifact_id"], receipt["patch_sha256"]), (2, 789, "c" * 64))
+        for changes in ({"SECOND_DECISION": "BLOCK"}, {"SECOND_ARTIFACT": ""}, {"SECOND_DIGEST": "missing"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                final_receipt({**revised, **changes})
+
+    def test_runner_mounts_only_candidate_files_and_propagates_native_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("host", "mobileagent"):
+                (root / "scripts" / name).mkdir(parents=True)
+            (root / "private-fixture").write_text("local-only")
+
+            def inspect(argv, **kwargs):
+                self.assertIn("--unshare-all", argv)
+                self.assertIn("--disable-userns", argv)
+                self.assertIn("--clearenv", argv)
+                at = argv.index("/candidate")
+                self.assertEqual(argv[at - 2], "--ro-bind")
+                self.assertFalse((Path(argv[at - 1]) / "private-fixture").exists())
+                self.assertEqual(Path(argv[at - 1]).parent.stat().st_mode & 0o777, 0o711)
+                if argv[argv.index("--") + 1] == "python3":
+                    self.assertNotIn("unittest", argv[-1])
+                    return subprocess.CompletedProcess(argv, 0)
+                self.assertEqual(kwargs["stdout"], subprocess.DEVNULL)
+                return subprocess.CompletedProcess(argv, 2)
+
+            with patch("contract.subprocess.run", side_effect=inspect) as run:
+                self.assertEqual(isolated_tests(root), 2)
+            self.assertEqual(run.call_count, 2)
 
 class RunnerContractTests(unittest.TestCase):
     def setUp(self):

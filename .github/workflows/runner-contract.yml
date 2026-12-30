@@ -1,10 +1,8 @@
 name: AgentSetu runner contract
 on:
   pull_request:
-    paths:
-      - 'scripts/runner/**'
-      - '.github/workflows/agentsetu-coding-*.yml'
-      - '.github/workflows/runner-contract.yml'
+  push:
+    branches: ['main']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +15,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/runner -v
+      - name: Install Ubuntu Bubblewrap
+        run: sudo apt-get install -y bubblewrap
       - name: Exercise secret-free native runner isolation
         run: |
           python3 - <<'PY'

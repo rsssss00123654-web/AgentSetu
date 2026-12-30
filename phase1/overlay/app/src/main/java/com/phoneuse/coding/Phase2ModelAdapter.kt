@@ -6,6 +6,7 @@ import com.phoneuse.auth.PlanAuth
 import com.phoneuse.model.InputItem
 import com.phoneuse.model.ModelClient
 import com.phoneuse.model.ModelException
+import com.phoneuse.model.ModelFailure
 import com.phoneuse.model.ModelOptions
 import com.phoneuse.model.ModelTurn
 import com.phoneuse.model.Usage
@@ -108,7 +109,13 @@ class Phase2ModelAdapter internal constructor(
         catch (e: ModelException) {
             // Do not repeat a partial/ambiguous request. Only definite HTTP rejection
             // before output is eligible for explicitly authorized cross-provider fallback.
-            val diagnostic = providerHealthStatus(e.status, e.message, e.afterOutput || e.failure != null, e.code)
+            val diagnostic = when (e.failure) {
+                ModelFailure.STREAM_ENDED -> ProviderHealthStatus.INCOMPLETE_STREAM
+                ModelFailure.STOPPED_EARLY -> ProviderHealthStatus.INCOMPLETE_RESPONSE
+                ModelFailure.BAD_RESPONSE -> ProviderHealthStatus.INVALID_RESPONSE
+                ModelFailure.NETWORK -> ProviderHealthStatus.NETWORK_ERROR
+                null -> providerHealthStatus(e.status, e.message, e.afterOutput, e.code)
+            }
             if (!e.afterOutput && e.failure == null && (diagnostic == ProviderHealthStatus.LIMIT_REACHED || e.status in setOf(401, 403, 429)))
                 throw ProviderRejected(CodingRetryPolicy.delayFor(e), diagnostic)
             throw ProviderProbeUnknown(diagnostic)

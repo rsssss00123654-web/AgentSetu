@@ -2,6 +2,8 @@ name: Phase 4 release preflight
 
 on:
   pull_request:
+  push:
+    branches: ['main']
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_relay_experimental">Experimental. Set the exact existing conversation/workspace address and unique visible anchor. Select an isolated feature branch. Only the configured composer and Send control are operated. Unreadable or changed UI stops the loop. No auto merge/push/deployment; UI Codex actions and tests are reported, not independently verified.</string>
+    <string name="agentsetu_relay_identity">For a conversation relay, you confirm the destination. Android checks the app and visible anchor; the conversation does not verify repository, account, branch or commit identity. After advisory review, the loop stops for your independent inspection.</string>
+    <string name="agentsetu_relay_saved">Setup saved.</string>
+    <string name="agentsetu_relay_save_failed">Setup not saved; check repository and feature branch.</string>
+    <string name="agentsetu_relay_no_setup">No saved setup.</string>
+    <string name="agentsetu_relay_restored">Setup restored. Re-enter goal, exact conversation identity and fresh consent.</string>
+    <string name="agentsetu_relay_restore_failed">Saved setup unreadable; no settings restored.</string>
+    <string name="agentsetu_relay_cleared">Saved setup cleared.</string>
+    <string name="agentsetu_relay_clear_failed">Saved setup could not be cleared.</string>
+    <string name="agentsetu_relay_stop_requested">STOP requested; inspect any in-flight remote work.</string>
+    <string name="agentsetu_relay_planner_preview">Open the planner conversation and check selectors from the read-only overlay.</string>
+    <string name="agentsetu_relay_developer_preview">Open the developer conversation and check selectors from the read-only overlay.</string>
+    <string name="agentsetu_relay_preview_blocked">Preview blocked. Check selectors and stop any active session.</string>
+    <string name="agentsetu_relay_limit_increase">Increase the saved provider call limit before starting.</string>
+    <string name="agentsetu_relay_destinations">The listed destinations receive bounded goal, task and developer reports. A configured Developer route supplies advice before Codex/Termux executes; an empty Developer route skips advice. Uncertain outcomes stop the loop.</string>
+    <string name="agentsetu_relay_termux_setup">Install all three reviewed Termux wrapper/helper files and pass the local --check-native probe before configuring the owner-owned isolated workspace. This grants Termux external command permission; AgentSetu uses only its fixed wrapper. A STOP in AgentSetu cannot cancel a running Termux process.</string>
+    <string name="agentsetu_relay_grant_settings">Grant the Termux command permission in Android app settings.</string>
+    <string name="agentsetu_relay_permission_grant">Grant Termux command permission</string>
+    <string name="agentsetu_relay_permission_settings">Open app permission settings</string>
+    <string name="agentsetu_relay_permission_granted">Permission granted · refresh</string>
+    <string name="agentsetu_relay_permission_refresh">Refresh permission status</string>
+    <string name="agentsetu_relay_disclosure">Accessibility reads visible conversation text and operates the configured composer and Send controls. The relay shares bounded task messages and responses with your selected AI destinations. STOP ends local operations, not already dispatched work. Only use non-sensitive test projects and supported automation.</string>
+    <string name="agentsetu_relay_limits">Limits: 2 tasks, 2 attempts per task, 12 messages, 15 minutes. Subscription or provider usage may be charged. No hard cost cap.</string>
+    <string name="agentsetu_relay_access_required">Enable the disclosed accessibility service before starting.</string>
+    <string name="agentsetu_relay_service_required">Install or enable a Termux build with the protected RUN_COMMAND service.</string>
+    <string name="agentsetu_relay_command_required">Grant Termux command permission explicitly before starting.</string>
+    <string name="agentsetu_relay_executor_ready">Executor configuration ready · workspace and app identity checked during execution</string>
+    <string name="agentsetu_relay_executor_invalid">Complete executor configuration before starting.</string>
+    <string name="agentsetu_relay_history_failed">Relay history unreadable. Inspect the private local history before starting.</string>
+    <string name="agentsetu_relay_history_title">Recent archived relay runs (local markers, not proof of remote completion)</string>
+    <string name="agentsetu_relay_attempt_failed">Attempt history unreadable. Do not replay; inspect the executor independently.</string>
+    <string name="agentsetu_relay_attempt_title">Durable attempt checkpoints (local only; no automatic resume)</string>
+    <string name="agentsetu_relay_recovery_warning">The previous relay may still have work in flight. Inspect the conversation or Termux before starting again.</string>
+    <string name="agentsetu_relay_recovery_confirm">I inspected the remote executor and reconciled the previous attempt.</string>
+    <string name="agentsetu_relay_recovery_ack">Previous relay acknowledged.</string>
+    <string name="agentsetu_relay_recovery_unavailable">Acknowledgment unavailable. Stop the prior local relay first.</string>
+    <string name="agentsetu_relay_started">Automatic relay started. Use overlay STOP/Pause.</string>
+    <string name="agentsetu_relay_start_blocked">Start blocked. Enable accessibility and check endpoints.</string>
+    <string name="agentsetu_relay_invalid_scope">Invalid scope, link or selectors. No relay started.</string>
+    <string name="agentsetu_relay_budget">Provider attempts for a first task and follow-up: %1$d minimum, up to %2$d for the full run. Saved limit: %3$d.</string>
+    <string name="agentsetu_relay_prior_run">Previous relay run: %1$s</string>
+    <string name="agentsetu_relay_prior_nonce">Previous request nonce: %1$s</string>
+    <string name="agentsetu_relay_not_configured">not configured</string>
+    <string name="agentsetu_relay_role_route">%1$s: %2$s</string>
+</resources>

@@ -11,6 +11,7 @@ import selectors
 import signal
 import sqlite3
 import ssl
+import stat
 import subprocess
 import threading
 import tempfile
@@ -18,6 +19,8 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from device_auth import DeviceSessionAuth
+from isolated_tests import TestSandbox
+from scoped_writes import validated_roots, wrapped_command, require_persistent_quota
 
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BRANCH_RE = re.compile(r"(?:feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")
@@ -90,7 +93,7 @@ def json_object(raw):
 
 class Host:
     def __init__(self, workspace, repo, branch, codex, codex_home, model, state_dir, tests,
-                 allow_push=False, timeout=300, runner=bounded_command):
+                 allow_push=False, timeout=300, runner=bounded_command, quota_check=require_persistent_quota):
         self.workspace = Path(workspace).resolve(strict=True)
         self.codex = Path(codex).resolve(strict=True)
         self.codex_home = Path(codex_home).resolve(strict=True)
@@ -106,9 +109,12 @@ class Host:
         require(Path(tests[0]).is_absolute() and test_runner.is_file() and os.access(test_runner, os.X_OK)
                 and not test_runner.is_relative_to(self.workspace), "trusted external test runner required")
         self.tests, self.allow_push, self.timeout, self.runner = [str(test_runner),*tests[1:]], allow_push, timeout, runner
+        self.test_sandbox = TestSandbox()
         self.state_dir = Path(state_dir).resolve()
-        require(not self.state_dir.is_relative_to(self.workspace) and not self.workspace.is_relative_to(self.state_dir) and not self.state_dir.is_relative_to(self.codex_home), "separate private state directory required")
+        require(not self.state_dir.is_relative_to(self.workspace) and not self.workspace.is_relative_to(self.state_dir) and not self.state_dir.is_relative_to(self.codex_home) and not self.codex_home.is_relative_to(self.state_dir), "separate private state directory required")
         self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.quota_check = quota_check
+        self.quota_check(self.workspace, self.codex_home, self.state_dir)
         require(self.state_dir.stat().st_mode & 0o077 == 0, "state directory must be private")
         import fcntl
         self.lock_file = open(self.state_dir / "host.lock", "a")
@@ -128,7 +134,9 @@ class Host:
         self.git_env = {**self.env, "HOME": str(Path.home())}
         self.validate_scope()
         old = self.status()
-        if old and old["state"] in ("RUNNING", "PUBLISHING", "STOP_REQUESTED"):
+        if old and old["state"] == "PUBLISHING" and old.get("commit") and self.remote_confirms_publication(old["commit"]):
+            self.update(old, state="PUSHED", reason="Remote branch matches the reviewed commit after host restart")
+        elif old and old["state"] in ("RUNNING", "PUBLISHING", "STOP_REQUESTED"):
             self.update(old, state="UNKNOWN", reason="Host restarted; inspect workspace and remote before any new run",
                         **({"paused":False,"pauseRequested":False,"relayId":""} if old.get("automatic") else {}))
     def close(self):
@@ -151,6 +159,10 @@ class Host:
         head = self.git("rev-parse", "HEAD").decode().strip()
         require(SHA_RE.fullmatch(head), "invalid HEAD")
         return head
+    def require_no_ignored_files(self):
+        require(not self.git("ls-files", "--others", "--ignored", "--exclude-standard", "-z"),
+                "ignored files present; use a clean disposable clone")
+
     def scope(self):
         return {"repository": self.repo, "branch": self.branch, "model": self.model, "allowPush": self.allow_push}
     def status(self):
@@ -188,6 +200,8 @@ class Host:
             existing = self.status()
             require(self.db.execute("SELECT count(*) FROM job").fetchone()[0] < 100, "host journal limit reached")
             base = self.validate_scope()
+            self.require_no_ignored_files()
+            validated_roots(self.workspace, body["allowedPaths"])
             if correction:
                 require(existing and not existing.get("automatic") and existing["state"] in ("READY_FOR_REVIEW", "FAILED") and existing["id"] == body["previousId"]
                         and existing["digest"] == body["digest"] and existing["digest"] and existing["attempt"] == 1
@@ -220,6 +234,7 @@ class Host:
             return row
     def evidence(self, base):
         require(self.validate_scope() == base, "HEAD changed during task")
+        self.require_no_ignored_files()
         tracked = self.git("diff","--name-only","--no-renames","-z",base).split(b"\0")
         untracked = self.git("ls-files","--others","--exclude-standard","-z").split(b"\0")
         paths = sorted(set(p for p in tracked + untracked if p))
@@ -230,10 +245,12 @@ class Host:
             name = raw.decode("utf-8")
             p = self.workspace / name
             require(len(name) <= 240 and all(ord(c) >= 32 and ord(c) != 127 for c in name), "unsafe file name")
-            require(not p.is_symlink() and p.resolve().is_relative_to(self.workspace) and ".git" not in Path(name).parts, "unsafe changed path")
+            require(not p.is_symlink() and p.resolve() == p and ".git" not in Path(name).parts, "unsafe changed path")
             digest.update(raw + b"\0")
             if p.exists():
-                require(p.is_file() and p.stat().st_size <= MAX_OUTPUT, "unsafe or oversized changed file")
+                info = p.lstat()
+                require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= MAX_OUTPUT,
+                        "unsafe or oversized changed file")
                 content = p.read_bytes()
                 digest.update(b"FILE" + len(content).to_bytes(8,"big") + content)
                 digest.update(str(p.stat().st_mode & 0o777).encode() + b"\0")
@@ -242,6 +259,7 @@ class Host:
             names.append(name)
         return names, digest.hexdigest()
     def verify_cli(self):
+        self.quota_check(self.workspace, self.codex_home, self.state_dir)
         code, version = self.runner([str(self.codex), "--version"], self.workspace, self.env, 10, self.stop.is_set)
         version = version.decode().strip()
         require(code == 0 and version in SUPPORTED_CLI_VERSIONS, "CLI version must be reviewed")
@@ -264,31 +282,30 @@ class Host:
                         "-c", "sandbox_workspace_write.exclude_slash_tmp=true"]
         return command + ["-"]
 
-    def run_tests(self, timeout):
-        """Keep provider/Git account paths out of the trusted test runner's environment.
+    def run_cli(self, version, write, allowed_paths, timeout, prompt):
+        self.quota_check(self.workspace, self.codex_home, self.state_dir)
+        command = self.cli_command(version, write)
+        if write:
+            validated_roots(self.workspace, allowed_paths)
+        # Separate trusted CLI scratch and auth state; the existing native
+        # CLI sandbox still excludes them from the agent's writable roots.
+        with tempfile.TemporaryDirectory(prefix="scoped-cli-", dir=self.state_dir) as raw:
+            scratch = Path(raw)
+            command = wrapped_command(self.workspace, allowed_paths if write else [], [self.codex_home, scratch], command, bounded_runtime=scratch, persistent_runtime=self.codex_home, read_only=not write)
+            return self.runner(command, self.workspace, {**self.env, "TMPDIR": str(scratch)},
+                               timeout, self.stop.is_set, prompt)
 
-        The owner still must isolate repository code at the OS boundary; an
-        empty HOME is not a filesystem read restriction for same-UID processes.
-        """
-        with tempfile.TemporaryDirectory(prefix="agentsetu-test-") as raw:
-            root = Path(raw)
-            home, scratch = root / "home", root / "tmp"
-            home.mkdir(mode=0o700)
-            scratch.mkdir(mode=0o700)
-            env = {"PATH": os.defpath, "LANG": "C.UTF-8", "HOME": str(home),
-                   "TMPDIR": str(scratch), "GIT_CONFIG_NOSYSTEM": "1",
-                   "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
-            return self.runner(self.tests, self.workspace, env, timeout, self.stop.is_set)
+    def run_tests(self, timeout):
+        return self.test_sandbox.run(self, timeout)
 
     def execute(self, row, goal):
         try:
             version = self.verify_cli()
             from automatic_loop import in_scope
-            command = self.cli_command(version, write=True)
             prompt = ("Implement only this bounded task in the current feature branch. Do not commit, push, change Git configuration, credentials or permissions. "
                       "No network or external actions. Leave changes unstaged for owner review. "
                       "Only approved paths: " + json.dumps(row["allowedPaths"]) + ". Task:\n" + goal)
-            code, output = self.runner(command,self.workspace,self.env,self.timeout,self.stop.is_set,prompt.encode())
+            code, output = self.run_cli(version, True, row["allowedPaths"], self.timeout, prompt.encode())
             events = [json_object(line) for line in output.splitlines() if line.strip()]
             require(code == 0 and sum(e.get("type") == "turn.completed" for e in events) == 1
                     and events[-1].get("type") == "turn.completed"
@@ -386,10 +403,24 @@ class Host:
             commit = self.validate_scope()
             require(self.git("rev-parse","HEAD^").decode().strip() == row["base"], "unexpected commit parent")
             require(not self.git("status","--porcelain=v1","-z","--untracked-files=all"), "dirty after commit")
-            self.git("push","--porcelain","origin","HEAD:refs/heads/"+self.branch, timeout=60)
-            self.update(row,state="PUSHED",reason="Git push reported success; inspect remote branch",commit=commit)
+            ref = "refs/heads/" + self.branch
+            row = self.update(row, commit=commit, reason="Reviewed commit recorded; one push attempt")
+            self.git("push", "--porcelain", "origin", commit + ":" + ref, timeout=60)
+            self.update(row, state="PUSHED", reason="Git push reported success; inspect remote branch")
         except Exception:
-            self.update(row,state="UNKNOWN",reason="Publication outcome unconfirmed; inspect local and remote; no retry")
+            if row.get("commit") and self.remote_confirms_publication(row["commit"]):
+                self.update(row, state="PUSHED", reason="Remote branch matches the reviewed commit after ambiguous push")
+            else:
+                self.update(row, state="UNKNOWN", reason="Publication outcome unconfirmed; inspect local and remote; no retry")
+
+    def remote_confirms_publication(self, commit):
+        try:
+            require(self.allow_push and self.validate_scope() == commit, "publication scope changed")
+            ref = "refs/heads/" + self.branch
+            observed = self.git("ls-remote", "--exit-code", "--refs", "origin", ref)
+            return observed.decode("ascii").splitlines() == [commit + "\t" + ref]
+        except Exception:
+            return False
 
 def make_handler(host, secret, *, auth=None):
     sessions = auth or DeviceSessionAuth(secret)
@@ -511,6 +542,7 @@ def main():
     p.add_argument("--allow-push",action="store_true")
     p.add_argument("--enable-live-host",action="store_true")
     p.add_argument("--ack-isolated-host",action="store_true",help="Owner verified dedicated host and isolated test runner")
+    p.add_argument("--clear-device-fingerprint", help="Clear this exact enrolled public-key SHA-256 before pairing a replacement")
     a = p.parse_args()
     require(a.enable_live_host and a.ack_isolated_host,"explicit owner host activation and isolation review required")
     secret = os.environ.pop("AGENTSETU_HOST_TOKEN","")
@@ -518,11 +550,18 @@ def main():
     host = Host(a.workspace,a.repo,a.branch,a.codex,a.codex_home,a.model,a.state_dir,json.loads(a.test_argv),
                 a.allow_push,a.timeout)
     try:
+        host.test_sandbox.preflight(host.state_dir, host.runner)
         # Actual native CLI sandbox probe with a separate empty temporary home.
         # It does not access the owner's account or actual worktree.
         from native_sandbox_preflight import run_preflight
+        from scoped_writes import preflight as scoped_write_preflight
+        scoped_write_preflight(host.state_dir)
         run_preflight(host.codex, host.state_dir)
-        with TLSHostServer((a.bind,a.port),make_handler(host,secret),a.cert,a.key) as server:
+        auth = DeviceSessionAuth(secret, pin_path=host.state_dir / "paired-device.der",
+                                 clear_fingerprint=a.clear_device_fingerprint)
+        with TLSHostServer((a.bind,a.port),make_handler(host,secret,auth=auth),a.cert,a.key) as server:
+            if auth.fingerprint() is not None:
+                print("Enrolled device public-key SHA-256 " + auth.fingerprint(), flush=True)
             print("AgentSetu host ready; TLS and owner-paired sessions required",flush=True)
             server.serve_forever()
     finally:

@@ -3,21 +3,14 @@ name: AgentSetu Core release
 on:
   pull_request:
     branches: ['main']
-    paths:
-      - 'vendor/openphoneuse/**'
-      - 'scripts/release/**'
-      - 'scripts/mobileagent/**'
-      - 'scripts/mobiletest/**'
-      - 'scripts/phase1/**'
-      - 'scripts/phase4/**'
-      - 'scripts/phase0/dependency_inventory.init.gradle'
-      - 'docs/audit/evidence/**'
-      - 'LICENSE'
-      - 'THIRD_PARTY_NOTICES'
-      - '.github/workflows/core-release.yml'
-      - 'phase1/overlay/**'
+  push:
+    branches: ['main']
   workflow_dispatch:
     inputs:
+      preview_install:
+        description: 'Authorize emulator smoke tests with APK signing using a disposable CI key'
+        type: boolean
+        default: false
       publish:
         description: 'Publish signed Core distribution from main (owner approval required)'
         type: boolean
@@ -35,6 +28,7 @@ concurrency:
 
 jobs:
   build:
+    name: core-unsigned-build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -57,16 +51,24 @@ jobs:
         run: python3 -m unittest discover -s scripts/release -p test_core_manifest.py -v
       - name: Materialize stable package and monotonic release version
         run: bash scripts/release/materialize_core.sh baseline "$((10000 + GITHUB_RUN_NUMBER))" "1.0.$GITHUB_RUN_NUMBER"
+      - name: Install independently reviewed Gradle SHA-256 metadata before plugin execution
+        if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+        run: |
+          python3 scripts/phase4/gradle_verification_gate.py \
+            docs/audit/evidence/trusted-core-verification-metadata.xml \
+            docs/audit/evidence/trusted-core-artifacts.tsv baseline
       - name: Resolve pinned Gradle plugins
         working-directory: baseline
         run: bash "$GITHUB_WORKSPACE/scripts/phase1/gradle_plugin_preflight.sh"
       - name: Build unsigned release and run checks
         working-directory: baseline
-        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleRelease --console=plain
+        run: ./gradlew --dependency-verification strict testDebugUnitTest lintDebug lintRelease assembleRelease --console=plain
       - name: Verify stable manifest
         run: python3 scripts/mobiletest/check_manifest.py baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml --core
       - name: Audit actual unsigned release dependencies and packaged notices
-        run: bash scripts/phase4/audit_release_candidate.sh baseline release-evidence
+        env:
+          AGENTSETU_REQUIRE_TRUSTED_CHECKSUMS: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+        run: bash scripts/phase4/audit_release_candidate.sh baseline release-evidence core
       - name: Stage unsigned candidate
         shell: bash
         run: |
@@ -160,14 +162,14 @@ jobs:
           retention-days: 3
 
   preview-install:
-    if: github.event_name != 'workflow_dispatch' || inputs.publish != true
+    if: github.event_name == 'workflow_dispatch' && inputs.preview_install == true && inputs.publish != true
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 35, 36]
+        api: [30, 31, 32, 33, 34, 35, 36]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -216,7 +218,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 35, 36]
+        api: [30, 31, 32, 33, 34, 35, 36]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

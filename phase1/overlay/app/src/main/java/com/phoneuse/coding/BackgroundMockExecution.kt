@@ -20,9 +20,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Prepared but not scheduled by the launcher; requires reviewed WorkManager/manifest/device activation. */
+internal fun supportsBackgroundMock(packageName: String): Boolean =
+    packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest"
+
 internal object BackgroundMockExecution {
     fun enqueue(context: Context, snapshot: WorkflowSnapshot, deviceVerified: Boolean = false) {
-        check(deviceVerified && context.packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest") { "Background activation not authorized" }
+        check(deviceVerified && supportsBackgroundMock(context.packageName)) { "Background activation not authorized" }
         snapshot.validate()
         require(!snapshot.terminal && snapshot.phase in setOf(WorkflowPhase.READY, WorkflowPhase.RUNNING, WorkflowPhase.REVIEWING))
         val request = OneTimeWorkRequestBuilder<BackgroundMockWorker>()
@@ -35,7 +38,7 @@ internal object BackgroundMockExecution {
 /** Only works on the exact captured local mock run. No provider, shell, approval automation or retry. */
 class BackgroundMockWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        if (applicationContext.packageName != "io.github.rsssss00123654_web.agentsetu.mobiletest" || !inputData.getBoolean("approved", false)) return Result.failure()
+        if (!supportsBackgroundMock(applicationContext.packageName) || !inputData.getBoolean("approved", false)) return Result.failure()
         val runId = inputData.getString("run_id") ?: return Result.failure()
         val version = inputData.getLong("version", -1)
         val core = CodingOrchestrator(WorkflowStore(File(applicationContext.filesDir, "agentsetu-workflow")))
@@ -57,7 +60,7 @@ internal object MockNotifications {
     // mobile-test identity reaches notify(), after the explicit runtime permission check.
     @SuppressLint("NotificationPermission")
     fun show(context: Context, phase: WorkflowPhase, verified: Boolean = false): Boolean {
-        if (!verified || context.packageName != "io.github.rsssss00123654_web.agentsetu.mobiletest") return false
+        if (!verified || !supportsBackgroundMock(context.packageName)) return false
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false

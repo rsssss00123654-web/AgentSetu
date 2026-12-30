@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_health_working">تم استلام رد نصي</string>
+    <string name="agentsetu_health_working_usage_unknown">تم استلام رد نصي؛ الاستخدام غير معروف</string>
+    <string name="agentsetu_health_invalid_key">رُفضت المصادقة (تحقق من المفتاح)</string>
+    <string name="agentsetu_health_permission_denied">رُفض الإذن</string>
+    <string name="agentsetu_health_paid_only">المزود يطلب الدفع</string>
+    <string name="agentsetu_health_rate_limited">حد معدل الطلبات</string>
+    <string name="agentsetu_health_limit_reached">تم بلوغ حد الإنفاق أو الخطة</string>
+    <string name="agentsetu_health_maintenance">المزود في الصيانة</string>
+    <string name="agentsetu_health_model_unavailable">النموذج أو نقطة الاتصال غير متاحة</string>
+    <string name="agentsetu_health_unavailable">غير مُعدّ أو غير متاح قبل الطلب</string>
+    <string name="agentsetu_health_unknown">نتيجة الطلب غير معروفة</string>
+    <string name="agentsetu_health_timed_out">انتهت مهلة الطلب</string>
+    <string name="agentsetu_health_incomplete_stream">انتهى البث قبل الاكتمال</string>
+    <string name="agentsetu_health_incomplete_response">توقف المزود قبل إكمال الرد</string>
+    <string name="agentsetu_health_invalid_response">تعذر فك ترميز رد المزود</string>
+    <string name="agentsetu_health_network_error">فشل طلب الشبكة</string>
+    <string name="agentsetu_health_not_tested">لم يُختبر (حد أو طلب سابق غير مؤكد)</string>
+    <string name="agentsetu_health_tokens">%1$s · %2$d رمز مرصود</string>
+    <string name="agentsetu_health_batch_disclosure">تم اختيار %1$d. يرسل كل اختبار اتصال رسالة نصية صغيرة إلى وجهته؛ قد تُفرض رسوم. تُطبق حدود الاستدعاءات والرموز. يوقف التسليم أو الاستخدام غير المؤكد بقية الاختبارات.</string>
+</resources>

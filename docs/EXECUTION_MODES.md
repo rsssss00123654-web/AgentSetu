@@ -38,7 +38,7 @@ inspect and reconcile any prior uncertain operation.
 
 1. In a disposable repository, prepare an owner-reviewed workflow on the
    default branch with workflow_dispatch string inputs named
-   agentsetu_request_id and goal and run-name set to AgentSetu followed by a
+   agentsetu_request_id, expected_sha and goal. Set run-name to AgentSetu followed by a
    space and the request ID. The selected feature branch's workflow and
    checked-out code must also be reviewed. Do not supply secrets as inputs.
    The included agentsetu-runner-fixture.yml is a starter test-only workflow:
@@ -52,14 +52,14 @@ inspect and reconcile any prior uncertain operation.
    logs. Requests go exclusively to api.github.com (TLS platform trust,
    no redirects or automatic retries).
 3. In Execution mode → GitHub Actions runner enter exact repo, numeric
-   workflow ID, feature branch and a non-sensitive bounded goal. Authorize
+   workflow ID, feature branch, full reviewed commit SHA and a non-sensitive bounded goal. Authorize
    one dispatch. The app persists intent before POST, then stores the
    returned numeric run ID using API version 2026-03-10 and
    return_run_details. A 204, unexpected body, timeout or lost response is
    uncertain and must never be blindly retried.
 4. Refresh/reconcile status. If no ID came back, obtain one from GitHub's
    Actions UI using the displayed request title; enter it manually.
-   The run's ID, repo, workflow, branch, event and title must match.
+   The run's ID, repo, workflow, branch, event, title and reviewed commit must match. The included workflows compare expected_sha to github.sha before checkout or model execution.
    View commit SHA, status and conclusion. A cancellation request is not
    proof of cancellation; refresh until GitHub reports a terminal state.
    Only a verified completed run can clear the receipt. If no run can be

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_execution_back">رجوع</string>
+    <string name="agentsetu_execution_title">وضع التنفيذ</string>
+    <string name="agentsetu_execution_description">الآلة الافتراضية اختيارية. اختر مسارًا متاحًا أدناه. لا تستطيع استشارة الذكاء الاصطناعي وحدها تنفيذ الكود أو اختباره.</string>
+    <string name="agentsetu_execution_direct">واجهة AI المباشرة / المحادثة</string>
+    <string name="agentsetu_execution_direct_description">لا يلزم مضيف برمجة. استخدم النماذج المُعدّة للتخطيط ومسودة الكود ونصائح المراجعة.</string>
+    <string name="agentsetu_execution_chat">افتح محادثة AI</string>
+    <string name="agentsetu_execution_advisory">حلقة الاستشارة التلقائية</string>
+    <string name="agentsetu_execution_enable_live">فعّل AI المباشر لهذه الجلسة في الشاشة الرئيسية أولًا.</string>
+    <string name="agentsetu_execution_host">مضيف تنفيذ Codex</string>
+    <string name="agentsetu_execution_host_description">استخدم مضيف HTTPS موثوقًا على حاسوب أو آلة افتراضية متوافقة. يدعم تغييرات Git الفعلية والاختبارات المضبوطة؛ لا يزال التحقق المباشر معلقًا.</string>
+    <string name="agentsetu_execution_connect">اتصل بالمضيف</string>
+    <string name="agentsetu_execution_termux">الترحيل المحمول / Termux</string>
+    <string name="agentsetu_execution_termux_description">مسار Mobile Agent تجريبي. يحتاج تنفيذ Termux إلى إعداد وموافقة منفصلين.</string>
+    <string name="agentsetu_execution_mobile">افتح Mobile Agent</string>
+    <string name="agentsetu_execution_core_disclosure">الترحيل المحلي لـ Termux غير متاح في هذه النسخة محدودة الأذونات.</string>
+    <string name="agentsetu_execution_actions">إجراءات GitHub</string>
+    <string name="agentsetu_execution_actions_description">أرسل سير عمل أعدّه المالك إلى مشغّل GitHub وتحقق من معرّف التشغيل وألغِه عند الحاجة. لا يلزم جهاز افتراضي شخصي.</string>
+    <string name="agentsetu_execution_open_actions">افتح مشغّل GitHub Actions</string>
+    <string name="agentsetu_execution_smart">اختيار ذكي</string>
+    <string name="agentsetu_execution_smart_description">اقتراح مسار متاح دون إرسال طلب. يحتاج كل وجهة فعلية إلى موافقة منفصلة.</string>
+    <string name="agentsetu_execution_coding">تشغيل سير عمل الكود والاختبارات الفعلية</string>
+    <string name="agentsetu_execution_draft">التخطيط ومراجعة المسودة فقط</string>
+    <string name="agentsetu_execution_recommended">الموصى به: %1$s</string>
+    <string name="agentsetu_execution_choose">فعّل AI أو اختر مشغّلًا أُعدّ صراحةً</string>
+    <string name="agentsetu_execution_route_actions">إعداد GitHub Actions</string>
+    <string name="agentsetu_execution_route_host">إعداد مضيف Codex</string>
+    <string name="agentsetu_execution_route_termux">إعداد Mobile Agent / Termux</string>
+    <string name="agentsetu_execution_route_advisory">حلقة الاستشارة المباشرة</string>
+    <string name="agentsetu_execution_open_recommended">افتح الإعداد الموصى به</string>
+    <string name="agentsetu_execution_cloud_description">Codex Cloud: لا توجد واجهة مهام Android مباشرة متحققة. افتح الواجهة الرسمية وأرسل الهدف بنفسك. لا تُعد توجيه مهمة جارية أو غير مؤكدة تلقائيًا.</string>
+    <string name="agentsetu_execution_cloud_manual">افتح chatgpt.com/codex يدويًا.</string>
+    <string name="agentsetu_execution_cloud">افتح Codex Cloud</string>
+    <string name="agentsetu_execution_storage_measure">قياس مساحة تخزين هذا التطبيق محليًا</string>
+    <string name="agentsetu_execution_storage_result">البايتات المبلّغ عنها من Android: التطبيق %1$d · البيانات %2$d · ذاكرة التخزين المؤقت %3$d. لا تجمع البيانات وذاكرة التخزين المؤقت.</string>
+    <string name="agentsetu_execution_storage_unavailable">قياس مساحة التخزين في Android غير متاح.</string>
+</resources>

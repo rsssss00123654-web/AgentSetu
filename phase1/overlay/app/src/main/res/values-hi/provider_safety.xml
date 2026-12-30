@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_provider_back">वापस</string>
+    <string name="agentsetu_provider_title">AI प्रदाता</string>
+    <string name="agentsetu_provider_backup">सेटिंग्स बैकअप / पुनर्स्थापना</string>
+    <string name="agentsetu_provider_signout">साइन आउट</string>
+    <string name="agentsetu_provider_profiles">सहेजी गई प्रोफाइल</string>
+    <string name="agentsetu_provider_capability">ऐप की क्षमता: केवल टेक्स्ट और संरचित role जवाब। Vision और tools बंद हैं, सत्यापित नहीं।</string>
+    <string name="agentsetu_provider_daily">इस इंस्टॉलेशन की सभी लाइव प्रोफाइल में प्रति UTC दिन 100 आरक्षित प्रयास या 10,00,000 दर्ज टोकन पर नए अनुरोध रुकते हैं। वास्तविक बिल अलग हो सकता है।</string>
+    <string name="agentsetu_provider_approve_key">इस गंतव्य के लिए सहेजी key अनुमोदित करें</string>
+    <string name="agentsetu_provider_key_replace">नई API key</string>
+    <string name="agentsetu_provider_key_change">ड्राफ्ट में key बदलें</string>
+    <string name="agentsetu_provider_key_cancel">key बदलाव रद्द करें</string>
+    <string name="agentsetu_provider_key_set">key सेट या बदलें</string>
+    <string name="agentsetu_provider_key_remove">इस प्रोफाइल से key हटाएँ</string>
+    <string name="agentsetu_provider_missing_usage">Usage गायब होने पर स्वचालित काम आगे नहीं बढ़ेगा; मिलान आवश्यक है।</string>
+    <string name="agentsetu_provider_billing_read">केवल पढ़ने वाली key usage जाँच अनुमोदित करें</string>
+    <string name="agentsetu_provider_billing_aggregate">कुल key usage से किसी एक अनिश्चित प्रयास का मिलान नहीं हो सकता।</string>
+    <string name="agentsetu_provider_billing_cap">सत्यापित सीमित OpenRouter key cap (BYOK सहित) आवश्यक; असत्यापित या समाप्त होने पर रुकें</string>
+    <string name="agentsetu_provider_select_test">कनेक्शन परीक्षण के लिए चुनें</string>
+    <string name="agentsetu_provider_discover">मॉडल खोजें</string>
+    <string name="agentsetu_provider_remove">हटाएँ</string>
+    <string name="agentsetu_provider_tests">मॉडल कनेक्शन परीक्षण</string>
+    <string name="agentsetu_provider_select_all">सभी सक्रिय मॉडल चुनें</string>
+    <string name="agentsetu_provider_clear_selection">परीक्षण चयन हटाएँ</string>
+    <string name="agentsetu_provider_consent">मैं चुने गए गंतव्यों और उनके संभावित शुल्क को अनुमोदित करता हूँ।</string>
+    <string name="agentsetu_provider_matrix">एक सीमित बैच में हर चुने मॉडल को अधिकतम तीन परीक्षण अनुरोध भेजे जाते हैं, हर role के लिए एक। जवाब में अलग challenge और role लौटना चाहिए। सीमा या अनिश्चित usage पर बाकी परीक्षण रुकेंगे। केवल टेक्स्ट, JSON और दर्ज usage जाँचे जाते हैं; tools, vision या वास्तविक coding नहीं।</string>
+    <string name="agentsetu_provider_matrix_button">चुने मॉडल पर तीनों roles की तुलना करें</string>
+    <string name="agentsetu_provider_test_button">चुने मॉडल का परीक्षण करें</string>
+    <string name="agentsetu_provider_no_models">कोई संगत मॉडल नहीं मिला।</string>
+    <string name="agentsetu_provider_add">प्रोफाइल जोड़ें · स्मार्ट सेटअप</string>
+    <string name="agentsetu_provider_base_url">बेस URL</string>
+    <string name="agentsetu_provider_discover_consent">मैं पुष्टि करता हूँ कि key इसी प्रदाता की है और मॉडल सूची अनुरोध अनुमोदित करता हूँ।</string>
+    <string name="agentsetu_provider_discover_available">उपलब्ध मॉडल खोजें</string>
+    <string name="agentsetu_provider_search">मॉडल खोजें</string>
+    <string name="agentsetu_provider_prev">पिछला</string>
+    <string name="agentsetu_provider_next">अगला</string>
+    <string name="agentsetu_provider_add_selected">चुने मॉडल जोड़ें</string>
+    <string name="agentsetu_provider_manual">मैन्युअल सटीक मॉडल ID</string>
+    <string name="agentsetu_provider_key_scope">चुनी key केवल चुने प्रदाता और सटीक API गंतव्य के लिए सहेजी जाएगी।</string>
+    <string name="agentsetu_provider_add_profile">प्रोफाइल जोड़ें</string>
+    <string name="agentsetu_provider_call_limit">कॉल सीमा (1–40)</string>
+    <string name="agentsetu_provider_token_limit">दर्ज टोकन की रोक सीमा</string>
+    <string name="agentsetu_provider_offline_test">ऑफलाइन routing परीक्षण</string>
+    <string name="agentsetu_provider_save">जाँचें और सहेजें</string>
+</resources>

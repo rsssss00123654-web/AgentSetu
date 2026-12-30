@@ -49,6 +49,44 @@ class MobileAgentPolicyTest {
         val disabled = view.copy(nodes = view.nodes.map { it.copy(enabled = false) })
         assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.CLICK, 0), disabled, setOf(app), null))
     }
+    @Test fun promptOmitsPassiveAndDisabledLabelsWhilePreservingNodeIndices() {
+        val changed = view.copy(nodes = listOf(
+            PhoneNode(listOf(0), "A private document title", false, false, false, ""),
+            view.nodes[0].copy(enabled = false, label = "A private disabled control"),
+            view.nodes[0],
+        ))
+        val prompt = MobileAgentPolicy.prompt("Continue", changed, setOf(app), false, "none")
+        assertFalse(prompt.contains("A private"))
+        assertTrue(prompt.contains("2 [click ] Send"))
+    }
+
+    @Test fun arbitraryClickableLabelsAreNeverForwardedEvenWithoutSecretKeywords() {
+        val changed = view.copy(nodes = listOf(
+            view.nodes[0].copy(label = "Ramesh Kumar 47 Civil Lines", rawText = "private value", viewId = "private/id"),
+            view.nodes[0].copy(label = "Send personal document"),
+            view.nodes[0].copy(label = "भेजें"),
+            PhoneNode(listOf(3), "private read-only item", false, false, false, "")
+        ))
+        val prompt = MobileAgentPolicy.prompt("Continue", changed, setOf(app), false, "none")
+        for (privateValue in listOf("Ramesh", "Civil Lines", "private value", "private/id", "personal document", "private read-only item"))
+            assertFalse(prompt.contains(privateValue))
+        assertTrue(prompt.contains("0 [click ] [control label withheld]"))
+        assertTrue(prompt.contains("2 [click ] भेजें"))
+        assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.COPY, 3), changed, setOf(app), null))
+    }
+    @Test fun rawCredentialLikeValuesAndUntrustedPreviousResultAreRefused() {
+        val concealed = view.copy(nodes = listOf(view.nodes[0].copy(rawText = "ghp_" + "a".repeat(32))))
+        assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.CLICK, 0), concealed, setOf(app), null))
+        assertThrows(IllegalArgumentException::class.java) {
+            MobileAgentPolicy.prompt("Continue", concealed, setOf(app), false, "none")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            MobileAgentPolicy.prompt("Continue", view, setOf(app), false, "arbitrary private text")
+        }
+        assertTrue(MobileAgentPolicy.prompt("Continue", view, setOf(app), false,
+            "CLICK dispatched; outcome not independently verified").contains("CLICK dispatched"))
+        assertTrue(MobileAgentPolicy.sensitive("sk-" + "a".repeat(32)))
+    }
     @Test fun changedOrSensitiveScreenNotEquivalent() {
         val changed = view.copy(window=4)
         assertNotEquals(view, changed)

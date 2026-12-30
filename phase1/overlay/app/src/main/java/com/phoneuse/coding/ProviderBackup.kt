@@ -28,7 +28,7 @@ internal object ProviderBackup {
     fun encode(settings: ProviderSettings, password: CharArray, includeKeys: Boolean = false): ByteArray {
         settings.validate()
         val plain = json.encodeToString(ProviderSettings.serializer(),
-            if (includeKeys) settings else settings.copy(keys = emptyMap())).toByteArray(Charsets.UTF_8)
+            if (includeKeys) settings else settings.withoutKeys()).toByteArray(Charsets.UTF_8)
         try {
             require(plain.size + magic.size + SALT_SIZE + IV_SIZE + TAG_SIZE <= MAX_BYTES)
             val random = SecureRandom()

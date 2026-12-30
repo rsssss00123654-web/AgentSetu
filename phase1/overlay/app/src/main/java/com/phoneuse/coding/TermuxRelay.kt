@@ -3,6 +3,7 @@ package com.phoneuse.coding
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,14 +17,28 @@ import java.util.concurrent.ConcurrentHashMap
 /** Fixed owner-installed wrapper only. No arbitrary command or cwd from model output. */
 internal object TermuxRelay {
     const val PERMISSION = "com.termux.permission.RUN_COMMAND"
+    private const val PACKAGE = "com.termux"
+    private val service = ComponentName(PACKAGE, "com.termux.app.RunCommandService")
     private const val BASE = "/data/data/com.termux/files"
     private val awaiting = ConcurrentHashMap<String, CompletableDeferred<String>>()
+
+    fun serviceAvailable(context: Context): Boolean = try {
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getServiceInfo(service, 0)
+        info.enabled && info.exported && info.applicationInfo.enabled && info.permission == PERMISSION &&
+            context.packageManager.getPermissionInfo(PERMISSION, 0).packageName == PACKAGE
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
 
     internal suspend fun execute(context: Context, config: RelayConfig, request: RelayRequest): String {
         check(request.role == RelayRole.DEVELOPER && config.developer == null)
         check(NativePermissionRouter.blocked(NativeRoute.TERMUX_RELAY,
             NativePermissionState(MobileAgentService.instance != null,
-                context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED)) == null)
+                context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED,
+                serviceAvailable(context))) == null)
         require(request.prompt.length <= 3500)
         val id = UUID.randomUUID().toString()
         val result = CompletableDeferred<String>()
@@ -34,7 +49,7 @@ internal object TermuxRelay {
         val pending = PendingIntent.getBroadcast(context, 0, callback, PendingIntent.FLAG_ONE_SHOT or
             (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
         try {
-            val command = Intent("com.termux.RUN_COMMAND").setClassName("com.termux","com.termux.app.RunCommandService")
+            val command = Intent("com.termux.RUN_COMMAND").setComponent(service)
                 .putExtra("com.termux.RUN_COMMAND_PATH", "$BASE/usr/bin/python")
                 .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$BASE/home/.agentsetu/relay.py",
                     config.repository,config.branch,request.run,request.nonce,request.task.toString(),

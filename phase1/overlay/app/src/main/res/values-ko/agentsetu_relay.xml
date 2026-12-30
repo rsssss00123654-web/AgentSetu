@@ -1,0 +1,30 @@
+<resources>
+    <string name="agentsetu_relay_back">뒤로</string>
+    <string name="agentsetu_relay_title">자동 계획 → 개발 → 검토</string>
+    <string name="agentsetu_relay_repo">저장소 소유자/이름</string>
+    <string name="agentsetu_relay_branch">기능 브랜치</string>
+    <string name="agentsetu_relay_goal">프로젝트 목표</string>
+    <string name="agentsetu_relay_save">설정 저장</string>
+    <string name="agentsetu_relay_restore">설정 복원</string>
+    <string name="agentsetu_relay_clear">저장된 설정 지우기</string>
+    <string name="agentsetu_relay_planner">계획 / 검토</string>
+    <string name="agentsetu_relay_existing">기존 ChatGPT 대화</string>
+    <string name="agentsetu_relay_providers">저장된 AI 제공자 경로</string>
+    <string name="agentsetu_relay_preview_planner">계획 선택기 미리보기</string>
+    <string name="agentsetu_relay_preview_developer">개발 선택기 미리보기</string>
+    <string name="agentsetu_relay_executor">개발 실행기</string>
+    <string name="agentsetu_relay_codex">ChatGPT Codex 대화</string>
+    <string name="agentsetu_relay_termux">Termux Codex · 고정 CLI 래퍼</string>
+    <string name="agentsetu_relay_app">앱 패키지</string>
+    <string name="agentsetu_relay_link">정확한 chatgpt.com 대화 URL (지원되는 경우)</string>
+    <string name="agentsetu_relay_anchor">고유한 표시 식별 이름 / 대화 제목</string>
+    <string name="agentsetu_relay_input">빈 입력란의 정확한 이름 또는 뷰 ID</string>
+    <string name="agentsetu_relay_send">전송의 정확한 이름 또는 뷰 ID</string>
+    <string name="agentsetu_relay_busy">생성/중지의 정확한 이름</string>
+    <string name="agentsetu_relay_start">승인하고 자동 반복 시작</string>
+    <string name="agentsetu_relay_stop">중지</string>
+    <string name="agentsetu_relay_reconcile">이전 릴레이 확인</string>
+    <string name="agentsetu_relay_share_patch">선택한 검토자에게 작은 전체 Git 패치 공유를 허용합니다. 아니면 수동 검토를 위해 중지합니다. 개인정보에는 사용하지 마세요.</string>
+    <string name="agentsetu_relay_setup_disclosure">암호화된 저장소, 브랜치 및 경로 선택만 저장하거나 복원합니다. 목표, 대화 식별자 및 승인은 이 양식에 저장하지 않습니다.</string>
+    <string name="agentsetu_relay_consent">계정과 정확한 대화를 확인하고 전송 및 격리된 저장소/브랜치를 승인했으며 이전 불확실한 작업을 확인했습니다. 비밀 또는 운영 데이터 없음.</string>
+</resources>

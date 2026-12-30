@@ -2,24 +2,15 @@ name: Mobile test preview
 
 on:
   pull_request:
-    paths:
-      - 'vendor/openphoneuse/**'
-      - 'LICENSE'
-      - 'THIRD_PARTY_NOTICES'
-      - 'phase1/**'
-      - 'scripts/phase1/**'
-      - 'scripts/mobiletest/**'
-      - 'scripts/phase4/**'
-      - 'scripts/phase0/dependency_inventory.init.gradle'
-      - 'docs/audit/evidence/**'
-      - '.github/workflows/mobiletest-preview.yml'
+  push:
+    branches: ['main']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobiletest-${{ github.ref }}
+  group: mobiletest-${{ github.event_name == 'push' && github.sha || github.ref }}
   # Keep an in-flight build as evidence; GitHub can coalesce queued revisions.
   cancel-in-progress: false
 
@@ -48,9 +39,9 @@ jobs:
       - name: Resolve pinned Gradle plugins (bounded retry)
         working-directory: baseline
         run: bash "$GITHUB_WORKSPACE/scripts/phase1/gradle_plugin_preflight.sh"
-      - name: Build and test
+      - name: Build unsigned debug candidate and test
         working-directory: baseline
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug -PagentsetuUnsignedDebug=true --console=plain
       - name: Verify merged component and permission allowlist
         run: |
           python3 scripts/mobiletest/check_manifest.py baseline/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
@@ -58,7 +49,7 @@ jobs:
         run: |
           set -o pipefail
           python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest | tee -a "$GITHUB_STEP_SUMMARY"
-          sha256sum baseline/app/build/outputs/apk/debug/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum baseline/app/build/outputs/apk/debug/*-unsigned.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload test reports (no APK distribution)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

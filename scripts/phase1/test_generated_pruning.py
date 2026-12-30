@@ -36,7 +36,26 @@ class GeneratedPruningTest(unittest.TestCase):
                     main = app / "src/main"
                     java = main / "java/com/phoneuse"
                     gradle = (app / "build.gradle.kts").read_text()
+                    self.assertIn('apply(from = "agentsetu-dependency-locking.gradle.kts")', gradle)
+                    lock = ROOT / "phase1/overlay/app/gradle.lockfile"
+                    self.assertEqual((app / "gradle.lockfile").read_bytes(), lock.read_bytes())
+                    self.assertIn('            signingConfig = null', gradle)
+                    self.assertIn('if (providers.gradleProperty("agentsetuUnsignedDebug").orNull == "true") {\n'
+                                  '            getByName("debug").signingConfig = null', gradle)
+                    for implicit_signing_input in ("signingConfigs", "RELEASE_STORE_", "RELEASE_KEY_",
+                                                   "keystore.properties", "java.util.Properties"):
+                        self.assertNotIn(implicit_signing_input, gradle)
                     root_gradle = (dest / "build.gradle.kts").read_text()
+                    root_lock = (dest / "buildscript-gradle.lockfile").read_text()
+                    self.assertEqual(root_lock, (ROOT / "phase1/overlay/buildscript-gradle.lockfile").read_text())
+                    plugin_inventory = (ROOT / "docs/audit/evidence/reviewed-build-plugins.tsv").read_text().splitlines()[1:]
+                    expected = {":".join(row.split("\t")[1:]) + "=classpath" for row in plugin_inventory}
+                    actual = {line for line in root_lock.splitlines() if not line.startswith("#") and line != "empty="}
+                    self.assertEqual(expected, actual)
+                    self.assertEqual(len(expected), 125)
+                    self.assertIn("lockMode.set(org.gradle.api.artifacts.dsl.LockMode.STRICT)", root_gradle)
+                    self.assertIn("resolutionStrategy.activateDependencyLocking()", root_gradle)
+
                     for pin in ("guava:33.7.2-jre", "commons-lang3:3.18.0", "jose4j:0.9.6",
                                 "bcpkix-jdk18on:1.85", "bcprov-jdk18on:1.85",
                                 "bcutil-jdk18on:1.85", "jdom2:2.0.6.1"):

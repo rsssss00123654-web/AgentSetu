@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from protocol_session import ProtocolSession
 
 SCENARIOS = frozenset(("completed", "failed", "interrupt", "disconnect", "oversize",
-                       "truncated", "timeout", "approval", "mismatch"))
+                       "truncated", "timeout", "startup-timeout", "approval", "mismatch"))
 
 
 @contextmanager
@@ -36,6 +36,10 @@ class FixtureTransport:
         self.buffer = bytearray()
         os.set_blocking(process.stdout.fileno(), False)
         os.set_blocking(process.stdin.fileno(), False)
+
+    def wait_ready(self, deadline):
+        if self.receive(deadline) != "AGENTSETU_FIXTURE_READY":
+            raise ValueError("Unexpected fixture startup marker")
 
     @staticmethod
     def _wait(fd, event, deadline):

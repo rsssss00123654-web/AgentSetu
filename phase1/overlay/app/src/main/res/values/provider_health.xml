@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_health_working">Text response received</string>
+    <string name="agentsetu_health_working_usage_unknown">Text response received; usage unknown</string>
+    <string name="agentsetu_health_invalid_key">Authentication rejected (check key)</string>
+    <string name="agentsetu_health_permission_denied">Permission denied</string>
+    <string name="agentsetu_health_paid_only">Provider reports payment required</string>
+    <string name="agentsetu_health_rate_limited">Rate limited</string>
+    <string name="agentsetu_health_limit_reached">Provider spend/plan limit reached</string>
+    <string name="agentsetu_health_maintenance">Provider reports maintenance</string>
+    <string name="agentsetu_health_model_unavailable">Model or endpoint unavailable</string>
+    <string name="agentsetu_health_unavailable">Not configured / unavailable before request</string>
+    <string name="agentsetu_health_unknown">Request outcome unknown</string>
+    <string name="agentsetu_health_timed_out">Request timed out</string>
+    <string name="agentsetu_health_incomplete_stream">Provider stream ended before completion</string>
+    <string name="agentsetu_health_incomplete_response">Provider stopped before completing the response</string>
+    <string name="agentsetu_health_invalid_response">Provider response could not be decoded</string>
+    <string name="agentsetu_health_network_error">Network request failed</string>
+    <string name="agentsetu_health_not_tested">Not tested (limit or uncertain previous request)</string>
+    <string name="agentsetu_health_tokens">%1$s · %2$d observed tokens</string>
+    <string name="agentsetu_health_batch_disclosure">%1$d selected. Each connection test sends one small text prompt to its listed destination; usage may be charged. Call/token limits apply. Unknown delivery or usage stops subsequent tests.</string>
+</resources>

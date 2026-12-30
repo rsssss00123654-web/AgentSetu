@@ -2,19 +2,16 @@ package com.phoneuse.coding
 
 import android.content.Intent
 import android.provider.Settings
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
-import java.io.File
 import java.util.UUID
 
 /** Provider calls share the existing adapter and durable per-run usage reservation, not chat history. */
@@ -24,9 +21,9 @@ private suspend fun requestPhoneStep(settings: ProviderSettings, profile: Provid
         require(prompt.length <= 4000)
         if (profile.kind == ProviderKind.CHATGPT)
             check(plan.status() in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED))
-        val lease = checkNotNull(ProviderAdapterFactory(settings, plan.modelAuth(), true).resolve(profile))
+        val lease = checkNotNull(ProviderAdapterFactory(settings, plan, true).resolve(profile))
         try {
-            val batch = checkNotNull(usage.reserve(run, listOf(profile.id), limit, settings.maxObservedTokens))
+            val batch = checkNotNull(usage.reserve(run, listOf(profile.id), limit, settings.maxObservedTokens, settings.usageScopes()))
             var outcome = ProviderAttempt<String>(profile.id, ProviderAttemptState.UNKNOWN)
             try {
                 val result = lease.adapter.chat(prompt, emptyList())
@@ -35,14 +32,14 @@ private suspend fun requestPhoneStep(settings: ProviderSettings, profile: Provid
             } catch (e: ProviderRejected) {
                 outcome = ProviderAttempt(profile.id, if (e.diagnostic == ProviderHealthStatus.LIMIT_REACHED) ProviderAttemptState.LIMIT_REACHED else ProviderAttemptState.REJECTED)
                 throw e
-            } finally { withContext(NonCancellable) { usage.finish(batch, listOf(outcome)) } }
+            } finally { withContext(NonCancellable) { usage.finish(batch, listOf(outcome.copy(wireUsage = lease.transportUsage()))) } }
         } finally { lease.close() }
     }
 
 @Composable
 internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPlanSession, onBack: () -> Unit) {
     val context = LocalContext.current
-    var automatic by remember { mutableStateOf(false) }
+    var automatic by rememberSaveable { mutableStateOf(false) }
     var settings by remember { mutableStateOf<ProviderSettings?>(null) }
     var profileId by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptyList<String>()) }
@@ -52,10 +49,10 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
     var message by remember { mutableStateOf("") }
     var ready by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
-    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
-            goal = it.take(MobileAgentPolicy.MAX_GOAL); consent = false
-        }
+    val stopMobile = {
+        MobileAgentService.instance?.stop()
+        consent = false
+        message = "STOP requested; no new actions."
     }
     LaunchedEffect(Unit) {
         try {
@@ -83,7 +80,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         Text("Mobile AI agent · Experimental", style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(enabled = accessDisclosure, onClick = { automatic = true }) { Text("Automatic ChatGPT / Codex / Termux loop") }
         Text("Choose up to three apps, including ChatGPT or Termux if installed. Only visible accessible text is used; open the intended conversation/workspace yourself. Each model request and action requires a tap. No guaranteed access to all apps, no automatic merge or deployment.")
-        Text("Accessibility can read visible text and operate controls in selected apps. During an authorized task, bounded screen text can be sent to the selected AI or relayed to a selected conversation. Existing editable field contents are withheld from manual AI prompts. Screenshots are used only to check OS capture restrictions and discarded; no pixels are sent. Never select banking, password or private court-record screens. Use STOP to end local operations; remote requests may continue.")
+        Text("Accessibility can read visible text and operate controls in selected apps. During an authorized task, bounded screen text can be sent to the selected AI or relayed to a selected conversation. Manual AI prompts send only control types and fixed generic control names; existing editable text and other labels are withheld. Screenshots are used only to check OS capture restrictions and discarded; no pixels are sent. Never select banking, password or private court-record screens. Use STOP to end local operations; remote requests may continue.")
         Row {
             Checkbox(accessDisclosure, onCheckedChange = { accessDisclosure = it; consent = false; if (!it) MobileAgentService.instance?.stop() })
             Text("I understand the accessibility data access and sharing described above.")
@@ -95,14 +92,8 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         }) { Text("Open Android Accessibility settings") }
         OutlinedTextField(goal, { goal = it.take(MobileAgentPolicy.MAX_GOAL); consent = false },
             label = { Text("What should AgentSetu do?") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = {
-            try {
-                voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
-            } catch (_: Exception) { message = "Speech service unavailable; type the goal instead." }
-        }) { Text("Speak in Hindi (system speech service)") }
+        MobileVoiceControls(MobileAgentPolicy.MAX_GOAL, onGoal = { goal = it; consent = false },
+            onStop = stopMobile, onStatus = { message = it })
         Text("Select AI provider")
         settings?.profiles?.filter { it.enabled }?.forEach { p -> Row {
             RadioButton(profileId == p.id, onClick = { profileId = p.id; consent = false })
@@ -118,14 +109,14 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
         } }
         Row {
             Checkbox(consent, onCheckedChange = { consent = it })
-            Text("I authorize sending bounded visible text from these apps and my goal to the selected AI. Usage may be billed; no hard billing cap. System speech may use its own service. Do not include secrets.")
+            Text("I authorize sending bounded control types, fixed generic control names and my goal to the selected AI. Usage may be billed; no hard billing cap. System speech may use its own service. Do not include secrets.")
         }
         Button(enabled = accessDisclosure && ready && consent && selected.isNotEmpty() && profileId.isNotBlank() && goal.isNotBlank(), onClick = {
             val saved = settings ?: return@Button
             val chosen = saved.profiles.singleOrNull { it.id == profileId && it.enabled } ?: return@Button
             val run = UUID.randomUUID().toString()
             val limit = minOf(saved.maxCalls, MobileAgentPolicy.MAX_STEPS)
-            val usage = ProviderUsageJournal(File(context.filesDir, "agentsetu-mobile-agent-usage"))
+            val usage = ProviderUsageJournal.live(context.filesDir)
             val service = MobileAgentService.instance
             consent = false
             val session = MobileAgentService.Session(selected.toSet(), goal.trim()) { prompt ->
@@ -134,7 +125,7 @@ internal fun MobileAgentScreen(store: ProviderSettingsStore, plan: AuthorizedPla
             message = if (service?.start(session, selected.first()) == true) "Session started. Use the visible STOP control."
                 else "Start blocked; check selected apps and permissions."
         }) { Text("Start supervised mobile session") }
-        OutlinedButton(onClick = { MobileAgentService.instance?.stop(); message = "STOP requested; no new actions." }) { Text("STOP mobile agent") }
+        OutlinedButton(onClick = stopMobile) { Text("STOP mobile agent") }
         if (message.isNotBlank()) Text(message)
     }
 }

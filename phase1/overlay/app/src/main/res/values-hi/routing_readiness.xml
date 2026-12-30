@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_routing_reason_disabled">प्रोफ़ाइल अक्षम है</string>
+    <string name="agentsetu_routing_reason_missing_key">API कुंजी अनुपलब्ध</string>
+    <string name="agentsetu_routing_reason_destination">क्रेडेंशियल गंतव्य का अनुमोदन आवश्यक</string>
+    <string name="agentsetu_routing_reason_plan">ChatGPT साइन-इन या प्लान एक्सेस उपलब्ध नहीं</string>
+    <string name="agentsetu_routing_reason_account">ChatGPT प्रोफ़ाइल को खाता बाइंडिंग चाहिए</string>
+    <string name="agentsetu_routing_reason_tokens">प्रति प्रयास टोकन आवंटन 16 से कम</string>
+    <string name="agentsetu_routing_reason_missing_profile">प्रोफ़ाइल अनुपलब्ध</string>
+    <string name="agentsetu_routing_reason_advice_skipped">सलाह छोड़ दी गई</string>
+    <string name="agentsetu_routing_reason_no_provider">कोई प्रदाता कॉन्फ़िगर नहीं</string>
+    <string name="agentsetu_routing_reason_ready">कॉन्फ़िगरेशन तैयार · लाइव उत्तर सत्यापित नहीं</string>
+    <string name="agentsetu_routing_mode_single">एक प्रदाता</string>
+    <string name="agentsetu_routing_mode_fallback">क्रमबद्ध फ़ॉलबैक</string>
+    <string name="agentsetu_routing_mode_smart_auto">क्रमबद्ध फ़ॉलबैक (स्मार्ट ऑटो)</string>
+    <string name="agentsetu_routing_mode_parallel">समानांतर · रूट क्रम में पहला पात्र उत्तर</string>
+    <string name="agentsetu_routing_mode_combined">संयुक्त · सभी उत्तरों में सहमति चाहिए</string>
+    <string name="agentsetu_routing_calls">कॉल सीमा %1$d से कम</string>
+</resources>

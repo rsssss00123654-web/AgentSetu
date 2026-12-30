@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_routing_reason_disabled">الملف معطّل</string>
+    <string name="agentsetu_routing_reason_missing_key">مفتاح API مفقود</string>
+    <string name="agentsetu_routing_reason_destination">موافقة وجهة بيانات الاعتماد مطلوبة</string>
+    <string name="agentsetu_routing_reason_plan">تسجيل دخول ChatGPT أو وصول الخطة غير متاح</string>
+    <string name="agentsetu_routing_reason_account">ملف ChatGPT يحتاج ربط الحساب</string>
+    <string name="agentsetu_routing_reason_tokens">تخصيص الرموز أقل من 16 لكل محاولة</string>
+    <string name="agentsetu_routing_reason_missing_profile">الملف مفقود</string>
+    <string name="agentsetu_routing_reason_advice_skipped">تم تخطي المشورة</string>
+    <string name="agentsetu_routing_reason_no_provider">لم يتم إعداد مزود</string>
+    <string name="agentsetu_routing_reason_ready">الإعداد جاهز · الرد الفعلي غير متحقق</string>
+    <string name="agentsetu_routing_mode_single">مزود واحد</string>
+    <string name="agentsetu_routing_mode_fallback">تبديل احتياطي مرتب</string>
+    <string name="agentsetu_routing_mode_smart_auto">تبديل مرتب (ذكي تلقائي)</string>
+    <string name="agentsetu_routing_mode_parallel">متوازٍ · أول رد مؤهل وفق ترتيب المسار</string>
+    <string name="agentsetu_routing_mode_combined">مدمج · يجب أن تتفق كل الردود</string>
+    <string name="agentsetu_routing_calls">حد الطلبات أقل من %1$d</string>
+</resources>

@@ -4,12 +4,146 @@ import com.phoneuse.model.*
 import com.phoneuse.security.SecretBox
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 
 class MultiProviderEngineTest {
+    @Test fun roleComparisonUsesOneModelAndStopsWhenUsageIsUnknown() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-probe-").toFile()
+        try {
+            val journal = ProviderUsageJournal(path)
+            val received = mutableListOf<String>()
+            val model = object : ModelClient {
+                override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                    onTextDelta: (String) -> Unit): ModelTurn {
+                    assertTrue(tools.isEmpty())
+                    val prompt = input.single() as InputItem.UserText
+                    received += prompt.text
+                    return ModelTurn(prompt.text.substringAfterLast('\n'), emptyList(), Usage(10, 5).takeIf { received.size == 1 })
+                }
+            }
+            val outcome = ProviderHealth.compareRoles(settings(ProviderMode.SINGLE), "a", ProviderResolver { profile ->
+                assertEquals("a", profile.id)
+                AdapterLease(Phase2ModelAdapter(model))
+            }, journal)
+            assertEquals(ProviderRole.entries, outcome.keys.toList())
+            assertTrue(outcome.getValue(ProviderRole.PLANNER).contains("Valid structured reply"))
+            assertTrue(outcome.getValue(ProviderRole.DEVELOPER).contains("usage unknown"))
+            assertFalse(outcome.getValue(ProviderRole.REVIEWER).contains("Valid structured reply"))
+            assertEquals(2, received.size)
+            assertNotEquals(received[0].substringAfterLast('\n'), received[1].substringAfterLast('\n'))
+            assertTrue(received[0].substringAfterLast('\n').contains("PLANNER"))
+            assertTrue(received[1].substringAfterLast('\n').contains("DEVELOPER"))
+            assertEquals(2, journal.summary().getValue("a").attempts)
+        } finally {
+            path.deleteRecursively()
+        }
+    }
+    @Test fun roleComparisonRejectsReplayAcrossRoles() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-replay-").toFile()
+        try {
+            var first: String? = null
+            val model = object : ModelClient {
+                override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                    onTextDelta: (String) -> Unit): ModelTurn {
+                    val reply = (input.single() as InputItem.UserText).text.substringAfterLast('\n')
+                    if (first == null) first = reply
+                    return ModelTurn(checkNotNull(first), emptyList(), Usage(10, 5))
+                }
+            }
+            val result = ProviderHealth.compareRoles(settings(ProviderMode.SINGLE), "a",
+                ProviderResolver { AdapterLease(Phase2ModelAdapter(model)) }, ProviderUsageJournal(path))
+            assertTrue(result.getValue(ProviderRole.PLANNER).contains("Valid structured reply"))
+            assertTrue(result.getValue(ProviderRole.DEVELOPER).contains("failed the relay contract"))
+            assertTrue(result.getValue(ProviderRole.REVIEWER).contains("failed the relay contract"))
+        } finally { path.deleteRecursively() }
+    }
+
+    @Test fun roleMatrixSharesOneBudgetAndStopsOtherModelsAfterUnknownUsage() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-matrix-").toFile()
+        try {
+            val journal = ProviderUsageJournal(path)
+            val calls = mutableListOf<String>()
+            val resolver = ProviderResolver { profile ->
+                calls += profile.id
+                AdapterLease(Phase2ModelAdapter(object : ModelClient {
+                    override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                        onTextDelta: (String) -> Unit): ModelTurn {
+                        assertTrue(tools.isEmpty())
+                        val reply = (input.single() as InputItem.UserText).text.substringAfterLast('\n')
+                        return ModelTurn(reply, emptyList(), if (calls.size == 1) Usage(5, 2) else null)
+                    }
+                }))
+            }
+            val result = ProviderHealth.compareRoleMatrix(settings(ProviderMode.SINGLE, maxCalls = 6),
+                listOf("a", "b"), resolver, journal)
+            assertEquals(listOf("a", "b"), result.keys.toList())
+            assertEquals(listOf("a", "a"), calls)
+            assertTrue(result.getValue("a").getValue(ProviderRole.DEVELOPER).contains("usage unknown"))
+            assertTrue(result.getValue("b").values.all { it.contains("No request dispatched") })
+            assertEquals(2, journal.summary().getValue("a").attempts)
+            assertNull(journal.summary()["b"])
+            val invalid = runCatching { ProviderHealth.compareRoleMatrix(settings(ProviderMode.SINGLE, maxCalls = 5),
+                listOf("a", "b"), resolver, journal) }
+            assertTrue(invalid.isFailure)
+            assertEquals(2, calls.size)
+        } finally { path.deleteRecursively() }
+    }
+
+    @Test fun completeRoleMatrixUsesSelectedOrderAndSixReservedCalls() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-matrix-full-").toFile()
+        try {
+            val journal = ProviderUsageJournal(path)
+            val calls = mutableListOf<String>()
+            val resolver = ProviderResolver { profile ->
+                calls += profile.id
+                AdapterLease(Phase2ModelAdapter(object : ModelClient {
+                    override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                        onTextDelta: (String) -> Unit): ModelTurn {
+                        assertTrue(tools.isEmpty())
+                        return ModelTurn((input.single() as InputItem.UserText).text.substringAfterLast('\n'),
+                            emptyList(), Usage(5, 2))
+                    }
+                }))
+            }
+            val result = ProviderHealth.compareRoleMatrix(settings(ProviderMode.SINGLE, maxCalls = 6),
+                listOf("b", "a"), resolver, journal)
+            assertEquals(listOf("b", "b", "b", "a", "a", "a"), calls)
+            assertTrue(result.values.flatMap { it.values }.all { it.contains("Valid structured reply") })
+            assertEquals(6, journal.summary().values.sumOf { it.attempts })
+        } finally { path.deleteRecursively() }
+    }
+
+    @Test fun cancelledReservationIsExplicitlyUnresolvedAndCannotBeResent() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-cancel-").toFile()
+        try {
+            val journal = ProviderUsageJournal(path)
+            var calls = 0
+            val resolver = ProviderResolver { calls++; lease { throw CancellationException("fixture") } }
+            val cfg = settings(ProviderMode.SINGLE)
+            val engine = MultiProviderEngine(cfg, ProviderPermit("run", setOf("a")), resolver, journal)
+            try { engine.plan(snapshot); fail("expected cancellation") } catch (_: CancellationException) {}
+            assertEquals("UNKNOWN", journal.unresolvedUsage().single().state)
+            val fresh = MultiProviderEngine(cfg, ProviderPermit("run", setOf("a")), resolver, journal)
+            assertTrue(fresh.plan(snapshot).budgetBlocked)
+            assertEquals(1, calls)
+        } finally { path.deleteRecursively() }
+    }
+
+    @Test fun inMemoryUsageIncludesCachedAndTransportCounts() = runBlocking {
+        val result = engine(settings(ProviderMode.SINGLE)) {
+            AdapterLease(lease { turn(usage = Usage(10, 5, 3)) }.adapter, { ProviderWireUsage(1, 1, 0) })
+        }.plan(snapshot)
+        val summary = result.usage.getValue("a")
+        assertEquals(15L, summary.observedTokens)
+        assertEquals(3L, summary.cachedInputTokens)
+        assertEquals(1, summary.httpGenerationAttempts)
+        assertEquals(1, summary.httpAncillaryAttempts)
+        assertEquals(0, summary.transportUnknownAttempts)
+    }
     private val project = ProjectScope("owner/repo", "feature/test", "Synthetic goal")
     private val snapshot = WorkflowSnapshot(runId = "run", version = 0, scope = project)
     private val a = ProviderProfile("a", ProviderKind.GEMINI, "fixture-a")
@@ -49,6 +183,12 @@ class MultiProviderEngineTest {
         }
         ProviderProfile("cf", ProviderKind.CLOUDFLARE, "@cf/meta/llama", "https://api.cloudflare.com/client/v4/accounts/" +
             "b".repeat(32) + "/ai/v1/").validate()
+    }
+
+    @Test fun mistralUsesDocumentedModelsAndChatEndpoints() {
+        val base = ProviderProfile("mistral", ProviderKind.MISTRAL, "mistral-small").endpoint()
+        assertEquals("https://api.mistral.ai/v1/models", base + "models")
+        assertEquals("https://api.mistral.ai/v1/chat/completions", base + "chat/completions")
     }
 
     @Test fun insecureOrCredentialBearingEndpointsRefused() {
@@ -340,13 +480,127 @@ class MultiProviderEngineTest {
         assertNull(factory.resolve(a)) // missing key; no live request
     }
 
-    @Test fun manualRoleDeadlineIsBoundedAndRequiresApproval() {
+    @Test fun sharedRoleDeadlineIsBoundedAndRequiresApproval() {
         val cfg = settings(ProviderMode.SINGLE)
         assertEquals(30_000L, ProviderAdapterFactory(cfg, liveVerificationApproved = true).requestTimeoutMs)
-        assertThrows(IllegalStateException::class.java) { ProviderAdapterFactory.manualRoleTest(cfg, null, false) }
-        val roleFactory = ProviderAdapterFactory.manualRoleTest(cfg, null, true)
+        assertThrows(IllegalStateException::class.java) { ProviderAdapterFactory.roleRouting(cfg, null, false) }
+        val roleFactory = ProviderAdapterFactory.roleRouting(cfg, null, true)
         assertEquals(90_000L, roleFactory.requestTimeoutMs)
         assertNull(roleFactory.resolve(a))
+    }
+
+    @Test fun parallelSelectionUsesFirstResponseThatPassesTheRelayContract() = runBlocking {
+        val cfg = settings(ProviderMode.PARALLEL, listOf("a", "b"))
+        val result = engine(cfg) { p -> lease { turn(if (p.id == "a") "invalid" else "valid") } }
+            .advise(ProviderRole.PLANNER, "Fixture prompt") { it.takeIf { value -> value == "valid" } }
+        assertEquals("valid", result.selected)
+        assertEquals("Response failed the relay contract", result.attempts.first().diagnosticLabel)
+    }
+
+    @Test fun equivalentStructuredResponsesReachConsensusButConflictingTasksDoNot() = runBlocking {
+        val cfg = settings(ProviderMode.COMBINED, listOf("a", "b"))
+        val request = RelayRequest("run", "nonce", RelayRole.PLANNER, 1, 1, "Fixture prompt")
+        val first = """{"run":"run","nonce":"nonce","role":"PLANNER","task":1,"attempt":1,"decision":"TASK","detail":"Edit fixture","tests":"UNKNOWN"}"""
+        val spaced = first.replace(",", ", ")
+        suspend fun combined(second: String) = engine(cfg) { p -> lease { turn(if (p.id == "a") first else second) } }
+            .advise(ProviderRole.PLANNER, "Fixture prompt") { runCatching { AutomaticUiRelay.parse(request, it) }.getOrNull() }
+        assertEquals(first, combined(spaced).selected)
+        val conflict = combined(spaced.replace("Edit fixture", "Delete fixture"))
+        assertNull(conflict.selected)
+        assertEquals(2, conflict.attempts.size)
+        assertTrue(conflict.routingDiagnostic(ProviderRole.PLANNER, ProviderMode.COMBINED).contains("did not reach"))
+        val invalid = combined(spaced.replace("\"nonce\":\"nonce\"", "\"nonce\":\"wrong\""))
+        assertNull(invalid.selected)
+        assertEquals("Response failed the relay contract", invalid.attempts.last().diagnosticLabel)
+        assertEquals(Usage(10, 5), invalid.attempts.last().usage)
+    }
+
+    @Test fun streamFailureIsDistinctRedactedAndDoesNotTriggerFallback() = runBlocking {
+        for ((failure, diagnostic) in listOf(
+            ModelFailure.STREAM_ENDED to ProviderHealthStatus.INCOMPLETE_STREAM,
+            ModelFailure.STOPPED_EARLY to ProviderHealthStatus.INCOMPLETE_RESPONSE,
+            ModelFailure.BAD_RESPONSE to ProviderHealthStatus.INVALID_RESPONSE,
+            ModelFailure.NETWORK to ProviderHealthStatus.NETWORK_ERROR,
+        )) {
+            val result = engine(settings(ProviderMode.FALLBACK)) {
+                lease { throw ModelException(null, "fixture secret", afterOutput = true, failure = failure) }
+            }.advise(ProviderRole.PLANNER, "Fixture prompt")
+            assertNull(result.selected)
+            assertEquals(ProviderAttemptState.UNKNOWN, result.attempts.single().state)
+            val message = result.routingDiagnostic(ProviderRole.PLANNER, ProviderMode.FALLBACK)
+            assertTrue(message.contains(diagnostic.label))
+            assertTrue(message.contains("usage unknown"))
+            assertFalse(message.contains("fixture secret"))
+        }
+    }
+
+    @Test fun missingUsageKeepsCandidateVisibleWithoutAdoption() = runBlocking {
+        val cfg = settings(ProviderMode.SINGLE).copy(developer = ProviderRoute(profileIds = listOf("a")))
+        for (role in ProviderRole.entries) {
+            val result = engine(cfg) { lease { turn("Fixture advice", usage = null) } }.advise(role, "Same fixture input")
+            assertEquals("Fixture advice", result.attempts.single().value)
+            assertNull(result.selected)
+            assertTrue(result.routingDiagnostic(role, ProviderMode.SINGLE).contains("usage unknown"))
+        }
+    }
+
+    @Test fun readinessSeparatesMissingKeyAllocationAndOptionalAdvice() {
+        val cfg = settings(ProviderMode.FALLBACK).let { it.withProfileKey(it.profiles.single { p -> p.id == "b" }, "fixture-key") }
+        val fallback = cfg.routeReadiness(ProviderRole.PLANNER, null)
+        assertTrue(fallback.ready)
+        assertTrue(fallback.message.contains("API key missing"))
+        assertFalse(fallback.message.contains("fixture-key"))
+        assertFalse(cfg.copy(maxObservedTokens = 15).routeReadiness(ProviderRole.PLANNER, null).ready)
+        assertFalse(cfg.copy(planner = ProviderRoute(ProviderMode.COMBINED, ids)).routeReadiness(ProviderRole.PLANNER, null).ready)
+        assertFalse(cfg.routeReadiness(ProviderRole.DEVELOPER, null).ready)
+        val optional = cfg.routeReadiness(ProviderRole.DEVELOPER, null, optional = true)
+        assertTrue(optional.ready)
+        assertEquals(listOf(ReadinessDetail(ReadinessReason.ADVICE_SKIPPED)), optional.details)
+        assertEquals("Advice skipped", optional.message)
+        assertTrue(fallback.details.any { it.reason == ReadinessReason.MISSING_KEY })
+    }
+
+    @Test fun relayBudgetIncludesCorrectionAndOptionalAdviceFanOut() {
+        val cfg = settings(ProviderMode.PARALLEL, listOf("a", "b"))
+        assertEquals(AdvisoryCallBudget(6, 14), relayCallBudget(cfg))
+        assertEquals(AdvisoryCallBudget(9, 26), relayCallBudget(cfg.copy(
+            developer = ProviderRoute(ProviderMode.COMBINED, ids))))
+    }
+
+    @Test fun unfinishedStreamingTurnExpiresWithoutAdoptingPartialText() = runBlocking {
+        val seen = mutableListOf<String>()
+        val adapter = Phase2ModelAdapter(object : ModelClient {
+            override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                                      onTextDelta: (String) -> Unit): ModelTurn {
+                onTextDelta("partial")
+                awaitCancellation()
+            }
+        }, timeoutMs = 1_000, streamText = { seen += it })
+        val result = engine(settings(ProviderMode.FALLBACK)) { AdapterLease(adapter) }
+            .advise(ProviderRole.PLANNER, "Fixture task")
+        assertEquals(listOf("partial"), seen)
+        assertTrue(result.attempts.single().timedOut)
+        assertNull(result.selected)
+    }
+
+    @Test fun relayAdviceKeepsWholeHintOrRejectsItBeforeDispatch() {
+        val request = RelayRequest("run", "nonce", RelayRole.DEVELOPER, 1, 1, "Fixture task")
+        val advice = "a".repeat(500)
+        assertEquals(advice, relayAdvisoryHint(request, advice))
+        assertThrows(RoutingBlocked::class.java) { relayAdvisoryHint(request, "a".repeat(801)) }
+        assertThrows(RoutingBlocked::class.java) { relayAdvisoryHint(request.copy(prompt = "b".repeat(3100)), advice) }
+    }
+
+    @Test fun oversizedAdvisoryResponseIdentifiesRoleAndStopsBeforeNextSend() = runBlocking {
+        val calls = mutableListOf<ProviderRole>()
+        val recorded = mutableListOf<AdvisoryStage>()
+        val result = runCatching {
+            runDirectAdvisory("Fixture goal", { role, _ -> calls += role; "a".repeat(1201) }, {}, { recorded += it })
+        }
+        val reason = result.exceptionOrNull() as RoutingBlocked
+        assertTrue(reason.diagnostic.startsWith("PLANNER"))
+        assertEquals(listOf(ProviderRole.PLANNER), calls)
+        assertTrue(recorded.isEmpty())
     }
 
     @Test fun encryptedStoreRoundTripAndNoPlaintextFallback() {

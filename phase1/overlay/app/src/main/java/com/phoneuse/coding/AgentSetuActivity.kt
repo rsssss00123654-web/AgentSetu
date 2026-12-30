@@ -15,11 +15,33 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
+
+internal enum class AgentSetuPage {
+    WORKFLOW, PROVIDERS, LICENSES, CHAT, HOST, EXECUTION_MODES, ACTIONS, ADVISORY, PHONE_AGENT;
+
+    fun available(mobileTest: Boolean, mobileAgent: Boolean, liveAi: Boolean): Boolean = when (this) {
+        WORKFLOW, PROVIDERS, LICENSES -> true
+        HOST, EXECUTION_MODES, ACTIONS -> mobileTest
+        CHAT, ADVISORY -> mobileTest && liveAi
+        PHONE_AGENT -> mobileAgent && liveAi
+    }
+}
+
+/** Keeps the opted-in session across rotation without storing it in activity state. */
+internal class AgentSetuSessionModel : ViewModel() {
+    var plan by mutableStateOf<AuthorizedPlanSession?>(null)
+}
+
+internal fun showOfflineSimulation(hasLiveRoutes: Boolean, selected: Boolean, activeRun: Boolean): Boolean =
+    !hasLiveRoutes || selected || activeRun
 
 /** Independent launcher: no upstream phone-agent application graph, services or authentication. */
 class AgentSetuActivity : ComponentActivity() {
@@ -28,28 +50,24 @@ class AgentSetuActivity : ComponentActivity() {
         val controller = CoroutineWorkflowController(CodingOrchestrator(WorkflowStore(File(filesDir, "agentsetu-workflow"))))
         val providerStore = ProviderSettingsStore(this)
         val simulationUsage = ProviderUsageJournal(File(filesDir, "agentsetu-simulation-usage"))
-        val healthJournal = ProviderUsageJournal(File(filesDir, "agentsetu-provider-health"))
+        val healthJournal = ProviderUsageJournal.live(filesDir)
+        val session = ViewModelProvider(this)[AgentSetuSessionModel::class.java]
         setContent {
             MaterialTheme {
-                var providers by remember { mutableStateOf(false) }
-                var licenses by remember { mutableStateOf(false) }
-                var chat by remember { mutableStateOf(false) }
-                var host by remember { mutableStateOf(false) }
-                var executionModes by remember { mutableStateOf(false) }
-                var actions by remember { mutableStateOf(false) }
-                var advisory by remember { mutableStateOf(false) }
-                var phoneAgent by remember { mutableStateOf(false) }
-                var plan by remember { mutableStateOf<AuthorizedPlanSession?>(null) }
+                var page by rememberSaveable { mutableStateOf(AgentSetuPage.WORKFLOW) }
                 var activationError by remember { mutableStateOf(false) }
                 var releaseLinkError by remember { mutableStateOf(false) }
                 val mobileAgent = packageName in setOf("io.github.rsssss00123654_web.agentsetu.mobiletest.mobileagent",
                     "io.github.rsssss00123654_web.agentsetu.mobileagent")
                 val core = packageName == "io.github.rsssss00123654_web.agentsetu.core"
                 val mobileTest = packageName == "io.github.rsssss00123654_web.agentsetu.mobiletest" || mobileAgent || core
-                val active = plan
-                when {
-                    licenses -> AgentSetuLicensesScreen { licenses = false }
-                    providers -> ProviderSettingsScreen(providerStore, simulationUsage,
+                val active = session.plan
+                val visible = page.takeIf { it.available(mobileTest, mobileAgent, active != null) }
+                    ?: AgentSetuPage.WORKFLOW
+                LaunchedEffect(visible, page) { if (visible != page) page = visible }
+                when (visible) {
+                    AgentSetuPage.LICENSES -> AgentSetuLicensesScreen { page = AgentSetuPage.WORKFLOW }
+                    AgentSetuPage.PROVIDERS -> ProviderSettingsScreen(providerStore, simulationUsage,
                         authorizedPlan = active,
                         catalogFactory = active?.let { session -> { settings: ProviderSettings -> ModelDiscovery.prepare(settings, session, true) } },
                         healthJournal = if (active != null) healthJournal else null,
@@ -58,24 +76,24 @@ class AgentSetuActivity : ComponentActivity() {
                             require(uri.scheme == "https" && uri.host == "auth.openai.com" && uri.userInfo == null)
                             startActivity(Intent(Intent.ACTION_VIEW, uri))
                         } }
-                    ) { providers = false }
-                    host && mobileTest -> HostExecutionScreen { host = false; executionModes = true }
-                    actions && mobileTest -> GitHubExecutionScreen { actions = false; executionModes = true }
-                    advisory && mobileTest && active != null -> DirectAdvisoryScreen(providerStore, active,
-                        remember { ProviderUsageJournal(File(filesDir, "agentsetu-direct-advisory-usage")) }) { advisory = false; executionModes = true }
-                    executionModes && mobileTest -> ExecutionModeScreen(
+                    ) { page = AgentSetuPage.WORKFLOW }
+                    AgentSetuPage.HOST -> HostExecutionScreen { page = AgentSetuPage.EXECUTION_MODES }
+                    AgentSetuPage.ACTIONS -> GitHubExecutionScreen { page = AgentSetuPage.EXECUTION_MODES }
+                    AgentSetuPage.ADVISORY -> DirectAdvisoryScreen(providerStore, checkNotNull(active),
+                        healthJournal) { page = AgentSetuPage.EXECUTION_MODES }
+                    AgentSetuPage.EXECUTION_MODES -> ExecutionModeScreen(
                         liveAiEnabled = active != null, mobileAgent = mobileAgent,
-                        onBack = { executionModes = false },
-                        openChat = { executionModes = false; chat = true },
-                        openHost = { executionModes = false; host = true },
-                        openMobile = { executionModes = false; phoneAgent = true },
-                        openActions = { executionModes = false; actions = true },
-                        openAdvisory = { executionModes = false; advisory = true }
+                        onBack = { page = AgentSetuPage.WORKFLOW },
+                        openChat = { page = AgentSetuPage.CHAT },
+                        openHost = { page = AgentSetuPage.HOST },
+                        openMobile = { page = AgentSetuPage.PHONE_AGENT },
+                        openActions = { page = AgentSetuPage.ACTIONS },
+                        openAdvisory = { page = AgentSetuPage.ADVISORY }
                     )
-                    phoneAgent && mobileAgent && active != null -> MobileAgentScreen(providerStore, active) { phoneAgent = false }
-                    chat && active != null -> MobileTestChat(providerStore, active, remember { MobileChatHistory(this) },
-                        remember { ProviderUsageJournal(File(filesDir, "agentsetu-real-chat-usage")) }) { chat = false }
-                    else -> WorkflowScreen(controller,
+                    AgentSetuPage.PHONE_AGENT -> MobileAgentScreen(providerStore, checkNotNull(active)) { page = AgentSetuPage.WORKFLOW }
+                    AgentSetuPage.CHAT -> MobileTestChat(providerStore, checkNotNull(active),
+                        remember { MobileChatHistory(this) }, healthJournal) { page = AgentSetuPage.WORKFLOW }
+                    AgentSetuPage.WORKFLOW -> WorkflowScreen(controller,
                         mobileTestControls = if (mobileTest) {
                             {
                                 if (core || packageName == "io.github.rsssss00123654_web.agentsetu.mobileagent") {
@@ -89,18 +107,18 @@ class AgentSetuActivity : ComponentActivity() {
                                     }) { Text("Check for updates on GitHub") }
                                     if (releaseLinkError) Text("Browser unavailable. Open the GitHub Releases page manually.")
                                 }
-                                OutlinedButton(onClick = { executionModes = true }) { Text("Execution mode (VM optional)") }
+                                OutlinedButton(onClick = { page = AgentSetuPage.EXECUTION_MODES }) { Text("Execution mode (VM optional)") }
                                 if (active == null) {
                                     Text("Live AI is optional. Selected providers receive the prompts and project context you explicitly submit; requests may consume plan usage or API credits. Never include private records or credentials.")
                                     OutlinedButton(onClick = {
-                                        try { plan = AuthorizedPlanSession.prepare(this, approved = true) }
+                                        try { session.plan = AuthorizedPlanSession.prepare(this, approved = true) }
                                         catch (_: Exception) { activationError = true }
                                     }) { Text("Enable live AI test for this session") }
                                     if (activationError) Text("Live setup unavailable.")
                                 } else {
-                                    OutlinedButton(onClick = { chat = true }) { Text("Real AI chat") }
-                                    if (mobileAgent) OutlinedButton(onClick = { phoneAgent = true }) { Text("Mobile AI Agent / Voice control") }
-                                    OutlinedButton(onClick = { if (mobileAgent) MobileAgentService.instance?.stop(); plan = null }) { Text("Disable live AI test") }
+                                    OutlinedButton(onClick = { page = AgentSetuPage.CHAT }) { Text("Real AI chat") }
+                                    if (mobileAgent) OutlinedButton(onClick = { page = AgentSetuPage.PHONE_AGENT }) { Text("Mobile AI Agent / Voice control") }
+                                    OutlinedButton(onClick = { if (mobileAgent) MobileAgentService.instance?.stop(); session.plan = null }) { Text("Disable live AI test") }
                                     OutlinedButton(onClick = {
                                         if (Build.VERSION.SDK_INT >= 33)
                                             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4201)
@@ -109,11 +127,11 @@ class AgentSetuActivity : ComponentActivity() {
                                 }
                             }
                         } else null,
-                        enqueueBackground = if (mobileTest && active != null) { snapshot ->
+                        enqueueBackground = if (supportsBackgroundMock(packageName) && active != null) { snapshot ->
                             BackgroundMockExecution.enqueue(this, snapshot, deviceVerified = true)
                         } else null,
-                        openLicenses = { licenses = true }
-                    ) { providers = true }
+                        openLicenses = { page = AgentSetuPage.LICENSES }
+                    ) { page = AgentSetuPage.PROVIDERS }
                 }
             }
         }
@@ -126,6 +144,7 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController,
     enqueueBackground: ((WorkflowSnapshot) -> Unit)? = null,
     openLicenses: () -> Unit,
     openProviders: () -> Unit) {
+    var simulationSelected by rememberSaveable { mutableStateOf(false) }
     var repository by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("main") }
     var goal by remember { mutableStateOf("") }
@@ -188,10 +207,18 @@ private fun WorkflowScreen(controller: CoroutineWorkflowController,
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("AgentSetu", style = MaterialTheme.typography.headlineMedium)
-            Text("Local coding workflow — simulation only", color = MaterialTheme.colorScheme.primary)
             OutlinedButton(enabled = !busy && !stopping && (state == null || state?.terminal == true), onClick = openLicenses) { Text("Open-source licenses and notices") }
             if (!busy && !stopping) mobileTestControls?.invoke()
-            OutlinedButton(enabled = !busy && !stopping && !storageUnavailable && (state == null || state?.terminal == true), onClick = openProviders) { Text("AI provider settings") }
+            OutlinedButton(enabled = !busy && !stopping && (mobileTestControls != null || !storageUnavailable) &&
+                (state == null || state?.terminal == true), onClick = openProviders) { Text("AI provider settings") }
+            val simulationActive = state?.terminal == false
+            if (mobileTestControls != null && !simulationActive) {
+                OutlinedButton(enabled = !busy && !stopping, onClick = { simulationSelected = !simulationSelected }) {
+                    Text(if (simulationSelected) "Hide offline simulation" else "Open offline simulation")
+                }
+            }
+            if (!showOfflineSimulation(mobileTestControls != null, simulationSelected, simulationActive)) return@Column
+            Text("Offline coding simulation", color = MaterialTheme.colorScheme.primary)
             OutlinedButton(enabled = !busy && !stopping && !storageUnavailable, onClick = {
                 if (history != null) history = null
                 else scope.launch {

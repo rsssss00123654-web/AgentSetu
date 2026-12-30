@@ -1,0 +1,7 @@
+<resources>
+    <string name="agentsetu_voice_disclosure">Android handles speech and may use a network service. In voice STOP mode, say “stop” to end local actions.</string>
+    <string name="agentsetu_voice_dictate">Dictate goal</string>
+    <string name="agentsetu_voice_stop">Say STOP</string>
+    <string name="agentsetu_voice_unrecognized">Speech was not recognized. You can type the goal or tap STOP.</string>
+    <string name="agentsetu_voice_unavailable">Speech service unavailable. You can type the goal or tap STOP.</string>
+</resources>

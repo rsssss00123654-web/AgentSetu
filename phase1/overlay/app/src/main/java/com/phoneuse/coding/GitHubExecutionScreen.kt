@@ -26,12 +26,14 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
     var repo by remember { mutableStateOf("") }
     var workflow by remember { mutableStateOf("") }
     var branch by remember { mutableStateOf("feat/agentsetu-test") }
+    var expectedSha by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf("") }
     var candidate by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<ActionsStatus?>(null) }
+    var candidateEvidence by remember { mutableStateOf<FinalCandidateReceipt?>(null) }
     var notice by remember { mutableStateOf("") }
     var watch by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -75,7 +77,7 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(enabled = !busy, onClick = { watch = false; token = ""; onBack() }) { Text("Back (does not cancel runner)") }
         Text("GitHub Actions runner", style = MaterialTheme.typography.headlineSmall)
-        Text("VM-free dispatch to an owner-reviewed workflow. The workflow must declare agentsetu_request_id and goal inputs, and use run-name: AgentSetu <request ID>. The workflow determines actual actions, tests and costs. No automatic commit or merge by AgentSetu.")
+        Text("VM-free dispatch to an owner-reviewed workflow. The workflow must declare agentsetu_request_id, expected_sha and goal inputs, and use run-name: AgentSetu <request ID>. The workflow determines actual actions, tests and costs. No automatic commit or merge by AgentSetu.")
         OutlinedTextField(token,{ watch=false; token=it.take(512); consent=false },enabled=!busy,label={ Text("GitHub fine-grained token · session only") },
             visualTransformation=PasswordVisualTransformation(),singleLine=true)
         val r = receipt
@@ -83,10 +85,13 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
             OutlinedTextField(repo,{repo=it.take(150);consent=false},enabled=!busy,label={Text("Repository owner/name")})
             OutlinedTextField(workflow,{workflow=it.take(18);consent=false},enabled=!busy,label={Text("Numeric workflow ID")})
             OutlinedTextField(branch,{branch=it.take(110);consent=false},enabled=!busy,label={Text("Feature branch")})
+            OutlinedTextField(expectedSha,{expectedSha=it.take(40);consent=false},enabled=!busy,
+                label={Text("Reviewed commit SHA (40 lowercase hex characters)")},singleLine=true)
             OutlinedTextField(goal,{goal=it.take(1500);consent=false},enabled=!busy,label={Text("Bounded goal (no secrets)")},minLines=3)
             Row { Checkbox(consent,{consent=it},enabled=!busy); Text("I reviewed this exact workflow AND its feature-branch code, runner permissions, inputs and possible charges. Authorize one dispatch.") }
-            Button(enabled=loaded && !busy && consent && token.isNotBlank() && goal.isNotBlank(),onClick={
-                val intent = runCatching { ActionsReceipt(repo.trim(),workflow.toLong(),branch.trim()).validate() }.getOrNull()
+            Button(enabled=loaded && !busy && consent && token.isNotBlank() && goal.isNotBlank() &&
+                expectedSha.matches(Regex("[0-9a-f]{40}")),onClick={
+                val intent = runCatching { ActionsReceipt(repo.trim(),workflow.toLong(),branch.trim(), expectedSha = expectedSha).validate() }.getOrNull()
                 if(intent == null) notice="Invalid workflow scope."
                 else {
                     val input = goal
@@ -103,8 +108,22 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
             }) { Text("Dispatch once") }
         } else {
             Text("${r.repository} · ${r.branch} · workflow ${r.workflow}")
+            Text(r.expectedSha?.let { "Reviewed commit: $it" } ?: "Legacy receipt without a reviewed commit")
             Text("Correlation: ${r.title}")
             Text("Run ID: ${r.runId ?: "not confirmed"}")
+            if (r.runId == null && r.expectedSha != null) {
+                OutlinedButton(enabled = !busy && token.isNotBlank(), onClick = {
+                    action { api ->
+                        val verified = withContext(Dispatchers.IO) { api.findRun(r) }
+                        if (verified == null) notice = "No matching run observed. Keep the receipt and check GitHub before taking further action."
+                        else {
+                            val bound = r.copy(runId = verified.id)
+                            withContext(Dispatchers.IO) { store.save(bound) }
+                            receipt = bound; status = verified; notice = "Verified run identity."
+                        }
+                    }
+                }) { Text("Find and verify pending run") }
+            }
             if(r.runId == null) OutlinedTextField(candidate,{candidate=it.take(18)},enabled=!busy,label={ Text("Run ID from GitHub Actions") })
             Button(enabled=!busy && token.isNotBlank() && (r.runId != null || candidate.toLongOrNull()?.let { it > 0 } == true),onClick={
                 val id = r.runId ?: candidate.toLong()
@@ -127,6 +146,22 @@ internal fun GitHubExecutionScreen(onBack: () -> Unit) {
             }
             status?.let { s ->
                 Text("GitHub run: ${s.status} ${s.conclusion.orEmpty()}")
+                if (s.completed && s.conclusion == "success" && r.expectedSha != null) {
+                    OutlinedButton(enabled = !busy && token.isNotBlank(), onClick = {
+                        candidateEvidence = null
+                        action { api ->
+                            try {
+                                candidateEvidence = withContext(Dispatchers.IO) { api.candidateEvidence(r) }
+                                notice = "Candidate artifact and test receipt matched the reviewed source. Inspect the patch on GitHub."
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { notice = "Candidate evidence unavailable or rejected. Check the exact run and artifact on GitHub." }
+                        }
+                    }) { Text("Verify candidate artifact and test receipt") }
+                    candidateEvidence?.takeIf { it.run_id == s.id && it.run_attempt == s.runAttempt }?.let { proof ->
+                        Text("Candidate attempt ${proof.candidate_attempt} · test exit ${proof.test_exit} · reviewer ${proof.review_decision}")
+                        Text("Candidate patch SHA-256 ${proof.patch_sha256}")
+                    }
+                }
                 Text("Source commit: ${s.sha}")
                 Text("A workflow success is not proof that an AI task was implemented. Inspect its logs and artifacts on GitHub.")
                 if(!s.completed) OutlinedButton(enabled=!busy && token.isNotBlank(),onClick={

@@ -7,6 +7,10 @@ on:
         description: AgentSetu unique request ID
         required: true
         type: string
+      expected_sha:
+        description: Full reviewed feature-branch commit SHA
+        required: true
+        type: string
       goal:
         description: Non-sensitive bounded goal (fixture does not execute input)
         required: true
@@ -22,20 +26,25 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
       - name: Validate receipt inputs
         env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          ACTUAL_SHA: ${{ github.sha }}
           REQUEST_ID: ${{ inputs.agentsetu_request_id }}
           GOAL: ${{ inputs.goal }}
         run: |
           python3 - <<'PY'
-          import os, uuid
+          import os, re, uuid
           value = os.environ["REQUEST_ID"]
           assert str(uuid.UUID(value)) == value
+          assert re.fullmatch(r"[0-9a-f]{40}", os.environ["EXPECTED_SHA"])
+          assert os.environ["EXPECTED_SHA"] == os.environ["ACTUAL_SHA"]
           assert 0 < len(os.environ["GOAL"]) <= 1500
           PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Run fixed tests (no model or goal execution)
         run: |
           python3 -m unittest discover -s scripts/host -v

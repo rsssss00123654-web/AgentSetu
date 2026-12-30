@@ -4,11 +4,17 @@ pin=de9fb5dd645c2c9c1ef338f6e4e2f95019bb44ad
 scripts="$(cd "$(dirname "$0")" && pwd)"
 baseline="$(realpath "${1:?baseline checkout required}")"
 out="$(realpath -m "${2:?evidence directory required}")"
+build_tasks=(testDebugUnitTest lintDebug lintRelease)
+case "${3:-checks-only}" in
+  checks-only) ;;
+  signed-debug) build_tasks+=(assembleDebug) ;;
+  *) echo 'Expected checks-only or signed-debug' >&2; exit 2 ;;
+esac
 mkdir -p "$out"
 cd "$baseline"
 test "$(git rev-parse HEAD)" = "$pin"
 test -z "$(git status --porcelain)"
-# Do not use signing configuration; this is a debug-only baseline audit.
+# Keep release credentials out of the pristine upstream audit.
 unset RELEASE_STORE_FILE RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD
 test ! -e "${HOME}/.openphoneuse/keystore.properties" || { echo 'Use an isolated home without upstream signing configuration.'; exit 2; }
 {
@@ -19,7 +25,7 @@ test ! -e "${HOME}/.openphoneuse/keystore.properties" || { echo 'Use an isolated
 
 # Preserve all available evidence even when one stage fails.
 set +e
-./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug --console=plain 2>&1 | tee "$out/build.log"
+./gradlew "${build_tasks[@]}" --console=plain 2>&1 | tee "$out/build.log"
 build_rc=${PIPESTATUS[0]}
 ./gradlew -I "$scripts/dependency_inventory.init.gradle" -Dphase0.output="$out/resolved-dependencies.tsv" :app:phase0DependencyInventory --console=plain 2>&1 | tee "$out/dependency-resolution.log"
 deps_rc=${PIPESTATUS[0]}

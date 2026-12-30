@@ -3,6 +3,23 @@ package com.phoneuse.coding
 
 internal data class AdvisoryStage(val role: ProviderRole, val text: String)
 
+internal data class AdvisoryCallBudget(val minimum: Int, val maximum: Int)
+
+internal fun advisoryCallBudget(settings: ProviderSettings): AdvisoryCallBudget {
+    val stages = listOf(ProviderRole.PLANNER, ProviderRole.DEVELOPER, ProviderRole.REVIEWER,
+        ProviderRole.DEVELOPER, ProviderRole.REVIEWER)
+    var minimum = 0
+    var maximum = 0
+    for (role in stages) {
+        val route = settings.route(role)
+        require(route.profileIds.isNotEmpty()) { "Every advisory role needs a route" }
+        val fanOut = route.mode in setOf(ProviderMode.PARALLEL, ProviderMode.COMBINED)
+        minimum += if (fanOut) route.profileIds.size else 1
+        maximum += route.profileIds.size
+    }
+    return AdvisoryCallBudget(minimum, maximum)
+}
+
 /** Draft and review text only. No repository access, execution, test evidence or automatic acceptance. */
 internal suspend fun runDirectAdvisory(
     goal: String,
@@ -18,7 +35,8 @@ internal suspend fun runDirectAdvisory(
         require(prompt.length <= 3800)
         val text = checkNotNull(call(role,prompt)) { "No confirmed advisory result" }
         // Never truncate a reply and treat it as complete.
-        require(text.isNotBlank() && text.length <= 1200 && !text.any { it == '\u0000' })
+        if (text.isBlank() || text.length > 1200 || '\u0000' in text)
+            throw RoutingBlocked("${role.name} · Response failed the advisory text contract (maximum 1200 characters).")
         val stage = AdvisoryStage(role,text)
         stages += stage; record(stage)
         return text

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_health_working">टेक्स्ट जवाब मिला</string>
+    <string name="agentsetu_health_working_usage_unknown">टेक्स्ट जवाब मिला; usage अज्ञात</string>
+    <string name="agentsetu_health_invalid_key">प्रमाणीकरण अस्वीकृत (key जाँचें)</string>
+    <string name="agentsetu_health_permission_denied">अनुमति अस्वीकृत</string>
+    <string name="agentsetu_health_paid_only">प्रदाता ने भुगतान आवश्यक बताया</string>
+    <string name="agentsetu_health_rate_limited">अनुरोध गति सीमा</string>
+    <string name="agentsetu_health_limit_reached">प्रदाता खर्च/प्लान सीमा पूरी</string>
+    <string name="agentsetu_health_maintenance">प्रदाता ने रखरखाव बताया</string>
+    <string name="agentsetu_health_model_unavailable">मॉडल या गंतव्य अनुपलब्ध</string>
+    <string name="agentsetu_health_unavailable">कॉन्फ़िगर नहीं / अनुरोध से पहले अनुपलब्ध</string>
+    <string name="agentsetu_health_unknown">अनुरोध परिणाम अज्ञात</string>
+    <string name="agentsetu_health_timed_out">अनुरोध की समय सीमा समाप्त</string>
+    <string name="agentsetu_health_incomplete_stream">प्रदाता स्ट्रीम बीच में समाप्त हुई</string>
+    <string name="agentsetu_health_incomplete_response">प्रदाता ने जवाब पूरा होने से पहले रोक दिया</string>
+    <string name="agentsetu_health_invalid_response">प्रदाता जवाब पढ़ा नहीं जा सका</string>
+    <string name="agentsetu_health_network_error">नेटवर्क अनुरोध विफल</string>
+    <string name="agentsetu_health_not_tested">परीक्षण नहीं हुआ (सीमा या पिछला अनुरोध अनिश्चित)</string>
+    <string name="agentsetu_health_tokens">%1$s · %2$d दर्ज टोकन</string>
+    <string name="agentsetu_health_batch_disclosure">%1$d चुने गए। प्रत्येक कनेक्शन परीक्षण सूचीबद्ध गंतव्य को एक छोटा टेक्स्ट भेजता है; शुल्क लग सकता है। कॉल/टोकन सीमा लागू है। अनिश्चित delivery या usage पर बाकी परीक्षण रुकेंगे।</string>
+</resources>

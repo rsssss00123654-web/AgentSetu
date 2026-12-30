@@ -6,6 +6,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class HostContractTest {
+    @Test fun privatePromptRequiresApprovalAndAValidDestination() {
+        val chat = "https://chatgpt.com/c/conversation-id"
+        assertTrue(projectPromptShareAllowed(true, chat, busy = false, uncertain = false))
+        assertFalse(projectPromptShareAllowed(false, chat, busy = false, uncertain = false))
+        assertFalse(projectPromptShareAllowed(true, chat, busy = true, uncertain = false))
+        assertFalse(projectPromptShareAllowed(true, chat, busy = false, uncertain = true))
+        assertFalse(projectPromptShareAllowed(true, "https://chatgpt.com.example.org/c/id", busy = false, uncertain = false))
+    }
     private val scope = HostScope("fixture/repo","feat/fixture","fixture-model",false)
     private val job = HostJob("00000000-0000-0000-0000-000000000001",scope.repository,scope.branch,
         "a".repeat(40),"b".repeat(64),"READY_FOR_REVIEW",1,"fixture",listOf("src/a"),"c".repeat(64),0,0,"")

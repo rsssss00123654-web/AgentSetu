@@ -75,3 +75,21 @@ In live-authorized builds only, test one or several enabled draft profiles after
 The adapter's own deadline (30 seconds by default; 90 seconds per provider attempt for manual role tests only) now produces an explicit unknown-delivery timeout result rather than silently cancelling the chat or role-test coroutine. A timed-out role attempt is recorded as UNKNOWN; the UI reports that delivery and usage may be unknown. Single-model chat reports the timeout and refreshes its recorded usage. Manual role tests use a 90-second local deadline and corresponding compatible HTTP read/call deadlines; ordinary chat, probes and other factory call sites retain the previous bounds. The Claude SDK transport may have its own deadline. No automatic retry or fallback after unknown delivery is introduced; external coroutine cancellation still propagates. Check the provider's usage before another explicitly approved request. Physical-device retest remains pending.
 
 Manual role attempts also display sanitized known provider diagnostics and distinguish empty, oversized, unexpected tool/search and invalid usage responses from a generic unknown failure. No raw provider error body is shown or logged and the existing unknown-delivery stop policy remains unchanged. A fixture verifies each role's own saved profile, exact role-prefixed prompt, absence of tools/history and observed usage.
+
+Catalog discovery explicitly distinguishes completed Anthropic cursor pages,
+a bounded partial result and providers whose pagination coverage is unknown.
+The displayed list is a filtered set of candidates (maximum 500), not proof
+of entitlement, text/vision/tool capability or complete provider inventory.
+A manual exact model ID remains available. The live usage ledger also persists
+a local wall-clock high-water mark before pruning settled history; admission
+stops on clock rollback rather than resetting the local daily limit. This is
+not trusted provider billing or a tamper-resistant clock; existing records
+without a watermark migrate from the newest retained timestamp.
+
+For observed-only Chat Completions routes, owner-saved profile switches control
+whether to send `reasoning_effort` (default omitted) and request streamed usage
+(default on). They apply on the first request and do not cause compatibility
+retries. Fixed capped routes cannot disable those required usage parameters;
+missing/uncertain usage continues to stop automation. OpenAI, ChatGPT and
+Claude use their separate native contracts. This is an explicit configuration
+policy, not proof that any provider accepts a parameter or supports a model.

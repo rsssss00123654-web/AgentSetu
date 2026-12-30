@@ -2,23 +2,15 @@ name: Phase 1 offline preview
 
 on:
   pull_request:
-    paths:
-      - 'vendor/openphoneuse/**'
-      - 'LICENSE'
-      - 'THIRD_PARTY_NOTICES'
-      - 'phase1/**'
-      - 'scripts/phase1/**'
-      - 'scripts/phase4/**'
-      - 'scripts/phase0/dependency_inventory.init.gradle'
-      - 'docs/audit/evidence/**'
-      - '.github/workflows/phase1-offline.yml'
+  push:
+    branches: ['main']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: phase1-${{ github.ref }}
+  group: phase1-${{ github.event_name == 'push' && github.sha || github.ref }}
   # Keep an in-flight build as evidence; GitHub can coalesce queued revisions.
   cancel-in-progress: false
 
@@ -56,9 +48,9 @@ jobs:
       - name: Resolve pinned Gradle plugins (bounded retry)
         working-directory: baseline
         run: bash "$GITHUB_WORKSPACE/scripts/phase1/gradle_plugin_preflight.sh"
-      - name: Build and test
+      - name: Build unsigned debug candidate and test
         working-directory: baseline
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug -PagentsetuUnsignedDebug=true --console=plain
       - name: Verify merged component and permission allowlist
         run: |
           python3 scripts/phase1/check_manifest.py baseline/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
@@ -76,7 +68,7 @@ jobs:
           set -o pipefail
           python3 scripts/phase1/test_summary.py baseline/app/build/test-results/testDebugUnitTest | tee -a "$GITHUB_STEP_SUMMARY"
           shopt -s nullglob
-          apks=(baseline/app/build/outputs/apk/debug/*.apk)
+          apks=(baseline/app/build/outputs/apk/debug/*-unsigned.apk)
           test "${#apks[@]}" -eq 1
           python3 scripts/phase4/release_checks.py apk "${apks[0]}" "$GITHUB_SHA" | tee release-evidence/apk.json
           sha256sum "${apks[0]}" | tee -a "$GITHUB_STEP_SUMMARY"

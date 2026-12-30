@@ -14,7 +14,7 @@ internal object ProviderRouteSimulation {
         val routes = listOf(settings.planner, settings.reviewer) + listOf(settings.developer).filter { it.profileIds.isNotEmpty() }
         require(routes.all { it.profileIds.isNotEmpty() }) { "Configure both routes" }
         val allowed = routes.flatMap { it.profileIds }.toSet()
-        val safe = settings.copy(keys = emptyMap())
+        val safe = settings.withoutKeys()
         val plannerFirst = safe.planner.profileIds.first()
         val reviewerFirst = safe.reviewer.profileIds.first()
         val scope = ProjectScope("fixture/repository", "fixture", "Synthetic route test")

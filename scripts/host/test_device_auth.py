@@ -1,5 +1,8 @@
 import json
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from device_auth import DeviceSessionAuth, LocalProof, canonical
 
@@ -42,6 +45,76 @@ class DeviceAuthTest(unittest.TestCase):
         renewed = self.pair()
         self.assertNotEqual(token, renewed)
         self.assertIsNotNone(self.exchange(self.first, renewed, "/v1/status"))
+
+    def test_restart_keeps_public_key_pin_and_forgets_session_token(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pin = Path(folder) / "peer.der"
+            self.auth = DeviceSessionAuth("a" * 43, pin_path=pin)
+            old_token = self.pair()
+            fingerprint = self.auth.fingerprint()
+            self.assertEqual(pin.stat().st_mode & 0o777, 0o600)
+            self.auth = DeviceSessionAuth("b" * 43, pin_path=pin)
+            self.assertEqual(self.auth.fingerprint(), fingerprint)
+            self.assertIsNone(self.exchange(self.first, old_token, "/v1/status"))
+            other = json.dumps({"publicKey": self.second.public}).encode()
+            self.assertIsNone(self.exchange(self.second, "b" * 43, "/v1/session", other, "POST"))
+            same = json.dumps({"publicKey": self.first.public}).encode()
+            self.assertIsNotNone(self.exchange(self.first, "b" * 43, "/v1/session", same, "POST"))
+            with self.assertRaisesRegex(ValueError, "fingerprint"):
+                DeviceSessionAuth("b" * 43, pin_path=pin, clear_fingerprint="0" * 64)
+            self.assertTrue(pin.exists())
+            self.auth = DeviceSessionAuth("c" * 43, pin_path=pin, clear_fingerprint=fingerprint)
+            self.assertIsNotNone(self.exchange(self.second, "c" * 43, "/v1/session", other, "POST"))
+            self.assertNotEqual(self.auth.fingerprint(), fingerprint)
+
+    def test_enrollment_audit_records_only_authorized_lifecycle_intents(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pin = Path(folder) / "peer.der"
+            self.auth = DeviceSessionAuth("a" * 43, pin_path=pin)
+            token = self.pair()
+            fingerprint = self.auth.fingerprint()
+            self.assertIsNone(self.exchange(self.second, token, "/v1/session-renew", b"{}", "POST"))
+            fresh = self.exchange(self.first, token, "/v1/session-renew", b"{}", "POST")["token"]
+            self.assertEqual(self.exchange(self.first, fresh, "/v1/session-revoke", b"{}", "POST"), {"revoked": True})
+            self.pair()
+            self.auth = DeviceSessionAuth("a" * 43, pin_path=pin, clear_fingerprint=fingerprint)
+            events = self.auth.audit.read()
+            self.assertEqual([event["operation"] for event in events], ["enroll", "renew", "revoke", "recover", "clear"])
+            self.assertTrue(all(event["publicKeySha256"] == fingerprint for event in events))
+            raw = self.auth.audit.path.read_text()
+            for sensitive in (token, fresh, self.first.public, "a" * 43):
+                self.assertNotIn(sensitive, raw)
+            self.assertFalse(pin.exists())
+
+    def test_audit_failure_blocks_pair_and_renew_but_still_revokes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pin = Path(folder) / "peer.der"
+            self.auth = DeviceSessionAuth("a" * 43, pin_path=pin)
+            with patch.object(self.auth.audit, "record", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    self.pair()
+            self.assertFalse(pin.exists())
+            token = self.pair()
+            with patch.object(self.auth.audit, "record", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    self.exchange(self.first, token, "/v1/session-renew", b"{}", "POST")
+                self.assertTrue(self.auth.token_valid("Bearer " + token))
+                with self.assertRaises(OSError):
+                    self.exchange(self.first, token, "/v1/session-revoke", b"{}", "POST")
+                self.assertFalse(self.auth.token_valid("Bearer " + token))
+            self.assertTrue(pin.exists())
+
+    def test_corrupt_or_unsafe_enrollment_fails_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pin = Path(folder) / "peer.der"
+            pin.write_bytes(b"invalid")
+            pin.chmod(0o600)
+            with self.assertRaises(ValueError):
+                DeviceSessionAuth("a" * 43, pin_path=pin)
+            pin.unlink()
+            pin.symlink_to(Path(folder) / "does-not-exist")
+            with self.assertRaises(OSError):
+                DeviceSessionAuth("a" * 43, pin_path=pin)
 
     def test_expiry_allows_same_device_recovery_only(self):
         now = [0.0]
