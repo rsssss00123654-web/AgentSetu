@@ -288,7 +288,7 @@ class Host:
         # CLI sandbox still excludes them from the agent's writable roots.
         with tempfile.TemporaryDirectory(prefix="scoped-cli-", dir=self.state_dir) as raw:
             scratch = Path(raw)
-            command = wrapped_command(self.workspace, allowed_paths, [self.codex_home, scratch], command)
+            command = wrapped_command(self.workspace, allowed_paths, [self.codex_home, scratch], command, bounded_runtime=scratch)
             return self.runner(command, self.workspace, {**self.env, "TMPDIR": str(scratch)},
                                timeout, self.stop.is_set, prompt)
 

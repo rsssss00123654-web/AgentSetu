@@ -47,20 +47,20 @@ class WorkspaceBudget:
 
     def measure(self):
         total = entries = 0
-        pending = list(self.roots)
-        while pending:
-            parent = pending.pop()
-            with os.scandir(parent) as children:
-                for child in children:
+        # fwalk uses directory descriptors and does not follow swapped symlinks.
+        def fail(error):
+            raise error
+        for root in self.roots:
+            require(root.resolve(strict=True) == root and root.is_dir())
+            for _, dirs, names, fd in os.fwalk(root, follow_symlinks=False, onerror=fail):
+                for name in dirs + names:
                     entries += 1
                     require(entries <= MAX_TEST_TREE_ENTRIES)
                     try:
-                        info = child.stat(follow_symlinks=False)
+                        info = os.stat(name, dir_fd=fd, follow_symlinks=False)
                     except FileNotFoundError:
                         continue  # Concurrent temporary-file cleanup.
                     total += max(info.st_size, getattr(info, "st_blocks", 0) * 512)
-                    if stat.S_ISDIR(info.st_mode):
-                        pending.append(Path(child.path))
         return total, entries
 
     def check(self):
@@ -411,7 +411,7 @@ def main(argv):
         scope_notice = "\nOwner-approved file or directory paths: " + json.dumps(allowed) + "."
         with tempfile.TemporaryDirectory(prefix="developer-runtime-", dir=ROOT) as scratch:
             env = dict(os.environ, CODEX_HOME=str(codex_home), TMPDIR=scratch)
-            budget = WorkspaceBudget((work, Path(scratch)))
+            budget = WorkspaceBudget((work, codex_home, Path(scratch)))
             scoped = native.developer(allowed, [codex_home, Path(scratch)], command + ["-"])
             record_intent(ROOT / "relay-intents-v2", nonce, run_id, ROOT / "relay-results-v2")
             code, output = run(scoped, work, 150, (prompt + scope_notice).encode(), env=env,

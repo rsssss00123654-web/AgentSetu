@@ -132,7 +132,7 @@ class AdvancedReuseTest {
         val pending = checkNotNull(shared.reserve("pending", listOf("b"), 4, 100))
         assertThrows(IllegalStateException::class.java) { shared.reconcile(pending.tickets.single(), 1) }
         val entry = shared.unresolvedUsage().single()
-        shared.reconcile(entry.ticket, 37)
+        shared.reconcile(entry.ticket, 37, "a".repeat(64))
         val reopened = ProviderUsageJournal.live(root)
         assertEquals(37L, reopened.summary().getValue("a").observedTokens)
         assertEquals(37L, reopened.summary().getValue("a").ownerEnteredTokens)
@@ -169,7 +169,7 @@ class AdvancedReuseTest {
         val reopened = ProviderUsageJournal.live(root)
         assertEquals(1, reopened.unresolvedUsage().size)
         assertThrows(IllegalStateException::class.java) { reopened.reconcile(active.tickets.single(), 0) }
-        reopened.reconcile(orphan.tickets.single(), 37)
+        reopened.reconcile(orphan.tickets.single(), 37, "b".repeat(64))
         assertThrows(IllegalStateException::class.java) { live.reconcile(orphan.tickets.single(), 50) }
         assertEquals(37L, live.summary().getValue("a").observedTokens)
     }
@@ -239,7 +239,7 @@ class AdvancedReuseTest {
         assertNotNull(live.reserve("separate", listOf(separate.id), 4, 100, now))
         live.finish(first, listOf(ProviderAttempt<String>(original.id, ProviderAttemptState.UNKNOWN)))
         assertNull(live.reserve("second", listOf(replacement.id), 4, 100, now))
-        live.reconcile(first.tickets.single(), 13)
+        live.reconcile(first.tickets.single(), 13, "c".repeat(64))
         assertNotNull(live.reserve("second", listOf(replacement.id), 4, 100, now))
     }
 
@@ -249,8 +249,34 @@ class AdvancedReuseTest {
         live.finish(pending, listOf(ProviderAttempt<String>("deleted", ProviderAttemptState.UNKNOWN)))
         val scope = mapOf("new" to "a".repeat(64))
         assertNull(live.reserve("next", listOf("new"), 4, 100, scope))
-        live.reconcile(pending.tickets.single(), 1)
+        live.reconcile(pending.tickets.single(), 1, "d".repeat(64))
         assertNotNull(live.reserve("next", listOf("new"), 4, 100, scope))
+    }
+
+    @Test fun liveBillingRequiresAnExactDistinctEvidenceDigest() {
+        val j = ProviderUsageJournal.live(tmp.newFolder()) { 86_400_000L }
+        val a = checkNotNull(j.reserve("first", listOf("a"), 4, 100))
+        val b = checkNotNull(j.reserve("second", listOf("b"), 4, 100))
+        j.markUnknown(a); j.markUnknown(b)
+        assertThrows(IllegalArgumentException::class.java) { j.reconcile(a.tickets.single(), 0) }
+        j.reconcile(a.tickets.single(), 0, "a".repeat(64))
+        assertThrows(IllegalArgumentException::class.java) { j.reconcile(b.tickets.single(), 0, "a".repeat(64)) }
+        assertEquals(b.tickets.single(), j.unresolvedUsage().single().ticket)
+        j.reconcile(b.tickets.single(), 2, "b".repeat(64))
+        assertTrue(j.unresolvedUsage().isEmpty())
+    }
+
+    @Test fun providerLimitSurvivesNewRunAndProfileForCurrentUtcDay() {
+        val day = 86_400_000L
+        var now = day
+        val j = ProviderUsageJournal.live(tmp.newFolder()) { now }
+        val scope = mapOf("a" to "a".repeat(64), "b" to "a".repeat(64), "c" to "c".repeat(64))
+        val a = checkNotNull(j.reserve("first", listOf("a"), 4, 100, scope))
+        j.finish(a, listOf(ProviderAttempt<String>("a", ProviderAttemptState.LIMIT_REACHED)))
+        assertNull(j.reserve("new-run", listOf("b"), 4, 100, scope))
+        assertNotNull(j.reserve("other", listOf("c"), 4, 100, scope))
+        now += day
+        assertNotNull(j.reserve("next-day", listOf("b"), 4, 100, scope))
     }
 
     @Test fun journalRejectsDuplicateFinishAndWrongIdentity() {

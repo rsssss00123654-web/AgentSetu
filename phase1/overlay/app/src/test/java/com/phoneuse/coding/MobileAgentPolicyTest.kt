@@ -74,6 +74,19 @@ class MobileAgentPolicyTest {
         assertTrue(prompt.contains("2 [click ] भेजें"))
         assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.COPY, 3), changed, setOf(app), null))
     }
+    @Test fun rawCredentialLikeValuesAndUntrustedPreviousResultAreRefused() {
+        val concealed = view.copy(nodes = listOf(view.nodes[0].copy(rawText = "ghp_" + "a".repeat(32))))
+        assertFalse(MobileAgentPolicy.validate(PhoneStep(PhoneAction.CLICK, 0), concealed, setOf(app), null))
+        assertThrows(IllegalArgumentException::class.java) {
+            MobileAgentPolicy.prompt("Continue", concealed, setOf(app), false, "none")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            MobileAgentPolicy.prompt("Continue", view, setOf(app), false, "arbitrary private text")
+        }
+        assertTrue(MobileAgentPolicy.prompt("Continue", view, setOf(app), false,
+            "CLICK dispatched; outcome not independently verified").contains("CLICK dispatched"))
+        assertTrue(MobileAgentPolicy.sensitive("sk-" + "a".repeat(32)))
+    }
     @Test fun changedOrSensitiveScreenNotEquivalent() {
         val changed = view.copy(window=4)
         assertNotEquals(view, changed)

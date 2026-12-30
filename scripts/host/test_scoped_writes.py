@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import subprocess
 import unittest
-from scoped_writes import FILE_RIGHTS, DIR_RIGHTS, abi, preflight, validated_roots, wrapped_command
+from scoped_writes import FILE_RIGHTS, DIR_RIGHTS, abi, preflight, validated_roots, wrapped_command, metadata_mount_command, RUNTIME_RIGHTS, RUNTIME_TMP_BYTES
 
 
 class ScopedWritesTest(unittest.TestCase):
@@ -41,6 +41,18 @@ class ScopedWritesTest(unittest.TestCase):
         parts = wrapped_command(self.workspace, ["file"], [self.root / "runtime"], ["/bin/true", "arg with spaces"])
         self.assertEqual(parts[parts.index("--") + 1:], ["/bin/true", "arg with spaces"])
         self.assertEqual(parts[parts.index("--allow") + 1], "file")
+
+    def test_dedicated_scratch_is_tmpfs_not_persistent_bind(self):
+        scratch = self.root / "scratch"; scratch.mkdir()
+        runtime = self.root / "runtime"; runtime.mkdir()
+        bwrap = self.root / "bwrap"; bwrap.touch(); bwrap.chmod(0o700)
+        rules = validated_roots(self.workspace, ["file"]) + [(runtime, RUNTIME_RIGHTS), (scratch, RUNTIME_RIGHTS)]
+        command = metadata_mount_command(bwrap, self.workspace, rules, ["/bin/true"], scratch)
+        index = command.index("--size")
+        self.assertEqual(command[index:index+4], ["--size", str(RUNTIME_TMP_BYTES), "--tmpfs", str(scratch)])
+        self.assertNotIn(["--bind", str(scratch), str(scratch)], [command[i:i+3] for i in range(len(command))])
+        wrapper = wrapped_command(self.workspace, ["file"], [runtime, scratch], ["/bin/true"], bwrap=bwrap, bounded_runtime=scratch)
+        self.assertEqual(wrapper[wrapper.index("--bounded-runtime")+1], str(scratch))
 
     def test_native_landlock_probe_when_kernel_supports_it(self):
         if os.environ.get("AGENTSETU_ISOLATED_CANDIDATE") == "1":

@@ -137,6 +137,14 @@ class TermuxResourceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "relay guard"):
                 budget.check()
 
+    def test_workspace_measure_does_not_follow_outside_symlink(self):
+        with tempfile.TemporaryDirectory() as outside:
+            target = Path(outside) / "large"
+            target.write_bytes(b"x" * 128_000)
+            (self.work / "link").symlink_to(outside, target_is_directory=True)
+            budget = termux_relay.WorkspaceBudget((self.work,))
+            self.assertLess(budget.before_bytes, 128_000)
+
     def test_test_child_per_file_write_limit(self):
         target = self.work / "large"
         code, _ = termux_relay.run([sys.executable, "-c", "with open('large','wb') as f: f.write(b'x'*4096)"],

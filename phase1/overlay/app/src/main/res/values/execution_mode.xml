@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_execution_back">Back</string>
+    <string name="agentsetu_execution_title">Execution mode</string>
+    <string name="agentsetu_execution_description">A VM is optional. Choose an available route below. AI advice alone cannot execute or test code.</string>
+    <string name="agentsetu_execution_direct">Direct AI API / Chat</string>
+    <string name="agentsetu_execution_direct_description">No coding host required. Use configured AI models for planning, draft code and review advice.</string>
+    <string name="agentsetu_execution_chat">Open AI chat</string>
+    <string name="agentsetu_execution_advisory">Automatic advisory loop</string>
+    <string name="agentsetu_execution_enable_live">Enable live AI for this session on the home screen first.</string>
+    <string name="agentsetu_execution_host">Codex execution host</string>
+    <string name="agentsetu_execution_host_description">Use a trusted HTTPS host on a compatible computer or VM. Supports actual Git changes and configured tests; live verification remains pending.</string>
+    <string name="agentsetu_execution_connect">Connect to host</string>
+    <string name="agentsetu_execution_termux">Mobile relay / Termux</string>
+    <string name="agentsetu_execution_termux_description">Experimental Mobile Agent route. Termux execution needs separate setup and consent.</string>
+    <string name="agentsetu_execution_mobile">Open Mobile Agent</string>
+    <string name="agentsetu_execution_core_disclosure">Local Termux relay is not available in this reduced-permission build.</string>
+    <string name="agentsetu_execution_actions">GitHub Actions</string>
+    <string name="agentsetu_execution_actions_description">Dispatch an owner-configured workflow on GitHub’s runner, verify its run ID and cancel if needed. No personal VM.</string>
+    <string name="agentsetu_execution_open_actions">Open GitHub Actions runner</string>
+    <string name="agentsetu_execution_smart">Smart selection</string>
+    <string name="agentsetu_execution_smart_description">Recommend an available route without sending a request. Every actual destination still needs separate approval.</string>
+    <string name="agentsetu_execution_coding">Run real code/test workflow</string>
+    <string name="agentsetu_execution_draft">Plan and review draft only</string>
+    <string name="agentsetu_execution_recommended">Recommended: %1$s</string>
+    <string name="agentsetu_execution_choose">Enable AI or choose an explicitly configured runner</string>
+    <string name="agentsetu_execution_route_actions">GitHub Actions setup</string>
+    <string name="agentsetu_execution_route_host">Codex host setup</string>
+    <string name="agentsetu_execution_route_termux">Mobile Agent / Termux setup</string>
+    <string name="agentsetu_execution_route_advisory">Direct advisory loop</string>
+    <string name="agentsetu_execution_open_recommended">Open recommended setup</string>
+    <string name="agentsetu_execution_cloud_description">Codex Cloud: no verified direct Android task API. Open the official interface and submit the goal yourself. Never automatically reroute an in-flight or uncertain job.</string>
+    <string name="agentsetu_execution_cloud_manual">Open chatgpt.com/codex manually.</string>
+    <string name="agentsetu_execution_cloud">Open Codex Cloud</string>
+    <string name="agentsetu_execution_storage_measure">Measure this app’s storage locally</string>
+    <string name="agentsetu_execution_storage_result">Android-reported bytes: app %1$d · data %2$d · cache %3$d. Do not sum data and cache.</string>
+    <string name="agentsetu_execution_storage_unavailable">Android storage measurement unavailable.</string>
+</resources>

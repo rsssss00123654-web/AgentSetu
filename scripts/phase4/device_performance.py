@@ -62,6 +62,44 @@ def report(variant, source, observed, apk_bytes, samples, metadata):
             "limitations": "Owner-operated force-stop/start samples, 2s memory delay; no device serial, total installed data, energy, live-provider or dependency reachability verification."}
 
 
+METRICS = ("TotalTimeMs", "WaitTimeMs", "pssKiB")
+
+
+def comparable_baseline(baseline, variant, observed):
+    require(isinstance(baseline, dict) and baseline.get("schema") == 1
+            and baseline.get("variant") == variant, "Wrong performance baseline variant")
+    require(re.fullmatch(r"[a-f0-9]{40}", baseline.get("sourceCommit", "")) is not None,
+            "Invalid baseline source")
+    device = baseline.get("device", {})
+    require(isinstance(device, dict) and device.get("installedApkMatches") is True
+            and re.fullmatch(r"[a-f0-9]{64}", device.get("apkSha256", "")) is not None,
+            "Baseline installed APK identity missing")
+    for key in ("package", "sdk", "abi", "certificateSha256"):
+        require(key in observed and device.get(key) == observed[key], "Incompatible baseline device or signer")
+    samples = baseline.get("samples")
+    require(isinstance(samples, list) and len(samples) == SAMPLES and all(isinstance(row, dict) for row in samples),
+            "Incomplete baseline samples")
+    for sample in samples:
+        for key in METRICS:
+            value = sample.get(key)
+            require(type(value) is int and (0 <= value <= 60_000 if key != "pssKiB" else 0 < value < 16 * 1024 * 1024),
+                    "Invalid baseline metric")
+    medians = {key: median(sample[key] for sample in samples) for key in METRICS}
+    require(baseline.get("median") == medians, "Baseline medians do not match samples")
+    size = baseline.get("apkFileBytes")
+    require(type(size) is int and 0 < size <= 100 * 1024 * 1024, "Invalid baseline APK size")
+    return medians
+
+
+def compare_records(current, baseline):
+    old = comparable_baseline(baseline, current["variant"], current["device"])
+    return {"baselineSource": baseline["sourceCommit"], "baselineApkSha256": baseline["device"]["apkSha256"],
+            "medianDelta": {key: current["median"][key] - old[key] for key in METRICS},
+            "apkFileDeltaBytes": current["apkFileBytes"] - baseline["apkFileBytes"],
+            "ownerConfirmedSameDeviceAndConditions": True,
+            "limitations": "Comparable device/signer fields and owner assertion, not automatic proof of identical hardware or test conditions. Deltas are measurements, not release clearance."}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--owner-authorized-disposable-device", required=True, metavar="ADB_SERIAL")
@@ -73,6 +111,8 @@ def main():
     p.add_argument("--build-info", type=Path, required=True)
     p.add_argument("--checksums", type=Path, required=True)
     p.add_argument("--record", type=Path, required=True)
+    p.add_argument("--baseline-record", type=Path)
+    p.add_argument("--confirm-same-device-baseline", action="store_true")
     a = p.parse_args()
     try:
         require(re.fullmatch(r"[0-9a-f]{40}", a.source_commit) is not None, "Invalid source commit")
@@ -82,8 +122,18 @@ def main():
         require(not a.record.exists() and not a.record.is_symlink(), "Choose new record path")
         observed = inspect_device(a.owner_authorized_disposable_device, a.apk, cert, a.variant)
         metadata = verify_artifact_metadata(a.build_info, a.checksums, a.variant, a.source_commit, observed)
+        require((a.baseline_record is not None) == a.confirm_same_device_baseline,
+                "Baseline comparison requires explicit same-device and conditions confirmation")
+        baseline = None
+        if a.baseline_record is not None:
+            require(a.baseline_record.is_file() and not a.baseline_record.is_symlink()
+                    and 0 < a.baseline_record.stat().st_size <= 65_536, "Invalid performance baseline file")
+            baseline = json.loads(a.baseline_record.read_text(encoding="utf-8"))
+            comparable_baseline(baseline, a.variant, observed)
         samples = measure(a.owner_authorized_disposable_device, a.variant)
         evidence = report(a.variant, a.source_commit, observed, a.apk.stat().st_size, samples, metadata)
+        if baseline is not None:
+            evidence["baselineComparison"] = compare_records(evidence, baseline)
         with a.record.open("x", encoding="utf-8") as stream:
             json.dump(evidence, stream, indent=2, sort_keys=True)
             stream.write("\n")

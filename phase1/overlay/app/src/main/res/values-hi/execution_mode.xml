@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_execution_back">वापस</string>
+    <string name="agentsetu_execution_title">कार्यान्वयन मोड</string>
+    <string name="agentsetu_execution_description">VM वैकल्पिक है। नीचे उपलब्ध मार्ग चुनें। केवल AI सलाह कोड चला या जाँच नहीं सकती।</string>
+    <string name="agentsetu_execution_direct">सीधा AI API / चैट</string>
+    <string name="agentsetu_execution_direct_description">Coding host आवश्यक नहीं। योजना, प्रारूप कोड और समीक्षा की सलाह के लिए कॉन्फ़िगर किए गए AI मॉडल उपयोग करें।</string>
+    <string name="agentsetu_execution_chat">AI चैट खोलें</string>
+    <string name="agentsetu_execution_advisory">स्वचालित सलाह चक्र</string>
+    <string name="agentsetu_execution_enable_live">पहले होम स्क्रीन पर इस सत्र के लिए लाइव AI सक्रिय करें।</string>
+    <string name="agentsetu_execution_host">Codex कार्यान्वयन होस्ट</string>
+    <string name="agentsetu_execution_host_description">संगत कंप्यूटर या VM पर विश्वसनीय HTTPS होस्ट उपयोग करें। वास्तविक Git बदलाव और निर्धारित परीक्षण समर्थित हैं; लाइव सत्यापन बाकी है।</string>
+    <string name="agentsetu_execution_connect">होस्ट से कनेक्ट करें</string>
+    <string name="agentsetu_execution_termux">मोबाइल रिले / Termux</string>
+    <string name="agentsetu_execution_termux_description">प्रयोगात्मक Mobile Agent मार्ग। Termux कार्यान्वयन के लिए अलग सेटअप और सहमति चाहिए।</string>
+    <string name="agentsetu_execution_mobile">Mobile Agent खोलें</string>
+    <string name="agentsetu_execution_core_disclosure">इस कम-अनुमति वाले बिल्ड में स्थानीय Termux रिले उपलब्ध नहीं है।</string>
+    <string name="agentsetu_execution_actions">GitHub Actions रनर</string>
+    <string name="agentsetu_execution_actions_description">GitHub रनर पर मालिक द्वारा कॉन्फ़िगर किया गया workflow भेजें, run ID जाँचें और आवश्यकता पर रद्द करें। निजी VM नहीं चाहिए।</string>
+    <string name="agentsetu_execution_open_actions">GitHub Actions रनर खोलें</string>
+    <string name="agentsetu_execution_smart">स्मार्ट चयन</string>
+    <string name="agentsetu_execution_smart_description">बिना request भेजे उपलब्ध मार्ग सुझाएँ। प्रत्येक वास्तविक गंतव्य के लिए अलग अनुमोदन आवश्यक है।</string>
+    <string name="agentsetu_execution_coding">वास्तविक कोड और परीक्षण चलाएँ</string>
+    <string name="agentsetu_execution_draft">केवल योजना और प्रारूप की समीक्षा</string>
+    <string name="agentsetu_execution_recommended">अनुशंसित: %1$s</string>
+    <string name="agentsetu_execution_choose">AI सक्रिय करें या स्पष्ट रूप से कॉन्फ़िगर किया गया रनर चुनें</string>
+    <string name="agentsetu_execution_route_actions">GitHub Actions सेटअप</string>
+    <string name="agentsetu_execution_route_host">Codex होस्ट सेटअप</string>
+    <string name="agentsetu_execution_route_termux">Mobile Agent / Termux सेटअप</string>
+    <string name="agentsetu_execution_route_advisory">सीधा सलाह चक्र</string>
+    <string name="agentsetu_execution_open_recommended">अनुशंसित सेटअप खोलें</string>
+    <string name="agentsetu_execution_cloud_description">Codex Cloud: सत्यापित सीधा Android task API उपलब्ध नहीं। आधिकारिक इंटरफ़ेस खोलकर स्वयं लक्ष्य भेजें। चल रहे या अनिश्चित काम को स्वतः दूसरे मार्ग पर न भेजें।</string>
+    <string name="agentsetu_execution_cloud_manual">chatgpt.com/codex स्वयं खोलें।</string>
+    <string name="agentsetu_execution_cloud">Codex Cloud खोलें</string>
+    <string name="agentsetu_execution_storage_measure">इस ऐप का स्टोरेज स्थानीय रूप से मापें</string>
+    <string name="agentsetu_execution_storage_result">Android द्वारा बताए गए बाइट: ऐप %1$d · डेटा %2$d · कैश %3$d। डेटा और कैश को जोड़ें नहीं।</string>
+    <string name="agentsetu_execution_storage_unavailable">Android स्टोरेज माप उपलब्ध नहीं है।</string>
+</resources>

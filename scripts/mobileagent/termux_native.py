@@ -116,7 +116,7 @@ print('AGENTSETU_TERMUX_NATIVE_READY')
     def developer(self, approved, runtime, command):
         from scoped_writes import validated_roots, wrapped_command
         validated_roots(self.work, approved)
-        return wrapped_command(self.work, approved, runtime, command, bwrap=self.bwrap)
+        return wrapped_command(self.work, approved, runtime, command, bwrap=self.bwrap, bounded_runtime=runtime[-1])
 
     def preflight_developer(self):
         from scoped_writes import preflight

@@ -58,8 +58,16 @@ def read_metadata(path):
 def install(metadata, reviewed_artifacts, build):
     raw, records = read_metadata(metadata)
     manifest = read_manifest(reviewed_artifacts)
-    for (_, group, module, version, filename), (_, digest) in manifest.items():
-        if records.get((group,module,version,filename)) != digest:
+    metadata_coordinates = {key[:3] for key in records if key[-1].endswith((".pom", ".module"))}
+    reviewed = {}
+    for (_, group, module, version, filename), (size, digest) in manifest.items():
+        identity = (group, module, version, filename)
+        if identity in reviewed and reviewed[identity] != (size, digest):
+            raise ValueError("Inconsistent reviewed artifact across configurations")
+        reviewed[identity] = (size, digest)
+        if identity[:3] not in metadata_coordinates:
+            raise ValueError("Reviewed component lacks an exact POM or module metadata checksum")
+        if records.get(identity) != digest:
             raise ValueError("Reviewed binary checksum does not match Gradle verification metadata")
     target = build / "gradle/verification-metadata.xml"
     if build.is_symlink() or not build.is_dir() or not target.parent.is_dir() or target.parent.is_symlink():

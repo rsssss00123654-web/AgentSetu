@@ -36,10 +36,13 @@ def launch_coordinates(tree, package, label=MAIN_BUTTON):
     return (left + right) // 2, (top + bottom) // 2
 
 
-def check_execution_route(tree, package):
-    if len(matching(tree, package, "Execution mode")) != 1:
+def check_execution_route(tree, package, locale="en"):
+    labels = execution_labels(locale)
+    if tree.tag != "hierarchy" or any(node.get("password") == "true" for node in tree.iter("node")):
+        raise ValueError("Expected a non-sensitive synthetic UI tree")
+    if len(matching(tree, package, labels["title"])) != 1:
         raise ValueError("Execution screen did not open")
-    links = matching(tree, package, CHAT_BUTTON)
+    links = matching(tree, package, labels["chat"])
     if len(links) != 1:
         raise ValueError("Expected one live chat entry")
     parents = {child: parent for parent in tree.iter() for child in parent}
@@ -48,8 +51,10 @@ def check_execution_route(tree, package):
         node = parents.get(node)
     if node is None:
         raise ValueError("Live chat must require explicit activation")
-    advisory = matching(tree, package, "Automatic advisory loop")
-    mobile = matching(tree, package, "Open Mobile Agent")
+    advisory = matching(tree, package, labels["advisory"])
+    mobile = matching(tree, package, labels["mobile"])
+    if len(advisory) > 1 or len(mobile) > 1:
+        raise ValueError("Ambiguous live route")
     for node in advisory + mobile:
         if node.get("enabled") != "false":
             parent = parents.get(node)
@@ -59,14 +64,28 @@ def check_execution_route(tree, package):
                 raise ValueError("A live advisory or mobile route is enabled before activation")
     stable = package.endswith(".mobileagent")
     if stable:
-        if len(matching(tree, package, TERMUX_TITLE)) != 1:
+        if len(matching(tree, package, labels["termux"])) != 1:
             raise ValueError("Mobile route missing")
-    elif matching(tree, package, TERMUX_TITLE) or len(matching(tree, package, CORE_DISCLOSURE)) != 1:
+    elif mobile or matching(tree, package, labels["termux"]) or len(matching(tree, package, labels["core_disclosure"])) != 1:
         raise ValueError("Unexpected permission route in Core")
 
 
 RELAY_PACKAGE = "io.github.rsssss00123654_web.agentsetu.mobileagent"
 LOCALES = {"en": "values", "hi": "values-hi", "ar": "values-ar", "ko": "values-ko"}
+
+
+def execution_labels(locale):
+    if locale not in LOCALES:
+        raise ValueError("Unsupported observation locale")
+    resources = Path(__file__).resolve().parents[2] / "phase1/overlay/app/src/main/res"
+    tree = ET.parse(resources / LOCALES[locale] / "execution_mode.xml")
+    labels = {}
+    for key in ("title", "chat", "advisory", "mobile", "termux", "core_disclosure"):
+        node = tree.find(f"./string[@name='agentsetu_execution_{key}']")
+        if node is None or not node.text:
+            raise ValueError("Missing reviewed execution label")
+        labels[key] = node.text
+    return labels
 
 
 def relay_labels(locale):
@@ -135,7 +154,7 @@ def main():
         check_blocked_relay(tree, args.package, args.locale)
         print("Blocked start and enabled visible STOP observed in supplied UI tree; no action performed")
     else:
-        check_execution_route(tree, args.package)
+        check_execution_route(tree, args.package, args.locale)
         print("Execution navigation and live activation boundary observed")
 
 

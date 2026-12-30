@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
+import xml.etree.ElementTree as ET
 
 PACKAGES = {
     "mobileagent": "io.github.rsssss00123654_web.agentsetu.mobileagent",
@@ -113,7 +115,17 @@ def verify_artifact_metadata(build_info, checksums, variant, source, observed):
     }
 
 
-def record(variant, source, observed, answers, artifact_metadata=None):
+def relay_observation(path, locale, variant):
+    require(variant == "mobileagent", "Relay observation is only applicable to Mobile Agent")
+    # Import reviewed local observer only; never retain the raw owner-supplied UI tree.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+    from check_execution_ui import read_tree, check_blocked_relay
+    check_blocked_relay(read_tree(path), PACKAGES[variant], locale)
+    return {"source": "OWNER_SUPPLIED_CLEAN_UI_TREE", "locale": locale,
+            "blockedStart": True, "visibleEnabledStop": True}
+
+
+def record(variant, source, observed, answers, artifact_metadata=None, relay_ui=None):
     required = CHECKS["common"] + CHECKS[variant]
     require(set(answers) == set(required) and set(answers.values()) <= {"PASS", "FAIL", "NOT_RUN"},
             "Acceptance answers incomplete")
@@ -125,12 +137,23 @@ def record(variant, source, observed, answers, artifact_metadata=None):
                        and bool(re.fullmatch(r"[0-9a-f]{64}", observed["apkSha256"]))
                        and isinstance(observed.get("certificateSha256"), str)
                        and bool(re.fullmatch(r"[0-9a-f]{64}", observed["certificateSha256"])))
-    return {"schema": 3, "variant": variant, "sourceCommitOwnerSupplied": source,
+    metadata_verified = (isinstance(artifact_metadata, dict)
+                         and artifact_metadata.get("sourceCommit") == source
+                         and artifact_metadata.get("apkSha256") == observed.get("apkSha256")
+                         and all(isinstance(artifact_metadata.get(key), str) and
+                                 re.fullmatch(r"[a-f0-9]{64}", artifact_metadata[key])
+                                 for key in ("buildInfoSha256", "checksumsSha256")))
+    relay_verified = variant == "core" or (isinstance(relay_ui, dict)
+                         and relay_ui.get("source") == "OWNER_SUPPLIED_CLEAN_UI_TREE"
+                         and relay_ui.get("locale") in ("en", "hi", "ar", "ko")
+                         and relay_ui.get("blockedStart") is True and relay_ui.get("visibleEnabledStop") is True)
+    return {"schema": 4, "variant": variant, "sourceCommitOwnerSupplied": source,
             "recordedAt": datetime.now(timezone.utc).isoformat(),
             "observedDeviceChecks": observed,
             "ownerAttestations": answers,
             "suppliedCiArtifactMetadata": artifact_metadata,
-            "acceptance": "OWNER_ATTESTED_PASS" if device_verified and all(v == "PASS" for v in answers.values()) else "INCOMPLETE",
+            "suppliedRelayUiObservation": relay_ui,
+            "acceptance": "OWNER_ATTESTED_PASS" if device_verified and metadata_verified and relay_verified and all(v == "PASS" for v in answers.values()) else "INCOMPLETE",
             "limitations": "Owner attestation is not independent provider/security clearance or cryptographic source provenance."}
 
 
@@ -144,6 +167,8 @@ def main():
     parser.add_argument("--build-info", type=Path, help="BUILD.txt from the trusted signed CI artifact")
     parser.add_argument("--checksums", type=Path, help="SHA256SUMS.txt from the same CI artifact")
     parser.add_argument("--record", type=Path, required=True)
+    parser.add_argument("--blocked-relay-ui-dump", type=Path, help="Owner-prepared non-sensitive UI tree, never retained")
+    parser.add_argument("--relay-ui-locale", choices=("en", "hi", "ar", "ko"))
     args = parser.parse_args()
     try:
         cert = args.cert_sha256.lower()
@@ -156,6 +181,9 @@ def main():
         artifact_metadata = verify_artifact_metadata(
             args.build_info, args.checksums, args.variant, args.source_commit, observed
         ) if args.build_info is not None else None
+        require((args.blocked_relay_ui_dump is None) == (args.relay_ui_locale is None),
+                "Supply both relay observation inputs")
+        relay_ui = relay_observation(args.blocked_relay_ui_dump, args.relay_ui_locale, args.variant) if args.blocked_relay_ui_dump is not None else None
         print("Installed APK checksum and signer verified on ARM64 device. Manually exercise each item now.")
         answers = {}
         for item in CHECKS["common"] + CHECKS[args.variant]:
@@ -164,13 +192,13 @@ def main():
                 if response in ("PASS", "FAIL", "NOT_RUN"):
                     answers[item] = response
                     break
-        evidence = record(args.variant, args.source_commit, observed, answers, artifact_metadata)
+        evidence = record(args.variant, args.source_commit, observed, answers, artifact_metadata, relay_ui)
         with args.record.open("x", encoding="utf-8") as f:
             json.dump(evidence, f, indent=2)
             f.write("\n")
         print("Acceptance:", evidence["acceptance"])
         return 0 if evidence["acceptance"] == "OWNER_ATTESTED_PASS" else 1
-    except (ValueError, OSError, subprocess.SubprocessError, EOFError) as error:
+    except (ValueError, OSError, subprocess.SubprocessError, EOFError, ET.ParseError) as error:
         # Do not reveal subprocess arguments or device serial in evidence/logs.
         print("Acceptance could not be completed:", type(error).__name__)
         return 1

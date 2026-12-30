@@ -2,6 +2,17 @@
 
 Base commit 913b93bef07be763702861e72121bc6fc8a6be74. Audit findings are preliminary and each requires independent verification.
 
+## Latest continuation (2026-12-30)
+
+Exact parent `e9352164d7e451d5f61a8c28b713bf821a6fdd4b` **10/10 CI successful**,
+including both unsigned release builds. New targeted source batch improves
+all ten residual implementation/assurance findings; see the latest section
+of [FINAL_VERIFICATION_REPORT.md](FINAL_VERIFICATION_REPORT.md). Local
+288 passed, one unsupported native syscall skipped. New Android and native
+CI required. Remaining independent trust, external contracts, provider and
+physical acceptance are not treated as completed. AS-42 remains the narrow
+historically verified finding.
+
 ## Latest fresh source and evidence status — 2026-12-30
 
 See [FINAL_VERIFICATION_REPORT.md](FINAL_VERIFICATION_REPORT.md#fresh-as-01as-55-disposition) for the current complete 55-row audit. Latest reviewed code `7cf4f550e3574d37e6da5de42440489b1fef7bba`; subsequent report commit includes the offline blocked-Start/visible-STOP observer. 282 local Python passes, one unsupported native syscall skip; exact-head host/runner/Phase 2/Phase 4 passed at this snapshot. Android and unsigned release CI remain unresolved. Only AS-42 is narrowly historically verified. Earlier status/evidence lines below remain historical; the latest disposition and boundary line for each ID is authoritative. No mock result closes physical or live checks.

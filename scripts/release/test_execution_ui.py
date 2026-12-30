@@ -1,7 +1,7 @@
 import unittest
 import xml.etree.ElementTree as ET
 
-from check_execution_ui import CHAT_BUTTON, CORE_DISCLOSURE, MAIN_BUTTON, TERMUX_TITLE, check_execution_route, launch_coordinates, RELAY_PACKAGE, relay_labels, check_blocked_relay
+from check_execution_ui import CHAT_BUTTON, CORE_DISCLOSURE, MAIN_BUTTON, TERMUX_TITLE, check_execution_route, launch_coordinates, RELAY_PACKAGE, relay_labels, check_blocked_relay, execution_labels
 
 
 class ExecutionUiTests(unittest.TestCase):
@@ -76,3 +76,16 @@ class ExecutionUiTests(unittest.TestCase):
         parent.set("enabled", "true")
         with self.assertRaises(ValueError):
             check_blocked_relay(root, RELAY_PACKAGE, "en")
+
+
+    def test_localized_execution_observation_rejects_core_mobile_entry(self):
+        for locale in ("en", "hi", "ar", "ko"):
+            labels = execution_labels(locale)
+            core = "fixture.core"
+            base = [(labels["title"], "true"), (labels["chat"], "false"),
+                    (labels["advisory"], "false"), (labels["core_disclosure"], "true")]
+            check_execution_route(self.tree(core, base), core, locale)
+            with self.assertRaises(ValueError):
+                check_execution_route(self.tree(core, base + [(labels["mobile"], "false")]), core, locale)
+            with self.assertRaises(ValueError):
+                check_execution_route(self.tree(core, base + [(labels["advisory"], "false")]), core, locale)

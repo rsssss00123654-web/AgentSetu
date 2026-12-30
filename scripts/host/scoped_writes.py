@@ -28,6 +28,7 @@ FILE_RIGHTS = WRITE | TRUNCATE
 DIR_RIGHTS = FILE_RIGHTS | REMOVE_DIR | REMOVE_FILE | MAKE_DIR | MAKE_REG | REFER
 RUNTIME_RIGHTS = DIR_RIGHTS | MAKE_SOCK | MAKE_FIFO | MAKE_SYM
 MAX_ENTRIES = 20_000
+RUNTIME_TMP_BYTES = 128 * 1024 * 1024
 
 
 class Ruleset(ctypes.Structure):
@@ -117,7 +118,7 @@ def apply_scope(rules):
         os.close(fd)
 
 
-def wrapped_command(workspace, approved, runtime, command, bwrap="/usr/bin/bwrap"):
+def wrapped_command(workspace, approved, runtime, command, bwrap="/usr/bin/bwrap", bounded_runtime=None):
     helper = Path(__file__).resolve()
     check(not helper.is_relative_to(workspace), "trusted host helper must be installed outside the workspace")
     args = [sys.executable, "-I", str(helper), "--workspace", str(workspace)]
@@ -125,10 +126,12 @@ def wrapped_command(workspace, approved, runtime, command, bwrap="/usr/bin/bwrap
         args += ["--allow", path]
     for path in runtime:
         args += ["--runtime", str(path)]
+    if bounded_runtime is not None:
+        args += ["--bounded-runtime", str(bounded_runtime)]
     return args + ["--bwrap", str(bwrap), "--", *command]
 
 
-def metadata_mount_command(bwrap, workspace, rules, command):
+def metadata_mount_command(bwrap, workspace, rules, command, bounded_runtime=None):
     """Outer mount confinement; keep network for the trusted API client only."""
     executable = Path(bwrap).resolve(strict=True)
     check(Path(bwrap).is_absolute() and executable.is_file() and os.access(executable, os.X_OK)
@@ -137,7 +140,10 @@ def metadata_mount_command(bwrap, workspace, rules, command):
             "--cap-drop", "ALL", "--die-with-parent", "--new-session",
             "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev"]
     for path, _ in rules:
-        args += ["--bind", str(path), str(path)]
+        if path == bounded_runtime:
+            args += ["--size", str(RUNTIME_TMP_BYTES), "--tmpfs", str(path)]
+        else:
+            args += ["--bind", str(path), str(path)]
     return args + ["--chdir", str(workspace), "--", *command]
 
 
@@ -155,6 +161,11 @@ def denied(change):
     raise SystemExit(2)
 Path('allowed.txt').write_text('ok')
 Path('allowed-dir/new').write_text('ok')
+import os, sys
+scratch = Path(sys.argv[1])
+space = os.statvfs(scratch)
+assert space.f_blocks * space.f_frsize <= 128 * 1024 * 1024
+(scratch / 'inside-only').write_text('fixture')
 denied(lambda: Path('sibling.txt').write_text('bad'))
 denied(lambda: Path('new-sibling').write_text('bad'))
 denied(lambda: truncate('sibling.txt', 0))
@@ -175,7 +186,11 @@ print('SCOPED_WRITES_READY')
         (work / "sibling.txt").write_text("before")
         (work / "allowed-dir").mkdir()
         (root / "outside.txt").write_text("before")
-        command = wrapped_command(work, ["allowed.txt", "allowed-dir"], [], [sys.executable, "-I", "-c", probe], bwrap=bwrap)
+        scratch = root / "scratch"
+        scratch.mkdir()
+        command = wrapped_command(work, ["allowed.txt", "allowed-dir"], [scratch],
+                                  [sys.executable, "-I", "-c", probe, str(scratch)], bwrap=bwrap,
+                                  bounded_runtime=scratch)
         result = subprocess.run(command, cwd=work, env={"PATH": os.defpath}, capture_output=True, timeout=20)
         if fixture_diagnostics and (result.returncode != 0 or result.stdout != b"SCOPED_WRITES_READY\n"):
             # Disposable fixed-content fixture only. Never log production child output.
@@ -183,6 +198,7 @@ print('SCOPED_WRITES_READY')
         check(result.returncode == 0 and result.stdout == b"SCOPED_WRITES_READY\n", "native scoped write preflight failed")
         check(stat.S_IMODE((work / "sibling.txt").stat().st_mode) != 0o777 and
               stat.S_IMODE((root / "outside.txt").stat().st_mode) != 0o777, "native metadata scope mismatch")
+        check(not (scratch / "inside-only").exists(), "bounded scratch escaped mount")
         check((work / "allowed.txt").read_text() == "ok" and (work / "allowed-dir/new").read_text() == "ok"
               and (work / "sibling.txt").read_text() == "before" and (root / "outside.txt").read_text() == "before"
               and not (work / "new-sibling").exists() and not (work / "out").exists(), "native write scope effects mismatch")
@@ -194,6 +210,7 @@ def main():
     parser.add_argument("--allow", action="append", required=True)
     parser.add_argument("--runtime", action="append", default=[], type=Path)
     parser.add_argument("--bwrap", default="/usr/bin/bwrap")
+    parser.add_argument("--bounded-runtime", type=Path)
     parser.add_argument("--landlock-inner", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -205,11 +222,19 @@ def main():
                   not path.is_relative_to(args.workspace) and not args.workspace.is_relative_to(path),
                   "runtime must be separate from the workspace")
             rules.append((path, RUNTIME_RIGHTS))
+        if args.bounded_runtime is not None:
+            check(args.bounded_runtime in args.runtime and args.runtime.count(args.bounded_runtime) == 1,
+                  "bounded runtime must be a dedicated runtime directory")
         check(len(args.command) > 1 and args.command[0] == "--" and Path(args.command[1]).is_absolute(), "trusted absolute executable required")
         if not args.landlock_inner:
             inner = [sys.executable, "-I", str(Path(__file__).resolve()), "--landlock-inner", *sys.argv[1:]]
-            mounted = metadata_mount_command(args.bwrap, args.workspace, rules, inner)
+            if args.bounded_runtime is not None:
+                check(not any(args.bounded_runtime.iterdir()), "bounded runtime must be empty")
+            mounted = metadata_mount_command(args.bwrap, args.workspace, rules, inner, args.bounded_runtime)
             os.execv(mounted[0], mounted)
+        if args.bounded_runtime is not None:
+            space = os.statvfs(args.bounded_runtime)
+            check(0 < space.f_blocks * space.f_frsize <= RUNTIME_TMP_BYTES, "bounded runtime mount not enforced")
         apply_scope(rules)
         os.execv(args.command[1], args.command[1:])
     except (ValueError, OSError):

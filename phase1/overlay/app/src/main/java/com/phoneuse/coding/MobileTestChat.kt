@@ -56,6 +56,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
     var reconciliation by remember { mutableStateOf<UsageEntry?>(null) }
     var verifiedTokens by remember { mutableStateOf("") }
     var evidenceSha256 by remember { mutableStateOf("") }
+    var confirmedRecord by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val preview = remember { MutableStateFlow("") }
     val streaming by preview.collectAsState()
@@ -189,7 +190,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
             scope.launch {
                 try {
                     reconciliation = withContext(Dispatchers.IO) { usage.unresolvedUsage().firstOrNull() }
-                    verifiedTokens = ""; evidenceSha256 = ""
+                    verifiedTokens = ""; evidenceSha256 = ""; confirmedRecord = false
                     if (reconciliation == null) message = "No completed request with unknown usage is eligible."
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { message = "Usage ledger unavailable." }
@@ -204,18 +205,23 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                 text = {
                     Column {
                         Text("Profile ${entry.profile} · run ${entry.run} · attempt ${entry.ticket}")
+                        Text("Billing destination fingerprint: ${entry.providerScope ?: "legacy; unknown"}")
                         Text("Enter tokens from provider records for this exact attempt. Use zero only if records confirm no usage. AgentSetu does not independently verify this entry.")
-                        OutlinedTextField(verifiedTokens, { verifiedTokens = it.take(10) },
+                        OutlinedTextField(verifiedTokens, { verifiedTokens = it.take(10); confirmedRecord = false },
                             label = { Text("Owner-entered tokens") }, singleLine = true)
-                        OutlinedTextField(evidenceSha256, { evidenceSha256 = it.take(64).lowercase() },
-                            label = { Text("Optional billing record SHA-256") }, singleLine = true)
-                        Text("Keep the billing record privately. Only its owner-supplied digest is stored; it is not independently authenticated.")
+                        OutlinedTextField(evidenceSha256, { evidenceSha256 = it.take(64).lowercase(); confirmedRecord = false },
+                            label = { Text("Exact attempt record SHA-256") }, singleLine = true)
+                        Text("Keep the exact attempt record privately. Hash a single record, not an aggregate invoice. The digest is not independently authenticated.")
+                        Row {
+                            Checkbox(confirmedRecord, onCheckedChange = { confirmedRecord = it })
+                            Text("I matched this record to this exact attempt, destination and token amount.")
+                        }
                     }
                 },
                 confirmButton = {
-                    TextButton(enabled = tokens != null && tokens in 0..4_294_967_294L &&
-                        (evidenceSha256.isBlank() || evidenceSha256.matches(Regex("[a-f0-9]{64}"))), onClick = {
-                        val evidence = evidenceSha256.trim().ifEmpty { null }
+                    TextButton(enabled = tokens != null && tokens in 0..4_294_967_294L && confirmedRecord &&
+                        evidenceSha256.matches(Regex("[a-f0-9]{64}")), onClick = {
+                        val evidence = evidenceSha256.trim()
                         reconciliation = null
                         busy = true
                         scope.launch {

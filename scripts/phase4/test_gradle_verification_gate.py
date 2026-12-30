@@ -32,6 +32,21 @@ class GradleVerificationGateTest(unittest.TestCase):
             install(self.xml,self.tsv,self.build)
         self.assertFalse((self.build/"gradle/verification-metadata.xml").exists())
 
+    def test_per_component_metadata_and_cross_configuration_identity_required(self):
+        self.xml.write_text(BASE.replace("</components>", '<component group="g" name="other" version="2">'
+            '<artifact name="other-2.jar"><sha256 value="' + "b"*64 + '"/></artifact></component></components>'))
+        with self.tsv.open("a") as f:
+            f.write(f"releaseRuntimeClasspath\tg\tother\t2\tother-2.jar\t1\t{'b'*64}\n")
+        with self.assertRaisesRegex(ValueError, "lacks an exact POM"):
+            install(self.xml, self.tsv, self.build)
+        self.xml.write_text(BASE)
+        self.tsv.write_text("configuration\tgroup\tmodule\tversion\tfile\tbytes\tsha256\n" +
+            f"releaseRuntimeClasspath\tg\tm\t1\tm-1.jar\t1\t{'a'*64}\n" +
+            f"rootBuildscriptClasspath\tg\tm\t1\tm-1.jar\t2\t{'a'*64}\n")
+        with self.assertRaisesRegex(ValueError, "Inconsistent reviewed artifact"):
+            install(self.xml, self.tsv, self.build)
+        self.assertFalse((self.build/"gradle/verification-metadata.xml").exists())
+
     def test_exclusions_unverified_metadata_and_dtd_rejected(self):
         for xml in (BASE.replace("true","false"), BASE.replace("</configuration>","<trusted-artifacts/></configuration>"),
                     BASE.replace("</artifact>","<sha256 value=\""+("b"*64)+"\"/></artifact>"),

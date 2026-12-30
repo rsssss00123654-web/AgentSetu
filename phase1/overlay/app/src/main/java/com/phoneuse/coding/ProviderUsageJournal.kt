@@ -142,7 +142,9 @@ internal class ProviderUsageJournal(
                 val existingScope = entry.providerScope ?: scopes[entry.profile]
                 val sameScope = entry.profile in profiles || (requestedScopes.isNotEmpty() &&
                     (existingScope == null || existingScope in requestedScopes))
-                sameScope && (entry.state == "PENDING" || canReconcile(entry))
+                sameScope && (entry.state == "PENDING" || canReconcile(entry) ||
+                    (sharedLiveLedger && entry.state == "LIMIT_REACHED" &&
+                        (entry.recordedAt ?: now) >= now - Math.floorMod(now, DAY_MS)))
             }) {
             return@locked null
         }
@@ -194,6 +196,12 @@ internal class ProviderUsageJournal(
         val rows = read()
         val entry = rows.single { it.ticket == ticket }
         check(canReconcile(entry))
+        // In live mode require a distinct owner-retained, attempt-specific record.
+        // A hash establishes identity only, not provider authenticity or billing truth.
+        require(!sharedLiveLedger || evidenceSha256 != null) { "Attempt-specific billing evidence required" }
+        require(evidenceSha256 == null || rows.none { it.ownerEvidenceSha256 == evidenceSha256 }) {
+            "Billing record digest already associated with another attempt"
+        }
         write(rows.map {
             if (it.ticket == ticket) it.copy(state = "SUCCESS", tokens = verifiedTokens, usageSource = "OWNER_ENTERED", ownerEvidenceSha256 = evidenceSha256) else it
         })

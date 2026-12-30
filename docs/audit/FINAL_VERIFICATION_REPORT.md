@@ -1,3 +1,49 @@
+# AgentSetu — continuation of AS-01–55 remediation (release not cleared)
+
+**Date:** 2026-12-30 IST. **PR:** [#24](https://github.com/rsssss00123654-web/AgentSetu/pull/24).
+Verified parent `e9352164d7e451d5f61a8c28b713bf821a6fdd4b`: all ten pull-request
+workflows passed, including Stable/Core unsigned builds, Phase 1 and both
+mobile variants. Run IDs: Phase 0 52734260886, Phase 1 52734260830, Phase 2
+52734260866, Phase 4 52734261072, host 52734260914, runner 52734260900,
+mobiletest 52734260838, mobileagent 52734260916, Stable 52734260822, Core
+52734260915. Parent success does not certify this new source batch.
+
+## Latest code remediation and remaining verification
+
+| Finding | New source change and regression | Boundary still open |
+| --- | --- | --- |
+| AS-13 | Expire synthetic capability/role comparison and catalog evidence when profile, credentials, plan account or limits change. | Authenticated per-model capabilities still need owner-authorized accounts; no tools/vision support inferred from text. |
+| AS-14 | Keep exact compatible provider IDs, normalize Gemini only; deduplicate, detect body and HTTP continuation hints, cancel catalog HTTP call on coroutine cancellation. | Unknown pagination contracts are reported partial/unknown; never follow server URLs or guess cursor protocol. |
+| AS-15 | Same-destination provider spend-limit refusal across profile/run replacement for current UTC day; next-day admission still requires fresh explicit authorization. | Universal hard dollar cap and provider-side billing guarantees are not available. |
+| AS-16 | Live owner reconciliation requires a distinct exact-attempt record digest, explicit confirmation and destination fingerprint; duplicate digest within retained ledger rejected. | Owner evidence is not independently authenticated, no universal per-attempt billing API proven. |
+| AS-35 | 35 localized execution-route/storage resources in English, Hindi, Arabic, Korean; radio semantics and minimum touch target. | Other experimental provider/diagnostic literals and actual small-screen, TalkBack, font and IME testing remain. |
+| AS-37 | Credential-shaped raw values and sensitive view IDs block supervised prompts and actions; prior action result must be a fixed local outcome. | Actual platform clipboard/account/provider privacy verification remains external. |
+| AS-39 | Per-reviewed-component POM/module checksum required before Gradle, inconsistent cross-configuration binary identity rejected. | Independently reviewed artifact and metadata hashes and licensing evidence must be supplied; do not self-certify candidate output. |
+| AS-40 | Own-package Android storage counters on demand without extra usage access; owner performance baseline comparison validates variant/device fields/signer and recomputes medians. | Actual signed device storage/startup/PSS/energy and dependency reachability acceptance remain NOT_RUN. |
+| AS-43 | Localized activation-boundary observer rejects duplicate routes and Core mobile route; schema 4 owner acceptance requires exact supplied signed artifact metadata and Mobile Agent clean UI tree observation. | Owner-supplied XML is not independently tied to hardware; actual voice, Accessibility, live coding/Termux, STOP and API 30–36 device tests remain NOT_RUN. |
+| AS-51 | Host and Termux disposable developer scratch use 128 MiB kernel-backed tmpfs, mandatory native preflight proves size and non-persistence. Termux sampled growth includes CLI auth state and uses FD-based no-follow traversal. | Persistent developer workspace and CLI state use sampled aggregate guards, not an instantaneous hard filesystem quota; owner kernel/device must support native isolation. |
+
+AS-08/27/31 still lack supported authenticated direct remote task identity or
+cancellation contracts; explicit official UI handoff and read-only recovery
+remain fail-closed. AS-45/46 require owner repository settings verification.
+No changes to branch protections were made. Latest code retains the distinct
+AS-01–55 classifications below; only AS-42 narrowly historically verified.
+No signing, installation, live requests, provider account access, publishing
+or merge was performed.
+
+## Regression evidence
+
+Local suites: host 78 passed / 1 unsupported Landlock skip; mobileagent 30;
+Phase 1 24; Phase 2 79; Phase 4 54; release 14; runner 9. Total 288 passed,
+1 skipped. Targeted Phase 4 performance and device acceptance reruns passed
+4/4 each after final edits. Git whitespace checks clean. The new Kotlin code
+and mandatory positive tmpfs probe require exact new CI; local Android SDK,
+Gradle and native Landlock are unavailable. This is not independent security
+testing. The following previous detailed 55-row audit is historical; the
+ten rows above supersede its statements for changed findings.
+
+---
+
 # AgentSetu — fresh verification report (release not cleared)
 
 **Audit date:** 2026-12-30 (IST). **PR:** [#24](https://github.com/rsssss00123654-web/AgentSetu/pull/24), draft, branch `feat/complete-audit-remediation`.

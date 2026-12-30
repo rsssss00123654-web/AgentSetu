@@ -1,6 +1,6 @@
 import unittest
 
-from device_performance import ACTIVITY, PACKAGES, launch_metrics, measure, pss_kib, report
+from device_performance import ACTIVITY, PACKAGES, launch_metrics, measure, pss_kib, report, compare_records
 
 
 class DevicePerformanceTest(unittest.TestCase):
@@ -36,3 +36,19 @@ class DevicePerformanceTest(unittest.TestCase):
         evidence = report("core", "a"*40, {}, 12345, samples, {})
         self.assertEqual(evidence["median"]["pssKiB"], 40000)
         self.assertNotIn("fixture-serial", str(evidence))
+
+
+    def test_baseline_comparison_binds_variant_signer_and_sample_medians(self):
+        device = {"package": PACKAGES["core"], "sdk": 34, "abi": "arm64-v8a",
+                  "certificateSha256": "a"*64, "apkSha256": "b"*64, "installedApkMatches": True}
+        base_sample = {"TotalTimeMs": 100, "WaitTimeMs": 110, "pssKiB": 40000}
+        baseline = report("core", "c"*40, device, 12345, [base_sample]*3, {})
+        current = report("core", "d"*40, {**device, "apkSha256": "e"*64}, 12445,
+                         [{**base_sample, "TotalTimeMs": 120}]*3, {})
+        result = compare_records(current, baseline)
+        self.assertEqual(result["medianDelta"]["TotalTimeMs"], 20)
+        self.assertEqual(result["apkFileDeltaBytes"], 100)
+        for invalid in ({**baseline, "variant":"mobileagent"}, {**baseline, "median":{}},
+                        {**baseline, "device":{**device, "sdk":35}}):
+            with self.assertRaises(ValueError):
+                compare_records(current, invalid)

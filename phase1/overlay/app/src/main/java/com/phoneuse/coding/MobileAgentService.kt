@@ -140,6 +140,7 @@ class MobileAgentService : AccessibilityService() {
             check(!n.isPassword && n.packageName?.toString() == pkg)
             val label = listOfNotNull(n.text?.toString(), n.contentDescription?.toString()).distinct().joinToString(" · ")
             check(label.length <= (if (relay != null || selectorPreview != null) 4500 else MobileAgentPolicy.MAX_TEXT) && !MobileAgentPolicy.sensitive(label))
+            check(!MobileAgentPolicy.sensitive(n.viewIdResourceName.orEmpty()))
             val rect = Rect(); n.getBoundsInScreen(rect)
             if (label.isNotBlank() || n.isEditable || n.isScrollable)
                 nodes.add(PhoneNode(path, label, n.isClickable, n.isEditable, n.isScrollable, rect.flattenToString(), n.text?.toString().orEmpty(), n.isEnabled, n.isShowingHintText, n.viewIdResourceName.orEmpty()))

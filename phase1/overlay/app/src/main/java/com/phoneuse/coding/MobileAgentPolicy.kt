@@ -18,7 +18,9 @@ internal object MobileAgentPolicy {
     const val MAX_TEXT = 1200
     const val MAX_SCREEN = 2200
     private val blocked = Regex("(?i)password|passcode|one.time.password|\\botp\\b|api[ _-]?key|access[ _-]?token|bearer[ :]|private key|recovery phrase|credit card|cvv|upi pin|पासवर्ड|ओटीपी|पिन कोड")
-    fun sensitive(text: String): Boolean = blocked.containsMatchIn(text)
+    private val credentialLike = Regex("(?i)(?:\\bsk-[a-z0-9_-]{20,}|\\bgh[pousr]_[a-z0-9]{20,}|\\bgithub_pat_[a-z0-9_]{20,}|\\beyJ[a-z0-9_-]{8,}\\.[a-z0-9_-]{8,}\\.[a-z0-9_-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
+    fun sensitive(text: String): Boolean = blocked.containsMatchIn(text) || credentialLike.containsMatchIn(text)
+    private fun sensitiveNode(node: PhoneNode): Boolean = sensitive(node.label) || sensitive(node.rawText) || sensitive(node.viewId)
     // Only fixed generic control names leave the device in supervised prompts.
     // Do not try to recognize arbitrary private names/addresses with regex.
     private val publicControlNames = setOf(
@@ -58,7 +60,7 @@ internal object MobileAgentPolicy {
     }
 
     fun validate(step: PhoneStep, view: PhoneView, allowed: Set<String>, buffer: String?): Boolean {
-        if (view.app !in allowed || !permittedPackage(view.app) || view.nodes.any { sensitive(it.label) }) return false
+        if (view.app !in allowed || !permittedPackage(view.app) || view.nodes.any(::sensitiveNode)) return false
         if (step.action == PhoneAction.OPEN) return step.text != null && step.text in allowed && step.text != view.app
         if (step.action == PhoneAction.DONE) return true
         val n = view.nodes.getOrNull(step.node ?: return false) ?: return false
@@ -76,11 +78,15 @@ internal object MobileAgentPolicy {
 
     fun prompt(goal: String, view: PhoneView, allowed: Set<String>, buffered: Boolean, previous: String): String {
         require(goal.length in 1..MAX_GOAL && !sensitive(goal))
+        require(view.app in allowed && allowed.size in 1..8 && allowed.all(::permittedPackage))
+        require(view.nodes.size <= 200 && view.nodes.none(::sensitiveNode))
+        // Previous outcome is a fixed local action summary, not arbitrary screen data.
+        require(previous == "none" || PhoneAction.entries.any { previous == "$it dispatched; outcome not independently verified" })
         val rows = view.nodes.mapIndexedNotNull { i, node ->
             if (!node.enabled || !(node.click || node.edit || node.scroll)) return@mapIndexedNotNull null
             val label = when {
                 node.edit -> "[editable field]"
-                !node.click || sensitive(node.label) -> "[control label withheld]"
+                !node.click || sensitiveNode(node) -> "[control label withheld]"
                 else -> safeControlLabel(node.label)
             }
             "$i [${if (node.click) "click " else ""}${if (node.edit) "edit " else ""}${if (node.scroll) "scroll" else ""}] $label"

@@ -64,7 +64,16 @@ internal fun ProviderSettingsScreen(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(testIds) { roleComparison = emptyMap() }
-    LaunchedEffect(settings) { billingSnapshot = null }
+    LaunchedEffect(settings, maxCalls, maxTokens, activePlanFingerprint) {
+        // A successful probe belongs only to the configuration that sent it.
+        // Do not retain capability or billing evidence across draft edits/sign-in changes.
+        billingSnapshot = null
+        health = emptyMap()
+        roleComparison = emptyMap()
+        roleComparisonDestination = ""
+        discovered = null
+        testConfirmed = false
+    }
 
     LaunchedEffect(store) {
         try {

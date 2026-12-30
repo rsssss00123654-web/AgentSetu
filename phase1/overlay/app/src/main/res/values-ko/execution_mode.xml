@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_execution_back">뒤로</string>
+    <string name="agentsetu_execution_title">실행 모드</string>
+    <string name="agentsetu_execution_description">VM은 선택 사항입니다. 아래에서 사용 가능한 경로를 선택하세요. AI 조언만으로 코드를 실행하거나 테스트할 수 없습니다.</string>
+    <string name="agentsetu_execution_direct">직접 AI API / 채팅</string>
+    <string name="agentsetu_execution_direct_description">코딩 호스트가 필요하지 않습니다. 설정된 AI 모델로 계획, 코드 초안, 검토 조언을 받으세요.</string>
+    <string name="agentsetu_execution_chat">AI 채팅 열기</string>
+    <string name="agentsetu_execution_advisory">자동 자문 루프</string>
+    <string name="agentsetu_execution_enable_live">먼저 홈 화면에서 이 세션의 실시간 AI를 활성화하세요.</string>
+    <string name="agentsetu_execution_host">Codex 실행 호스트</string>
+    <string name="agentsetu_execution_host_description">호환되는 컴퓨터나 VM의 신뢰할 수 있는 HTTPS 호스트를 사용하세요. 실제 Git 변경과 설정된 테스트를 지원하며 실시간 검증은 아직 필요합니다.</string>
+    <string name="agentsetu_execution_connect">호스트 연결</string>
+    <string name="agentsetu_execution_termux">모바일 릴레이 / Termux</string>
+    <string name="agentsetu_execution_termux_description">실험적 Mobile Agent 경로입니다. Termux 실행에는 별도 설정과 동의가 필요합니다.</string>
+    <string name="agentsetu_execution_mobile">Mobile Agent 열기</string>
+    <string name="agentsetu_execution_core_disclosure">권한이 축소된 이 빌드에서는 로컬 Termux 릴레이를 사용할 수 없습니다.</string>
+    <string name="agentsetu_execution_actions">GitHub Actions 실행기</string>
+    <string name="agentsetu_execution_actions_description">소유자가 설정한 워크플로를 GitHub 러너에서 실행하고 실행 ID를 확인하거나 필요시 취소하세요. 개인 VM이 필요하지 않습니다.</string>
+    <string name="agentsetu_execution_open_actions">GitHub Actions 러너 열기</string>
+    <string name="agentsetu_execution_smart">스마트 선택</string>
+    <string name="agentsetu_execution_smart_description">요청을 보내지 않고 사용 가능한 경로를 추천합니다. 실제 대상마다 별도 승인이 필요합니다.</string>
+    <string name="agentsetu_execution_coding">실제 코드 및 테스트 실행</string>
+    <string name="agentsetu_execution_draft">계획 및 초안 검토만</string>
+    <string name="agentsetu_execution_recommended">추천: %1$s</string>
+    <string name="agentsetu_execution_choose">AI를 활성화하거나 명시적으로 설정된 러너를 선택하세요</string>
+    <string name="agentsetu_execution_route_actions">GitHub Actions 설정</string>
+    <string name="agentsetu_execution_route_host">Codex 호스트 설정</string>
+    <string name="agentsetu_execution_route_termux">Mobile Agent / Termux 설정</string>
+    <string name="agentsetu_execution_route_advisory">직접 자문 루프</string>
+    <string name="agentsetu_execution_open_recommended">추천 설정 열기</string>
+    <string name="agentsetu_execution_cloud_description">Codex Cloud: 검증된 직접 Android 작업 API가 없습니다. 공식 인터페이스를 열어 직접 목표를 제출하세요. 진행 중이거나 불확실한 작업을 자동으로 다른 경로로 보내지 마세요.</string>
+    <string name="agentsetu_execution_cloud_manual">chatgpt.com/codex를 직접 여세요.</string>
+    <string name="agentsetu_execution_cloud">Codex Cloud 열기</string>
+    <string name="agentsetu_execution_storage_measure">이 앱의 저장 공간을 로컬에서 측정</string>
+    <string name="agentsetu_execution_storage_result">Android 보고 바이트: 앱 %1$d · 데이터 %2$d · 캐시 %3$d. 데이터와 캐시를 합산하지 마세요.</string>
+    <string name="agentsetu_execution_storage_unavailable">Android 저장 공간 측정 불가.</string>
+</resources>

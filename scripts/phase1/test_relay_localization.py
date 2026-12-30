@@ -27,3 +27,19 @@ class RelayLocalizationTest(unittest.TestCase):
         self.assertNotIn('context.getString(', screen)
         self.assertIn('mutableStateOf<Int?>(null)', screen)
         self.assertIn('Text(stringResource(messageRes))', screen)
+
+
+    def test_execution_route_resources_cover_every_locale(self):
+        def values(locale):
+            return {e.get('name'): e.text for e in ET.parse(ROOT/'res'/locale/'execution_mode.xml').getroot()}
+        english = values('values')
+        screen = (ROOT/'java/com/phoneuse/coding/ExecutionModeScreen.kt').read_text()
+        self.assertEqual(len(english), 35)
+        self.assertNotRegex(screen, r'Text\("')
+        self.assertIn('Modifier.selectableGroup()', screen)
+        for locale in ('values-hi', 'values-ar', 'values-ko'):
+            localized = values(locale)
+            self.assertEqual(english.keys(), localized.keys())
+            for key, value in english.items():
+                self.assertIn('R.string.'+key, screen)
+                self.assertEqual(re.findall(r'%\d+\$[ds]',value), re.findall(r'%\d+\$[ds]', localized[key]))

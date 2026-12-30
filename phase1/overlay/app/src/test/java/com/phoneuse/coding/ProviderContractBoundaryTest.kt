@@ -13,7 +13,7 @@ class ProviderContractBoundaryTest {
     @Test fun catalogContinuationIsExplicitAndUntrustedLinksAreNotFollowed() {
         val raw = """{"data":[{"id":"models/fixture"},{"id":3}],"pagination":{"next":"https://other.invalid/secret"}}"""
         val result = parseProviderCatalog(ProviderKind.CUSTOM, raw)
-        assertEquals(listOf("fixture"), result.models)
+        assertEquals(listOf("models/fixture"), result.models)
         assertEquals(CatalogCoverage.PARTIAL_UNSUPPORTED_CURSOR, result.coverage)
         assertEquals(CatalogCoverage.PROVIDER_PAGINATION_UNKNOWN,
             parseProviderCatalog(ProviderKind.GROQ, """{"data":[{"id":"fixture"}],"has_more":false}""").coverage)
@@ -22,6 +22,16 @@ class ProviderContractBoundaryTest {
             """{"models":[{"slug":"visible","visibility":"list"},{"slug":"hidden","visibility":"hidden"}],"next_cursor":"opaque"}""")
         assertEquals(listOf("visible"), account.models)
         assertEquals(CatalogCoverage.PARTIAL_UNSUPPORTED_CURSOR, account.coverage)
+    }
+
+    @Test fun preservesExactCompatibleIdsAndMarksHeaderContinuationPartial() {
+        val raw = """{"data":[{"id":"models/fixture"},{"id":"models/fixture"},{"id":"fixture"}]}"""
+        assertEquals(listOf("models/fixture", "fixture"), parseProviderCatalog(ProviderKind.CUSTOM, raw).models)
+        assertEquals(listOf("fixture"), parseProviderCatalog(ProviderKind.GEMINI, raw).models)
+        assertEquals(CatalogCoverage.PARTIAL_UNSUPPORTED_CURSOR,
+            parseProviderCatalog(ProviderKind.GROQ, raw, continuationHeader = true).coverage)
+        assertEquals(CatalogCoverage.PARTIAL_UNSUPPORTED_CURSOR,
+            parseProviderCatalog(ProviderKind.CUSTOM, """{"data":[],"meta":{"continuation_token":"opaque"}}""").coverage)
     }
 
     @Test fun exactOriginAndTenantPathCheckedBeforeCountingDispatch() {
