@@ -14,6 +14,8 @@ Subsequent PR checks on 157f618: five workflows passed (Phase 0, Phase 2, Phase 
 
 714104675605 adds durable provider-response/owner-entered usage provenance and reusable, size-bounded usage staging with a crash-stale regression. Android tests must run in CI because the local executor has no Android SDK/Gradle. Owner-entered data is clearly not independent billing verification. All twelve earlier remaining-code IDs have now received code changes, but none are automatically closed by these changes: exact CI, independent re-audit, native owner-host, trusted provider, device, signing and repository settings verification remain separate. This tracker does not assert a final clean audit.
 
+Fresh remediation code candidate 435729acb46dcc4ff9e1a49bf47a58f9ab303814 (parent cc6bdc7): the five Android workflows on 55a79e4 failed during Kotlin unit-test compilation, not production Kotlin compilation; actual failed job logs 163035394240, 163035394244, 163035394269, 163035394567 and 163035394288 identify absent termuxLoop/proof fixtures in AutomaticUiRelayTest. Restored both helpers and exact reviewedDigest in fixture replies, with no production gate relaxation. On cc6bdc7, Phase 0, Phase 2, Phase 4, host and runner succeeded; five Android runs were still in progress at the recorded snapshot. The candidate restores those tests and adds strict root buildscript locking from the reviewed 125 coordinates, explicit provider catalog coverage and request-shape switches, a live-ledger clock watermark, sampled Termux aggregate resource monitoring and hard-link/executable guards, artifact checksum comparison with a production publication gate, and an owner-operated device performance recorder. Local seven Python suites: 266 passed, one Landlock test skipped (host 77/1, mobileagent 24, phase1 21, phase2 79, phase4 47, release 9, runner 9). Phase 1 and Phase 4 repeated after their affected changes. Android/Gradle compiled tests and new artifact outputs remain pending. See FINAL_VERIFICATION_REPORT.md for a fresh 55-item source/CI audit; it is not a release clearance or independent audit.
+
 Statuses refer to verified evidence. Physical and live claims provided by the owner are recorded as reported until tied to a build and test record.
 
 ## AS-01 — High
@@ -91,6 +93,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Actual supported provider/device Termux callback and evidence-bound automatic continuation remain external; owner must review larger changes on host.
 - Incremental evidence (5b9d75c3ae9c): Conversation-only review stops for owner reconciliation even after ACCEPT/CORRECT. Updated Termux callback includes verified repo/branch, base, digest, test exit and a complete small textual Git patch when available. Independent consent, constant base, fresh digest and exact reviewer digest are required; larger/binary/missing patches stop for owner review. Local Python suites passed; new Android regression/CI pending.
+- Incremental evidence: 435729acb46d repairs missing synthetic Termux loop/proof fixtures and reviewer digest echo. All five prior Android logs agree on the test-compilation cause. Actual Android regression and owner callback still pending.
 
 ## AS-06 — Medium
 
@@ -227,6 +230,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Other provider-specific pagination contracts and authenticated catalogs remain unverified.
+- Incremental evidence: 435729acb46d adds typed catalog coverage: provider-reported Anthropic end-of-pages, bounded partial results, and unknown pagination coverage for other contracts. Manual model ID remains. New JVM fixtures check five-page truncation and 500-result display limit; CI pending.
 
 ## AS-15 — High
 
@@ -258,6 +262,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Physical/live verification status: NOT_STARTED
 - Remaining work: Trusted provider-side reconciliation and billing limits remain account-dependent. The local ledger accepts owner-entered usage and cannot establish provider charges.
 - Incremental evidence: 714104675605 records owner-entered versus provider-response usage provenance and displays owner-entered totals and attempts separately; legacy source is unknown. It retains the same conservative budget accounting. New JVM fixture pending CI; independent provider-side billing reconciliation remains open.
+- Incremental evidence: 435729acb46d persists a local live-ledger clock watermark before retention; backwards clock movement blocks new sends. Owner-entered reconciliation remains distinct from independent billing records. New JVM regression pending.
 
 ## AS-17 — Medium
 
@@ -274,6 +279,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Long-term retention under high volume and physical-device storage measurements remain open.
 - Incremental evidence: 714104675605 changes future writes to one reusable crash-stale staging slot and checks encoded size before publication; stale staging is never replayed. Legacy temporary files are not automatically deleted. JVM regression pending CI; high-volume and device storage behavior still requires acceptance.
+- Incremental evidence: 435729acb46d guards clock rollback after retention with an atomic bounded staging slot for the watermark. Legacy records infer their initial floor from retained timestamps. Storage deletion/tamper and physical reboot are not proven safe by the fixture.
 
 ## AS-18 — Medium
 
@@ -289,6 +295,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Live provider compatibility matrix and explicit capability configuration remain open.
+- Incremental evidence: 435729acb46d lets observed-only compatible/chat profiles explicitly configure reasoning_effort (default omitted) and request stream usage (default on); fixed capped routes cannot disable required usage settings. No parameter-drop retransmission, unknown usage remains blocking. Wire-request and policy JVM regressions pending.
 
 ## AS-19 — High
 
@@ -319,6 +326,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: BLOCKED_EXTERNAL
 - Remaining blocker: Native test filesystem and network isolation in Termux, real CLI authorization and Android callback lifecycle are still open.
+- Incremental evidence: 435729acb46d also refuses hard-linked changed files, CLI executables inside the mutable clone and overlapping private state/workspace. Termux suite 24/24 local; native same-UID test isolation is still external.
 
 ## AS-21 — High
 
@@ -612,6 +620,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Independent Maven artifact checksums, build-plugin locking and full license/asset clearance remain open.
 - Incremental evidence: 55a79e405e9e compares resolved build-plugin coordinates against the exact identical 125-coordinate inventory recovered from two digest-verified prior unsigned CI evidence artifacts. The release audit records SHA-256 of selected external artifact bytes. The coordinate check follows resolution, not cryptographic enforcement before plugin execution. Phase 4 fixture CI 52681184040 passed; new Gradle/Android run pending. Independent publisher checksums, strict build-plugin dependency locking before resolution and full license clearance remain open.
+- Incremental evidence: 435729acb46d activates strict root buildscript dependency locking from 125 digest-verified reviewed coordinates and adds exact selected-artifact checksum-manifest comparison. Phase 1 (21) and Phase 4 (47) local fixture tests passed. Actual Gradle resolution pending. Unsigned evidence may be unreviewed; production publication dispatch requires a separately reviewed trusted variant manifest, deliberately absent. Publisher hashes/Gradle metadata authenticity and license clearance remain open.
 
 ## AS-40 — Medium
 
@@ -628,6 +637,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Measure reproducible startup/memory/installed size and audit dependency reachability before pruning.
 - Incremental evidence: 55a79e405e9e adds digest-verified Stable/Core unsigned APK baselines (5,405,285 and 5,402,241 bytes; prior merge source 7b070f5), ZIP group deltas and a reviewed static size gate (larger of 1 MiB or 20% growth). Phase 4 fixtures passed, actual candidate measurements pending. Device startup, memory, installed size and dependency attribution/reachability must precede pruning.
+- Incremental evidence: 435729acb46d adds a verified-APK physical-device performance recorder for three owner-authorized force-stop/start and PSS samples. Static local parser/command fixtures passed; no signed APK, installed-device or reachability measurement performed.
 
 ## AS-41 — Medium
 
@@ -795,6 +805,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Physical/live verification status: NOT_STARTED
 - Remaining work: Replay-safe rotation, disk limits for test writes and physical Termux behavior are open.
 - Incremental evidence: 55a79e405e9e uses UUIDv7 timestamp-bound v2 requests with five-minute expiry, bounded future tolerance, durable monotonic wall-clock high-water and seven-day rotation. Legacy v4 requests refused; legacy records preserved. Tests: Termux 20/20, Android nonce fixture pending. Test subprocess per-file limit 16 MiB, core dumps disabled; no aggregate device disk quota. Real Termux kernel, callback, upgrade and reboot remain unverified.
+- Incremental evidence: 435729acb46d adds sampled combined workspace/temporary growth, entry-count and free-space guards during tests, including after output streams close, alongside the per-file hard limit. Four incremental local fixtures and full 24/24 Termux suite passed. Not a kernel aggregate quota; transient or outside-root writes and actual Android process/kernel behavior remain unverified.
 
 ## AS-52 — Medium
 
