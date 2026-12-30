@@ -59,7 +59,9 @@ internal class ProviderAdapterFactory private constructor(
             AgentSetuChatOutputCap(profile.endpoint(), allocation.coerceAtMost(4096), profile.requireProviderSpendCap)
         } else null
         val options = ModelOptions(profile.model, false, "low", webSearch = false, allowCompatibilityRetry = false,
-            strictTurnTokens = strictAllocation, chatOutputCap = outputCap)
+            strictTurnTokens = strictAllocation, chatOutputCap = outputCap,
+            chatRequestReasoningEffort = profile.chatRequestReasoningEffort,
+            chatRequestStreamUsage = profile.chatRequestStreamUsage)
         val key = settings.keys[profile.id].orEmpty()
         val backend = when (profile.kind) {
             ProviderKind.CHATGPT -> {

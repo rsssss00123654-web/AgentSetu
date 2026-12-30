@@ -7,6 +7,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
@@ -52,6 +54,25 @@ class BoundedModelStreamTest {
                 runBlocking { client.next("Fixture", listOf(InputItem.UserText("Run")), emptyList()) {} }
             }
             assertEquals(400, failure.status)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test fun configuredOptionalParametersAreOmittedOnFirstAndOnlyRequest() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"fixture"}}"""))
+            val endpoint = ChatCompletionsClient.Endpoint(server.url("/v1/").toString(), "Unauthorized")
+            val client = ChatCompletionsClient(endpoint, "", ModelOptions(
+                "fixture", fast = false, effort = "low", allowCompatibilityRetry = false,
+                chatRequestReasoningEffort = false, chatRequestStreamUsage = false,
+            ), OkHttpClient())
+            assertThrows(ModelException::class.java) {
+                runBlocking { client.next("Fixture", listOf(InputItem.UserText("Run")), emptyList()) {} }
+            }
+            val body = checkNotNull(server.takeRequest(2, java.util.concurrent.TimeUnit.SECONDS)).body.readUtf8()
+            assertFalse(body.contains("reasoning_effort"))
+            assertFalse(body.contains("stream_options"))
+            assertTrue(body.contains("\"stream\":true"))
             assertEquals(1, server.requestCount)
         }
     }

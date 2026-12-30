@@ -187,3 +187,14 @@ establish blanket privacy for the distinct explicitly authorized automatic
 conversation/Termux relay or for the user-entered goal.
 
 The upgraded relay uses timestamp-bound UUIDv7 requests, with a five-minute admission window, a 30-second future tolerance and a durable high-water clock. It retains v2 intent/result records for at least seven days, then prunes expired entries, and fails closed on clock rollback or a missing clock for an existing ledger. Legacy v4 nonce requests are refused; legacy ledger directories remain untouched. Update the Android client and Termux wrapper together. The subprocess file-size limit is 16 MiB per file and core dumps are disabled; this is not an aggregate filesystem quota. Real Termux kernel and reboot behavior remain owner-device acceptance tasks.
+
+The owner-installed wrapper additionally refuses a CLI executable inside the
+mutable repository, refuses changed hard-linked files, and requires separate
+private relay state and workspace paths. Test execution samples combined
+workspace and temporary-directory growth (128 MiB growth and 4,000 new-entry
+budgets, 30,000 scanned entries maximum, 128 MiB free-space floor) while
+retaining the 16 MiB per-file hard limit. A sampled violation kills the local
+process group; a final check also runs after output closes. Sampling cannot
+guarantee instantaneous aggregate limits, catch transient writes between
+samples, or constrain writes elsewhere by a same-UID process. Do not treat it
+as an OS quota or native sandbox; real device isolation remains mandatory.

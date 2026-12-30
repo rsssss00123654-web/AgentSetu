@@ -11,11 +11,26 @@ class ClaudeModelCatalogTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"data":[{"id":"claude-a"}],"has_more":true,"last_id":"claude-a"}"""))
             server.enqueue(MockResponse().setBody("""{"data":[{"id":"claude-b"}],"has_more":false,"last_id":"claude-b"}"""))
-            assertEquals(listOf("claude-a", "claude-b"), claudeModelCatalog(secureProviderHttp(), "fixture", server.url("/v1/models")))
+            val catalog = claudeModelCatalog(secureProviderHttp(), "fixture", server.url("/v1/models"))
+            assertEquals(listOf("claude-a", "claude-b"), catalog.models)
+            assertEquals(CatalogCoverage.COMPLETE_PROVIDER_PAGES, catalog.coverage)
             val first = server.takeRequest()
             assertEquals("/v1/models?limit=100", first.path)
             assertEquals("fixture", first.getHeader("x-api-key"))
             assertEquals("/v1/models?limit=100&after_id=claude-a", server.takeRequest().path)
+        }
+    }
+
+    @Test fun fifthPageWithMoreResultsReportsPartial() = runBlocking {
+        MockWebServer().use { server ->
+            repeat(5) { page ->
+                val id = "claude-$page"
+                server.enqueue(MockResponse().setBody("""{"data":[{"id":"$id"}],"has_more":true,"last_id":"$id"}"""))
+            }
+            val result = claudeModelCatalog(secureProviderHttp(), "fixture", server.url("/v1/models"))
+            assertEquals(5, result.models.size)
+            assertEquals(CatalogCoverage.PARTIAL_LIMIT, result.coverage)
+            assertEquals(5, server.requestCount)
         }
     }
 

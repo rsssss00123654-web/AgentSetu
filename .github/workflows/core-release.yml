@@ -60,6 +60,8 @@ jobs:
       - name: Verify stable manifest
         run: python3 scripts/mobiletest/check_manifest.py baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml --core
       - name: Audit actual unsigned release dependencies and packaged notices
+        env:
+          AGENTSETU_REQUIRE_TRUSTED_CHECKSUMS: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
         run: bash scripts/phase4/audit_release_candidate.sh baseline release-evidence core
       - name: Stage unsigned candidate
         shell: bash

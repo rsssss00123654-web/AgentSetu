@@ -49,10 +49,33 @@ class AdvancedReuseTest {
     }
 
     @Test fun catalogIsValidatedAndNotAutomaticallySelected() = runBlocking {
-        val loader = ModelDiscovery(ModelCatalogLoader { listOf("valid/model", "valid/model", "openrouter/auto",
-            "bad model", "embed-embedding", "@cf/meta/model", "x".repeat(161)) })
-        assertEquals(listOf("valid/model", "@cf/meta/model"), loader.discover(profile))
+        val loader = ModelDiscovery(ModelCatalogLoader { ModelCatalog(listOf("valid/model", "valid/model", "openrouter/auto",
+            "bad model", "embed-embedding", "@cf/meta/model", "x".repeat(161)), CatalogCoverage.PROVIDER_PAGINATION_UNKNOWN) })
+        val result = loader.discover(profile)
+        assertEquals(listOf("valid/model", "@cf/meta/model"), result.models)
+        assertEquals(CatalogCoverage.PROVIDER_PAGINATION_UNKNOWN, result.coverage)
         assertEquals("fixture-model", profile.model)
+    }
+
+    @Test fun optionalCompatibilityParametersCannotWeakenCappedRoutes() {
+        val custom = ProviderProfile("a", ProviderKind.CUSTOM, "chat-model", "https://example.org/v1/",
+            chatRequestReasoningEffort = true, chatRequestStreamUsage = false)
+        custom.validate()
+        assertTrue(custom.configurableChatParameters)
+        for (kind in listOf(ProviderKind.OPENAI, ProviderKind.CLAUDE, ProviderKind.GROQ, ProviderKind.OPENROUTER)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                ProviderProfile("a", kind, "chat-model", chatRequestStreamUsage = false).validate()
+            }
+        }
+    }
+
+    @Test fun catalogReportsPartialRatherThanSilentlyDroppingModels() = runBlocking {
+        val discovery = ModelDiscovery(ModelCatalogLoader {
+            ModelCatalog((1..501).map { "chat-model-$it" }, CatalogCoverage.COMPLETE_PROVIDER_PAGES)
+        })
+        val result = discovery.discover(profile)
+        assertEquals(500, result.models.size)
+        assertEquals(CatalogCoverage.PARTIAL_LIMIT, result.coverage)
     }
 
     @Test fun modelDiscoveryLiveGateDefaultsClosed() {
@@ -156,6 +179,25 @@ class AdvancedReuseTest {
         assertNotNull(live.reserve("recent", listOf("a"), 4, 100))
         assertEquals(1, live.summary().getValue("a").attempts)
         assertEquals(orphan.tickets.single(), live.unresolvedUsage().single().ticket)
+    }
+
+    @Test fun clockRollbackAfterRetentionCannotResetLiveAdmission() {
+        val root = tmp.newFolder()
+        val day = 86_400_000L
+        var now = 100 * day
+        val live = ProviderUsageJournal.live(root) { now }
+        val first = checkNotNull(live.reserve("first", listOf("a"), 4, 100))
+        live.finish(first, listOf(ProviderAttempt("a", ProviderAttemptState.SUCCESS, "fixture", Usage(7, 3))))
+        val original = now
+        now += 31 * day
+        val later = checkNotNull(live.reserve("later", listOf("b"), 4, 100))
+        live.finish(later, listOf(ProviderAttempt<String>("b", ProviderAttemptState.REJECTED)))
+        assertFalse(live.summary().containsKey("a"))
+        now = original
+        assertNull(live.reserve("rollback", listOf("c"), 4, 100))
+        assertNotNull(live.summary()["b"])
+        now += 31 * day
+        assertNotNull(live.reserve("recovered", listOf("c"), 4, 100))
     }
 
     @Test fun dailyAttemptLimitCountsAcrossProfilesAndReservesBatchesAtomically() {

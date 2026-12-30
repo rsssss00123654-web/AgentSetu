@@ -97,6 +97,26 @@ class TermuxResourceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             termux_relay.record_intent(ledger, nonce_v7(now), "run", results, now)
 
+    def test_aggregate_growth_stops_child_even_when_streams_closed(self):
+        budget = termux_relay.WorkspaceBudget((self.work,))
+        script = ("import os, pathlib, time; os.close(1); os.close(2); "
+                  "[pathlib.Path(str(i)).write_bytes(b'x'*4096) for i in range(5)]; time.sleep(30)")
+        with patch.object(termux_relay, "MAX_TEST_GROWTH_BYTES", 8192):
+            with self.assertRaisesRegex(ValueError, "relay guard"):
+                termux_relay.run([sys.executable, "-c", script], self.work, 5,
+                                 file_limit=8192, monitor=budget.check)
+
+    def test_aggregate_entry_growth_and_free_space_are_bounded(self):
+        budget = termux_relay.WorkspaceBudget((self.work,))
+        for i in range(3):
+            (self.work / str(i)).touch()
+        with patch.object(termux_relay, "MAX_TEST_NEW_ENTRIES", 2):
+            with self.assertRaisesRegex(ValueError, "relay guard"):
+                budget.check()
+        with patch.object(termux_relay, "MIN_FREE_BYTES", 2**63):
+            with self.assertRaisesRegex(ValueError, "relay guard"):
+                budget.check()
+
     def test_test_child_per_file_write_limit(self):
         target = self.work / "large"
         code, _ = termux_relay.run([sys.executable, "-c", "with open('large','wb') as f: f.write(b'x'*4096)"],
@@ -206,6 +226,22 @@ print(json.dumps({"type":"turn.completed"}))
         self.assertEqual(receipt["patch"], "")
         self.assertEqual(receipt["changedFiles"], 1)
         self.assertRegex(receipt["digest"], "^[0-9a-f]{64}$")
+
+    def test_hardlinked_changed_file_refused_before_dispatch(self):
+        outside = self.home / "outside.txt"
+        outside.write_text("fixture")
+        os.link(outside, self.work / "approved.txt")
+        self.assertNotEqual(self.call().returncode, 0)
+        self.assertEqual(outside.read_text(), "fixture")
+        self.assertFalse((self.root / "relay-intents-v2").exists())
+
+    def test_workspace_hosted_codex_is_refused_before_dispatch(self):
+        nested = self.work / "codex"
+        nested.write_bytes(self.codex.read_bytes())
+        nested.chmod(0o700)
+        self.config["codex"] = str(nested)
+        self.assertNotEqual(self.call().returncode, 0)
+        self.assertFalse((self.root / "relay-intents-v2").exists())
 
     def test_wrong_push_origin_refuses_before_intent(self):
         subprocess.run(["git", "remote", "set-url", "--push", "origin", "https://github.com/wrong/repo.git"],

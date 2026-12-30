@@ -59,7 +59,11 @@ p.write_text(s.replace(old, '''    buildTypes {
 p=r/'build.gradle.kts';s=p.read_text()
 assert s.startswith('plugins {\n')
 p.write_text('''buildscript {
+    dependencyLocking {
+        lockMode.set(org.gradle.api.artifacts.dsl.LockMode.STRICT)
+    }
     configurations.named("classpath") {
+        resolutionStrategy.activateDependencyLocking()
         resolutionStrategy.force(
             "com.google.guava:guava:33.7.2-jre",
             "org.apache.commons:commons-lang3:3.18.0",
@@ -157,7 +161,7 @@ p.write_text(s.replace(old, 'parse(r.body?.source()?.let { com.phoneuse.model.mo
 p=r/'app/src/main/java/com/phoneuse/model/ModelTypes.kt';s=p.read_text()
 old='    val verbosity: String? = null,\n)'
 assert s.count(old)==1
-p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n    val chatOutputCap: AgentSetuChatOutputCap? = null,\n    val allowCompatibilityRetry: Boolean = true,\n)'))
+p.write_text(s.replace(old,'    val verbosity: String? = null,\n    val strictTurnTokens: Int? = null,\n    val chatOutputCap: AgentSetuChatOutputCap? = null,\n    val allowCompatibilityRetry: Boolean = true,\n    val chatRequestReasoningEffort: Boolean = true,\n    val chatRequestStreamUsage: Boolean = true,\n)'))
 p=r/'app/src/main/java/com/phoneuse/model/OpenAiResponsesClient.kt';s=p.read_text()
 old='                val turn = send(body(instructions, input, tools, verbosity, carry, searchSources), onTextDelta, onSearch)'
 assert s.count(old)==1
@@ -207,7 +211,12 @@ s=s.replace(old,'''        options.chatOutputCap?.let { cap ->
             if (cap.requireSpendCap) AgentSetuOpenRouterSpend.requireAvailable(apiKey, http)
             return send(body(instructions, input, tools, null, true), onTextDelta)
         }
-        var effort = options.effort.takeIf { effortKey() !in noEffort }''')
+        var effort = options.effort.takeIf {
+            options.chatRequestReasoningEffort && (!options.allowCompatibilityRetry || effortKey() !in noEffort)
+        }''')
+old='        var usage = endpoint.baseUrl !in noStreamOptions'
+assert s.count(old)==1
+s=s.replace(old, '        var usage = options.chatRequestStreamUsage && (!options.allowCompatibilityRetry || endpoint.baseUrl !in noStreamOptions)')
 old='            put("model", options.model)'
 assert s.count(old)==1
 s=s.replace(old,'''            put("model", options.model)

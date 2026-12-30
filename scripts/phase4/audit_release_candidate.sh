@@ -52,6 +52,14 @@ fi
   -Dphase0.artifactChecksumsOutput="$evidence/artifact-checksums.tsv" phase0ArtifactChecksums --console=plain || status=1
 [[ -s "$evidence/artifact-checksums.tsv" ]] || status=1
 printf '%s\n' "$source_sha" > "$evidence/artifact-checksums-source.txt"
+trusted="$root/docs/audit/evidence/trusted-$variant-artifacts.tsv"
+checksum_args=()
+if [[ -e "$trusted" || -L "$trusted" ]]; then checksum_args+=(--trusted "$trusted"); fi
+if [[ "${AGENTSETU_REQUIRE_TRUSTED_CHECKSUMS:-false}" == true ]]; then
+  checksum_args+=(--require-trusted)
+fi
+python3 "$root/scripts/phase4/artifact_checksum_gate.py" "$evidence/artifact-checksums.tsv" "${checksum_args[@]}" \
+  | tee "$evidence/artifact-checksum-verification.json" || status=1
 shopt -s nullglob
 apks=(app/build/outputs/apk/release/*-unsigned.apk)
 notice=app/build/generated/aboutLibraries/release/res/raw/aboutlibraries.json

@@ -39,3 +39,35 @@ unsigned signing/install/publication skips are not required checks. No branch
 protection or remote settings were changed by this code. These workflow
 triggers deliberately run all ten checks even for documentation-only changes;
 the tradeoff is more CI minutes in exchange for no silent scope exclusions.
+
+### Strict plugin lock and reviewed artifact-byte gate
+
+The materialized root build now activates strict buildscript dependency locking
+using `phase1/overlay/buildscript-gradle.lockfile`, generated from the same 125
+reviewed coordinates. The existing post-resolution comparison stays in place.
+The static materialization fixtures check equality for every variant; actual
+Gradle resolution and runtime dependency verification still need exact-commit CI.
+
+The selected artifact checksum gate parses both the release runtime and root
+buildscript inventories and rejects missing, added, changed, duplicate or
+malformed artifact identities. Unsigned PR builds may record
+`EVIDENCE_ONLY` if no independently reviewed manifest exists. A production
+publication dispatch must supply a reviewed
+`docs/audit/evidence/trusted-stable-artifacts.tsv` or
+`docs/audit/evidence/trusted-core-artifacts.tsv` for the respective variant.
+These files are deliberately absent until an owner obtains and checks hashes
+against independent trustworthy publisher/repository evidence. Do not populate
+them by copying the candidate output. A manifest match alone is not full
+Gradle metadata/signature verification or license clearance.
+
+The release build already enables R8 resource/code shrinking. Static
+archive-size comparison is not sufficient evidence to delete retained libraries.
+
+For reproducible physical-device measurements, an owner with a trusted signed
+candidate, the matching BUILD.txt and SHA256SUMS.txt, and an idle disposable
+physical ARM64 device can run the separate
+`scripts/phase4/device_performance.py --help`. The script verifies the exact
+already-installed APK, requires explicit permission to stop/restart only
+AgentSetu, and records three launch-time and PSS samples, not raw dumps or
+device identifiers. It does not install, sign, sign in, collect energy or
+measure data-directory storage. No physical measurement was run for this change.

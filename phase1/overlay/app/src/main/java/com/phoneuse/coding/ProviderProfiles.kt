@@ -38,8 +38,15 @@ data class ProviderProfile(
     val enabled: Boolean = true,
     val requireProviderSpendCap: Boolean = false,
     val planAccountFingerprint: String? = null,
+    val chatRequestReasoningEffort: Boolean = false,
+    val chatRequestStreamUsage: Boolean = true,
 ) {
+    internal val configurableChatParameters: Boolean get() =
+        kind !in setOf(ProviderKind.CHATGPT, ProviderKind.OPENAI, ProviderKind.CLAUDE) &&
+            kind.tokenCoverage == ProviderTokenCoverage.OBSERVED_ONLY
+
     fun validate() {
+        require(configurableChatParameters || (!chatRequestReasoningEffort && chatRequestStreamUsage))
         require(planAccountFingerprint == null || (kind == ProviderKind.CHATGPT &&
             planAccountFingerprint.matches(Regex("[0-9a-f]{64}"))))
         require(!requireProviderSpendCap || kind == ProviderKind.OPENROUTER)

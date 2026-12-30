@@ -28,6 +28,7 @@ internal class ProviderUsageJournal(
 ) {
     private val json = Json { encodeDefaults = true }
     private val data = File(directory, "usage.json")
+    private val clockFile = File(directory, "usage.clock")
     private fun <T> locked(block: () -> T): T = synchronized(processLock) {
         check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
         FileChannel.open(File(directory, "usage.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { ch ->
@@ -76,6 +77,7 @@ internal class ProviderUsageJournal(
                 check(valid(it.run) && valid(it.profile) && valid(it.ticket) && it.state in STATES)
                 check(it.maxCalls in 1..40 && it.maxTokens in 1..1_000_000)
                 check(it.tokens == null || (it.tokens in 0..4_294_967_294L && it.state == "SUCCESS"))
+                check(it.recordedAt == null || it.recordedAt >= 0)
                 check(it.providerScope == null || it.providerScope.matches(SCOPE))
                 check(it.usageSource == null || (it.tokens != null &&
                     it.usageSource in setOf("PROVIDER_RESPONSE", "OWNER_ENTERED")))
@@ -86,9 +88,11 @@ internal class ProviderUsageJournal(
         check(rows.size <= MAX_ROWS && rows.map { it.ticket }.distinct().size == rows.size)
         val bytes = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(UsageEntry.serializer()), rows).toByteArray()
         check(bytes.size <= MAX_BYTES)
-        // The lock is held: one bounded staging slot survives a crash, never
-        // replay it as authoritative state. Delete the slot before reuse.
-        val tmp = File(directory, "usage.pending").toPath()
+        atomicWrite(data, "usage.pending", bytes)
+    }
+    private fun atomicWrite(destination: File, staging: String, bytes: ByteArray) {
+        // One bounded staging slot per record; never replay crash-stale bytes.
+        val tmp = File(directory, staging).toPath()
         Files.deleteIfExists(tmp)
         try {
             FileChannel.open(tmp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { ch ->
@@ -96,8 +100,18 @@ internal class ProviderUsageJournal(
                 while (buffer.hasRemaining()) ch.write(buffer)
                 ch.force(true)
             }
-            Files.move(tmp, data.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(tmp, destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally { Files.deleteIfExists(tmp) }
+    }
+    private fun storedClockFloor(rows: List<UsageEntry>): Long {
+        // Existing installations without a watermark migrate using the newest
+        // retained record. Once present, a malformed watermark blocks sends.
+        val rowFloor = rows.maxOfOrNull { it.recordedAt ?: 0L } ?: 0L
+        if (!clockFile.exists()) return rowFloor
+        check(clockFile.isFile && clockFile.length() in 1L..20L)
+        val recorded = clockFile.readText()
+        check(recorded.matches(Regex("[0-9]{1,19}\\n")))
+        return maxOf(rowFloor, recorded.trim().toLong())
     }
     fun reserve(run: String, profiles: List<String>, maxCalls: Int, maxTokens: Long,
                 scopes: Map<String, String> = emptyMap()): UsageBatch? = locked {
@@ -106,6 +120,8 @@ internal class ProviderUsageJournal(
         require(scopes.isEmpty() || (profiles.all { it in scopes } && scopes.values.all { it.matches(SCOPE) }))
         val now = clock()
         val existing = read()
+        require(now >= 0)
+        if (sharedLiveLedger && now < storedClockFloor(existing)) return@locked null
         val all = if (sharedLiveLedger) retainedRows(existing, now) else existing
         val rows = all.filter { it.run == run }
         if (sharedLiveLedger) {
@@ -129,6 +145,9 @@ internal class ProviderUsageJournal(
             return@locked null
         val add = profiles.map { UsageEntry(UUID.randomUUID().toString(), run, it, maxCalls, maxTokens,
             recordedAt = now, providerScope = scopes[it]) }
+        // Advance the watermark before any retention pruning. If a crash
+        // leaves only the watermark, admission stays conservative.
+        if (sharedLiveLedger) atomicWrite(clockFile, "usage-clock.pending", "$now\n".toByteArray())
         write(all + add)
         UsageBatch(run, add.map { it.ticket })
     }

@@ -22,9 +22,23 @@ class AutomaticUiRelayTest {
     private val planner = RelayEndpoint("com.example.chat","https://chatgpt.com/c/one","Project A","Message","Send","Stop")
     private val developer = planner.copy(link="https://chatgpt.com/c/two",anchor="Codex A")
     private fun loop() = AutomaticUiRelay(RelayConfig(planner,developer,"demo/repo","feat/test","Add tests"))
+    private fun termuxLoop() = AutomaticUiRelay(
+        RelayConfig(planner, null, "demo/repo", "feat/test", "Add tests", shareTermuxPatch = true))
+    private fun proof(req: RelayRequest, exit: Int = 0, repository: String = "demo/repo",
+                      base: String = "a".repeat(40), digest: String = "b".repeat(64),
+                      patch: String = "diff --git a/fixture.txt b/fixture.txt\n--- a/fixture.txt\n+++ b/fixture.txt\n@@ -1 +1 @@\n-old\n+fixture\n") = buildJsonObject {
+        put("run", req.run); put("nonce", req.nonce); put("role", req.role.name); put("task", req.task)
+        put("attempt", req.attempt); put("decision", "RESULT"); put("detail", "Fixture report")
+        put("tests", if (exit == 0) "PASSED" else "FAILED")
+        putJsonObject("evidence") {
+            put("repository", repository); put("branch", "feat/test"); put("base", base)
+            put("digest", digest); put("changedFiles", 1); put("testExit", exit); put("patch", patch)
+        }
+    }.toString()
     private fun reply(req: RelayRequest, decision: String, tests: String = "UNKNOWN") = buildJsonObject {
         put("run",req.run); put("nonce",req.nonce); put("role",req.role.name); put("task",req.task)
         put("attempt",req.attempt); put("decision",decision); put("detail","Fixture report"); put("tests",tests)
+        req.expectedReviewDigest?.let { put("reviewedDigest", it) }
     }.toString()
     @Test fun interruptedOrUnknownMarkersRequireExplicitRecovery() {
         for (state in listOf("STARTED", "DISPATCH_INTENT", "REPLY_ACCEPTED",

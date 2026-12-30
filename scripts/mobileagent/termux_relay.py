@@ -23,6 +23,11 @@ IO_CHUNK = 16_384
 MAX_INTENTS = 1000
 MAX_REVIEW_PATCH = 800
 MAX_TEST_FILE_BYTES = 16 * 1024 * 1024
+MAX_TEST_GROWTH_BYTES = 128 * 1024 * 1024
+MIN_FREE_BYTES = 128 * 1024 * 1024
+MAX_TEST_TREE_ENTRIES = 30_000
+MAX_TEST_NEW_ENTRIES = 4_000
+MONITOR_INTERVAL = 0.5
 NONCE_TTL_MS = 5 * 60 * 1000
 NONCE_FUTURE_MS = 30 * 1000
 RETENTION_MS = 7 * 24 * 60 * 60 * 1000
@@ -32,7 +37,42 @@ def require(ok):
     if not ok:
         raise ValueError("relay guard")
 
-def run(argv, cwd, timeout, stdin=None, env=None, file_limit=None):
+class WorkspaceBudget:
+    """Best-effort sampled aggregate guard; not a kernel quota or sandbox."""
+    def __init__(self, roots):
+        self.roots = tuple(Path(root).resolve(strict=True) for root in roots)
+        require(all(root.is_dir() for root in self.roots))
+        self.before_bytes, self.before_entries = self.measure()
+        self.check()
+
+    def measure(self):
+        total = entries = 0
+        pending = list(self.roots)
+        while pending:
+            parent = pending.pop()
+            with os.scandir(parent) as children:
+                for child in children:
+                    entries += 1
+                    require(entries <= MAX_TEST_TREE_ENTRIES)
+                    try:
+                        info = child.stat(follow_symlinks=False)
+                    except FileNotFoundError:
+                        continue  # Concurrent temporary-file cleanup.
+                    total += max(info.st_size, getattr(info, "st_blocks", 0) * 512)
+                    if stat.S_ISDIR(info.st_mode):
+                        pending.append(Path(child.path))
+        return total, entries
+
+    def check(self):
+        for root in self.roots:
+            fs = os.statvfs(root)
+            require(fs.f_bavail * fs.f_frsize >= MIN_FREE_BYTES)
+        total, entries = self.measure()
+        require(total <= self.before_bytes + MAX_TEST_GROWTH_BYTES and
+                entries <= self.before_entries + MAX_TEST_NEW_ENTRIES)
+
+
+def run(argv, cwd, timeout, stdin=None, env=None, file_limit=None, monitor=None):
     def limit_test_files():
         # The relay process is single-threaded. The limit is inherited by test
         # descendants; it is per-file, not an aggregate filesystem quota.
@@ -41,6 +81,9 @@ def run(argv, cwd, timeout, stdin=None, env=None, file_limit=None):
         resource.setrlimit(resource.RLIMIT_FSIZE, (bound, bound))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     deadline = time.monotonic() + timeout
+    if monitor is not None:
+        monitor()
+    next_check = time.monotonic() + MONITOR_INTERVAL
     with selectors.DefaultSelector() as streams, subprocess.Popen(
         argv, cwd=cwd,
         stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
@@ -64,7 +107,11 @@ def run(argv, cwd, timeout, stdin=None, env=None, file_limit=None):
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired(argv, timeout)
-                for key, event in streams.select(remaining):
+                if monitor is not None and time.monotonic() >= next_check:
+                    monitor()
+                    next_check = time.monotonic() + MONITOR_INTERVAL
+                wait = remaining if monitor is None else min(remaining, max(0, next_check - time.monotonic()))
+                for key, event in streams.select(wait):
                     stream = key.fileobj
                     try:
                         if event == selectors.EVENT_WRITE:
@@ -89,7 +136,19 @@ def run(argv, cwd, timeout, stdin=None, env=None, file_limit=None):
                     streams.unregister(stream)
                     stream.close()
 
-            return p.wait(timeout=max(0, deadline - time.monotonic())), output.decode("utf-8")
+            while monitor is not None and p.poll() is None:
+                monitor()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(argv, timeout)
+                try:
+                    p.wait(timeout=min(remaining, MONITOR_INTERVAL))
+                except subprocess.TimeoutExpired:
+                    pass
+            status = p.wait(timeout=max(0, deadline - time.monotonic()))
+            if monitor is not None:
+                monitor()
+            return status, output.decode("utf-8")
         finally:
             # Timeout or completion must not leave descendants running.
             try:
@@ -232,7 +291,8 @@ def workspace_evidence(work, head, allowed):
         require(path.resolve() == path)
         digest.update(name.encode() + b"\0")
         if path.exists():
-            require(path.is_file())
+            info = path.lstat()
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
             with path.open("rb") as reader:
                 content = reader.read(MAX_OUTPUT - total + 1)
             total += len(content)
@@ -286,6 +346,9 @@ def main(argv):
     work = Path(cfg["workspace"]).resolve(strict=True)
     codex = Path(cfg["codex"]).resolve(strict=True)
     require(work.is_dir() and work != Path.home() and codex.is_file() and os.access(codex,os.X_OK))
+    private_root = ROOT.resolve(strict=True)
+    require(private_root == ROOT and not private_root.is_relative_to(work) and
+            not work.is_relative_to(private_root) and not codex.is_relative_to(work))
     tests = cfg["test_argv"]
     require(isinstance(tests,list) and 1 <= len(tests) <= 16 and all(isinstance(x,str) and 0 < len(x) <= 300 for x in tests))
     runner = Path(tests[0]).resolve(strict=True)
@@ -344,7 +407,9 @@ def main(argv):
             with tempfile.TemporaryDirectory(prefix="test-", dir=ROOT) as tmp:
                 clean_env = {"PATH": os.pathsep.join([str(runner.parent), TERMUX_BIN, os.defpath]), "HOME": tmp, "TMPDIR": tmp,
                              "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
-                status,_ = run([str(runner), *tests[1:]],work,40,env=clean_env,file_limit=MAX_TEST_FILE_BYTES)
+                budget = WorkspaceBudget((work, Path(tmp)))
+                status,_ = run([str(runner), *tests[1:]],work,40,env=clean_env,file_limit=MAX_TEST_FILE_BYTES,
+                               monitor=budget.check)
             require(scope() == head and workspace_evidence(work, head, allowed) == evidence)
             reply["tests"] = "PASSED" if status == 0 else "FAILED"
             receipt = {"repository": repo, "branch": branch, "base": head, "digest": evidence[1],

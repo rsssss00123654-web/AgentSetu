@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 
 /** Fixed Anthropic models endpoint with a bounded cursor walk. */
 internal suspend fun claudeModelCatalog(http: OkHttpClient, key: String,
-    endpoint: HttpUrl = "https://api.anthropic.com/v1/models".toHttpUrl()): List<String> = withContext(Dispatchers.IO) {
+    endpoint: HttpUrl = "https://api.anthropic.com/v1/models".toHttpUrl()): ModelCatalog = withContext(Dispatchers.IO) {
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(25)
     val models = linkedSetOf<String>()
     val cursors = mutableSetOf<String>()
@@ -41,12 +41,12 @@ internal suspend fun claudeModelCatalog(http: OkHttpClient, key: String,
             .forEach(models::add)
         val more = page.getValue("has_more").jsonPrimitive
         require(!more.isString && more.booleanOrNull != null) { "Invalid Anthropic catalog pagination" }
-        if (more.booleanOrNull == false) return@withContext models.toList()
+        if (more.booleanOrNull == false) return@withContext ModelCatalog(models.toList(), CatalogCoverage.COMPLETE_PROVIDER_PAGES)
         val next = page.getValue("last_id").jsonPrimitive
         require(next.isString && next.content.matches(Regex("[A-Za-z0-9_.-]{1,160}")) && cursors.add(next.content)) {
             "Invalid or repeated Anthropic catalog cursor"
         }
         cursor = next.content
     }
-    models.toList()
+    ModelCatalog(models.toList(), CatalogCoverage.PARTIAL_LIMIT)
 }

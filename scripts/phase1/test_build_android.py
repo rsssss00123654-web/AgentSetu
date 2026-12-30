@@ -41,6 +41,8 @@ class BuildAndroidTest(unittest.TestCase):
                                  "if: github.event_name == 'workflow_dispatch' && inputs.publish == true && "
                                  "github.ref == 'refs/heads/main'")
                 self.assertIn("environment: agentsetu-release", sign_job)
+                self.assertIn("AGENTSETU_REQUIRE_TRUSTED_CHECKSUMS: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}", source)
+                self.assertIn("needs: build", sign_job)
                 guard = preview_job.splitlines()[0].strip()
                 self.assertEqual(guard, "if: github.event_name == 'workflow_dispatch' && "
                                         "inputs.preview_install == true && inputs.publish != true")

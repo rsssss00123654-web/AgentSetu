@@ -121,22 +121,35 @@ internal fun accountBoundPlanAuth(auth: ModelAuth, guard: Mutex, expected: Strin
 internal fun secureProviderHttp(): OkHttpClient = OkHttpClient.Builder().followRedirects(false)
     .followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(30, TimeUnit.SECONDS).build()
 
+internal enum class CatalogCoverage {
+    COMPLETE_PROVIDER_PAGES, PARTIAL_LIMIT, PROVIDER_PAGINATION_UNKNOWN
+}
+
+internal data class ModelCatalog(val models: List<String>, val coverage: CatalogCoverage) {
+    val coverageLabel: String get() = when (coverage) {
+        CatalogCoverage.COMPLETE_PROVIDER_PAGES -> "Provider reported end of catalog; filtered to chat candidates."
+        CatalogCoverage.PARTIAL_LIMIT -> "Catalog is partial (page or display limit reached). Use a manual exact model ID if needed."
+        CatalogCoverage.PROVIDER_PAGINATION_UNKNOWN -> "Provider pagination coverage is unverified; use a manual exact model ID if needed."
+    }
+}
+
 internal fun interface ModelCatalogLoader {
-    suspend fun models(profile: ProviderProfile): List<String>
+    suspend fun models(profile: ProviderProfile): ModelCatalog
 }
 
 /** Treat catalog results as untrusted strings; discovery never changes a selected model automatically. */
 internal class ModelDiscovery(private val loader: ModelCatalogLoader) {
-    suspend fun discover(profile: ProviderProfile): List<String> {
+    suspend fun discover(profile: ProviderProfile): ModelCatalog {
         profile.validate()
-        val list = try { withTimeout(30_000) { loader.models(profile) } }
+        val catalog = try { withTimeout(30_000) { loader.models(profile) } }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { throw IllegalStateException("Model discovery failed") }
-        require(list.size <= 20_000) { "Model catalog too large" }
-        return list.asSequence().filter {
+        require(catalog.models.size <= 20_000) { "Model catalog too large" }
+        val candidates = catalog.models.asSequence().filter {
             it.matches(Regex("[A-Za-z0-9@][A-Za-z0-9_.:/@+-]{0,159}")) &&
                 it.lowercase() !in setOf("auto", "openrouter/auto") && ModelProviders.chatCapable(it)
-        }.distinct().take(500).toList()
+        }.distinct().take(501).toList()
+        return ModelCatalog(candidates.take(500), if (candidates.size > 500) CatalogCoverage.PARTIAL_LIMIT else catalog.coverage)
     }
 
     companion object {
@@ -164,7 +177,8 @@ internal class ModelDiscovery(private val loader: ModelCatalogLoader) {
                 } else frozen.keys[p.id].orEmpty()
                 require(!p.kind.keyRequired || key.isNotBlank())
                 if (mode == AuthMode.CLAUDE) claudeModelCatalog(http, key)
-                else ModelProviders.listModels(mode, key, http, if (mode == AuthMode.COMPATIBLE) p.endpoint() else "")
+                else ModelCatalog(ModelProviders.listModels(mode, key, http, if (mode == AuthMode.COMPATIBLE) p.endpoint() else ""),
+                    CatalogCoverage.PROVIDER_PAGINATION_UNKNOWN)
             })
         }
     }

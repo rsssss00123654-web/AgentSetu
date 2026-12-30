@@ -41,7 +41,7 @@ internal fun ProviderSettingsScreen(
     var activePlanRegistration by remember { mutableStateOf<String?>(null) }
     var planAccounts by remember { mutableStateOf(emptyList<PlanAccountChoice>()) }
     val context = LocalContext.current
-    var discovered by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    var discovered by remember { mutableStateOf<Pair<String, ModelCatalog>?>(null) }
     var kind by remember { mutableStateOf(ProviderKind.OPENAI) }
     var model by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("") }
@@ -49,7 +49,7 @@ internal fun ProviderSettingsScreen(
     var editingCredential by remember { mutableStateOf<String?>(null) }
     var replacementKey by remember { mutableStateOf("") }
     var draftConfirmed by remember { mutableStateOf(false) }
-    var draftModels by remember { mutableStateOf<List<String>?>(null) }
+    var draftModels by remember { mutableStateOf<ModelCatalog?>(null) }
     var draftSelected by remember { mutableStateOf(emptyList<String>()) }
     var catalogFilter by remember { mutableStateOf("") }
     var testIds by remember { mutableStateOf(emptyList<String>()) }
@@ -282,6 +282,28 @@ internal fun ProviderSettingsScreen(
                                     }) { Text("Remove key from this profile") }
                                 }
                             }
+                            if (p.configurableChatParameters) {
+                                Text("Compatibility parameters (one request; no automatic retry)")
+                                Row {
+                                    Checkbox(p.chatRequestReasoningEffort, onCheckedChange = { checked ->
+                                        settings = settings.copy(profiles = settings.profiles.map {
+                                            if (it.id == p.id) it.copy(chatRequestReasoningEffort = checked) else it
+                                        })
+                                        testConfirmed = false; health = health - p.id; roleComparison = emptyMap()
+                                    })
+                                    Text("Request reasoning_effort only if supported")
+                                }
+                                Row {
+                                    Checkbox(p.chatRequestStreamUsage, onCheckedChange = { checked ->
+                                        settings = settings.copy(profiles = settings.profiles.map {
+                                            if (it.id == p.id) it.copy(chatRequestStreamUsage = checked) else it
+                                        })
+                                        testConfirmed = false; health = health - p.id; roleComparison = emptyMap()
+                                    })
+                                    Text("Request streaming usage (recommended)")
+                                }
+                                if (!p.chatRequestStreamUsage) Text("Missing usage still blocks automatic continuation and requires reconciliation.")
+                            }
                             if (p.kind == ProviderKind.OPENROUTER) {
                                 Row {
                                     Checkbox(p.requireProviderSpendCap, onCheckedChange = { checked ->
@@ -386,7 +408,9 @@ internal fun ProviderSettingsScreen(
                         } catch (_: Exception) { message = "Invalid configuration or limits. No test started." }
                     }) { Text("Test selected models") }
                 }
-                discovered?.let { (id, models) ->
+                discovered?.let { (id, catalog) ->
+                    val models = catalog.models
+                    Text(catalog.coverageLabel)
                     val original = settings.profiles.firstOrNull { it.id == id }
                     if (original != null && models.isNotEmpty()) {
                         Text("Discovered models: ${models.size}")
@@ -455,7 +479,9 @@ internal fun ProviderSettingsScreen(
                             }
                         } catch (_: Exception) { message = "Invalid provider, key or HTTPS endpoint. No discovery started." }
                     }) { Text("Discover available models") }
-                    draftModels?.let { models ->
+                    draftModels?.let { catalog ->
+                        val models = catalog.models
+                        Text(catalog.coverageLabel)
                         Text("${models.size} candidate chat models returned (bounded catalog).")
                         OutlinedTextField(catalogFilter, { catalogFilter = it.take(160) }, label = { Text("Search models") }, singleLine = true)
                         val matches = models.filter { it.contains(catalogFilter, ignoreCase = true) }
