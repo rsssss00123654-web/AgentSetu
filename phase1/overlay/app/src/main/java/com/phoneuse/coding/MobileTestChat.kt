@@ -177,7 +177,9 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         Text("Recorded live chat / route-test usage")
         recordedUsage.forEach { (id, count) ->
             val label = settings?.profiles?.firstOrNull { it.id == id }?.let { it.kind.label + " · " + it.model } ?: "Removed profile"
-            Text("$label: ${count.attempts} attempts, ${count.observedTokens} observed tokens" + (if (count.unknownUsage) " · unknown usage" else "") + (if (count.limitReached) " · provider limit reached" else ""))
+            Text("$label: ${count.attempts} attempts, ${count.observedTokens} accounted tokens" +
+                (if (count.ownerEnteredAttempts > 0) " · ${count.ownerEnteredTokens} owner-entered (${count.ownerEnteredAttempts} attempts)" else "") +
+                (if (count.legacyUnattributedTokens > 0) " · ${count.legacyUnattributedTokens} legacy source unknown" else "") + (if (count.unknownUsage) " · unknown usage" else "") + (if (count.limitReached) " · provider limit reached" else ""))
         }
         OutlinedButton(enabled = !busy, onClick = {
             busy = true
@@ -195,13 +197,13 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
             val tokens = verifiedTokens.toLongOrNull()
             AlertDialog(
                 onDismissRequest = { reconciliation = null },
-                title = { Text("Verify provider usage") },
+                title = { Text("Owner reconciliation") },
                 text = {
                     Column {
                         Text("Profile ${entry.profile} · run ${entry.run} · attempt ${entry.ticket}")
-                        Text("Enter the total tokens confirmed by provider records for this attempt. Use zero only if records confirm no usage.")
+                        Text("Enter tokens from provider records for this exact attempt. Use zero only if records confirm no usage. AgentSetu does not independently verify this entry.")
                         OutlinedTextField(verifiedTokens, { verifiedTokens = it.take(10) },
-                            label = { Text("Verified tokens") }, singleLine = true)
+                            label = { Text("Owner-entered tokens") }, singleLine = true)
                     }
                 },
                 confirmButton = {
@@ -214,12 +216,12 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                                     usage.reconcile(entry.ticket, checkNotNull(tokens))
                                     usage.summary()
                                 }
-                                message = "Provider usage recorded."
+                                message = "Owner-entered usage recorded; not independently billing-verified."
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { message = "Usage reconciliation failed." }
                             finally { busy = false }
                         }
-                    }) { Text("Record verified usage") }
+                    }) { Text("Record owner-entered usage") }
                 },
                 dismissButton = { TextButton(onClick = { reconciliation = null }) { Text("Cancel") } },
             )

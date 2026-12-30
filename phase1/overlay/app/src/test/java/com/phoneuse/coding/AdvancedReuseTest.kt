@@ -97,8 +97,28 @@ class AdvancedReuseTest {
         shared.reconcile(entry.ticket, 37)
         val reopened = ProviderUsageJournal.live(root)
         assertEquals(37L, reopened.summary().getValue("a").observedTokens)
+        assertEquals(37L, reopened.summary().getValue("a").ownerEnteredTokens)
         assertTrue(reopened.unresolvedUsage().isEmpty())
         assertNotNull(reopened.reserve("next", listOf("a"), 4, 100))
+    }
+
+
+    @Test fun crashStaleStagingSlotIsNotReplayedAndProviderUsageKeepsProvenance() {
+        val dir = tmp.newFolder()
+        val j = journal(dir)
+        val first = checkNotNull(j.reserve("first", listOf("a"), 4, 1000))
+        j.finish(first, listOf(ProviderAttempt("a", ProviderAttemptState.SUCCESS, "fixture", Usage(12, 3))))
+        val stale = File(dir, "usage.pending")
+        stale.writeText("incomplete crash data")
+        val next = checkNotNull(j.reserve("next", listOf("b"), 4, 1000))
+        assertFalse(stale.exists())
+        j.finish(next, listOf(ProviderAttempt<String>("b", ProviderAttemptState.UNKNOWN)))
+        j.reconcile(next.tickets.single(), 7)
+        assertEquals(15L, j.summary().getValue("a").observedTokens)
+        assertEquals(0L, j.summary().getValue("a").ownerEnteredTokens)
+        assertEquals(7L, j.summary().getValue("b").ownerEnteredTokens)
+        assertEquals(1, j.summary().getValue("b").ownerEnteredAttempts)
+        assertTrue(j.unresolvedUsage().isEmpty())
     }
 
     @Test fun liveLedgerRecoversOrphanedReservationsButPreservesActiveOnes() {

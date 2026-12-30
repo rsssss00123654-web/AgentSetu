@@ -36,7 +36,9 @@ data class ProviderAttempt<T>(
     val diagnosticLabel: String? = null,
 )
 
-data class ProviderUsageSummary(val attempts: Int, val observedTokens: Long, val unknownUsage: Boolean, val limitReached: Boolean = false)
+data class ProviderUsageSummary(val attempts: Int, val observedTokens: Long, val unknownUsage: Boolean, val limitReached: Boolean = false,
+                                val ownerEnteredTokens: Long = 0, val legacyUnattributedTokens: Long = 0,
+                                val ownerEnteredAttempts: Int = 0)
 data class ProviderResult<T>(
     val selected: T?,
     val attempts: List<ProviderAttempt<T>>,

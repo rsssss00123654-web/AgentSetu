@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
-import java.io.FileOutputStream
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -15,7 +15,8 @@ import java.util.UUID
 internal data class UsageEntry(val ticket: String, val run: String, val profile: String,
                                val maxCalls: Int, val maxTokens: Long,
                                val state: String = "PENDING", val tokens: Long? = null,
-                               val recordedAt: Long? = null, val providerScope: String? = null)
+                               val recordedAt: Long? = null, val providerScope: String? = null,
+                               val usageSource: String? = null)
 internal data class UsageBatch(val run: String, val tickets: List<String>)
 
 /** Durable per-profile usage/reservation ledger. Pending or unknown cannot silently be retried after process death. */
@@ -68,7 +69,7 @@ internal class ProviderUsageJournal(
 
     private fun read(data: File = this.data): List<UsageEntry> {
         if (!data.exists()) return emptyList()
-        check(data.length() <= 3_072_000)
+        check(data.length() <= MAX_BYTES)
         return json.decodeFromString<List<UsageEntry>>(data.readText()).also { rows ->
             check(rows.size <= MAX_ROWS && rows.map { it.ticket }.distinct().size == rows.size)
             rows.forEach {
@@ -76,19 +77,27 @@ internal class ProviderUsageJournal(
                 check(it.maxCalls in 1..40 && it.maxTokens in 1..1_000_000)
                 check(it.tokens == null || (it.tokens in 0..4_294_967_294L && it.state == "SUCCESS"))
                 check(it.providerScope == null || it.providerScope.matches(SCOPE))
+                check(it.usageSource == null || (it.tokens != null &&
+                    it.usageSource in setOf("PROVIDER_RESPONSE", "OWNER_ENTERED")))
             }
         }
     }
     private fun write(rows: List<UsageEntry>) {
         check(rows.size <= MAX_ROWS && rows.map { it.ticket }.distinct().size == rows.size)
-        val tmp = File.createTempFile("usage-", ".tmp", directory)
+        val bytes = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(UsageEntry.serializer()), rows).toByteArray()
+        check(bytes.size <= MAX_BYTES)
+        // The lock is held: one bounded staging slot survives a crash, never
+        // replay it as authoritative state. Delete the slot before reuse.
+        val tmp = File(directory, "usage.pending").toPath()
+        Files.deleteIfExists(tmp)
         try {
-            FileOutputStream(tmp).use {
-                it.write(json.encodeToString(kotlinx.serialization.builtins.ListSerializer(UsageEntry.serializer()), rows).toByteArray())
-                it.fd.sync()
+            FileChannel.open(tmp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { ch ->
+                val buffer = ByteBuffer.wrap(bytes)
+                while (buffer.hasRemaining()) ch.write(buffer)
+                ch.force(true)
             }
-            Files.move(tmp.toPath(), data.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally { tmp.delete() }
+            Files.move(tmp, data.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally { Files.deleteIfExists(tmp) }
     }
     fun reserve(run: String, profiles: List<String>, maxCalls: Int, maxTokens: Long,
                 scopes: Map<String, String> = emptyMap()): UsageBatch? = locked {
@@ -132,7 +141,8 @@ internal class ProviderUsageJournal(
             require(attempt.state.name in STATES && attempt.state.name != "PENDING")
             val usage = attempt.usage
             require(usage == null || (attempt.state == ProviderAttemptState.SUCCESS && usage.inputTokens >= 0 && usage.outputTokens >= 0))
-            ticket to old.copy(state = attempt.state.name, tokens = usage?.let { it.inputTokens.toLong() + it.outputTokens.toLong() })
+            ticket to old.copy(state = attempt.state.name, tokens = usage?.let { it.inputTokens.toLong() + it.outputTokens.toLong() },
+                usageSource = if (usage != null) "PROVIDER_RESPONSE" else null)
         }
         write(all.map { changes[it.ticket] ?: it })
     }
@@ -147,7 +157,7 @@ internal class ProviderUsageJournal(
         val entry = rows.single { it.ticket == ticket }
         check(canReconcile(entry))
         write(rows.map {
-            if (it.ticket == ticket) it.copy(state = "SUCCESS", tokens = verifiedTokens) else it
+            if (it.ticket == ticket) it.copy(state = "SUCCESS", tokens = verifiedTokens, usageSource = "OWNER_ENTERED") else it
         })
     }
 
@@ -155,11 +165,15 @@ internal class ProviderUsageJournal(
         read().filter { run == null || it.run == run }.groupBy { it.profile }.mapValues { (_, rows) ->
             ProviderUsageSummary(rows.size, rows.sumOf { it.tokens ?: 0L },
                 rows.any { it.state in setOf("PENDING", "UNKNOWN") || (it.state == "SUCCESS" && it.tokens == null) },
-                rows.any { it.state == "LIMIT_REACHED" })
+                rows.any { it.state == "LIMIT_REACHED" },
+                ownerEnteredTokens = rows.filter { it.usageSource == "OWNER_ENTERED" }.sumOf { it.tokens ?: 0L },
+                legacyUnattributedTokens = rows.filter { it.usageSource == null }.sumOf { it.tokens ?: 0L },
+                ownerEnteredAttempts = rows.count { it.usageSource == "OWNER_ENTERED" })
         }
     }
     companion object {
         private const val MAX_ROWS = 6000
+        private const val MAX_BYTES = 3_072_000
         private const val DAY_MS = 86_400_000L
         private const val RETENTION_DAYS = 30L
         internal const val DAILY_ATTEMPTS = 100
