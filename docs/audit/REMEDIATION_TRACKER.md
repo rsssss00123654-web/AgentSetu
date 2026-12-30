@@ -867,3 +867,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: CI_VERIFIED
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Regression and external verification pending.
+
+### CI follow-up — selector preview (AS-26)
+
+On audit head `432817c4246baae4cb56330d83b6dc9f32faa03c`, Mobiletest run 52683037765/job 163041502048 compiled and executed 2,098 JVM tests (2,096 passed, 1 failed, 1 skipped). The sole failure was the selector preview's empty-composer fixture (line 27); it incorrectly represented a placeholder as actual draft text. The follow-up marks the fixture as a visible hint, retaining the separate real-draft test and production fail-closed detection. Phase 2, Phase 4, host and native runner checks on that head succeeded; exact-follow-up CI and actual device acceptance remain pending.

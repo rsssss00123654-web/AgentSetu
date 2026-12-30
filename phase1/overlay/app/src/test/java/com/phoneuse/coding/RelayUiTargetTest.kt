@@ -6,7 +6,8 @@ import org.junit.Test
 class RelayUiTargetTest {
     private val destination = RelayEndpoint("com.example.app", "", "Project A", "Composer", "Send", "Working")
     private val title = PhoneNode(listOf(0), "Project A", false, false, false, "")
-    private val composer = PhoneNode(listOf(1), "Message", true, true, false, "", viewId = "Composer")
+    // Android may expose the placeholder as text; isShowingHintText distinguishes it from a real draft.
+    private val composer = PhoneNode(listOf(1), "Message", true, true, false, "", hint = true, viewId = "Composer")
     private val screen = PhoneView(destination.pkg, 7, listOf(title, composer))
 
     @Test fun validatesOnlyExactUniqueVisibleScope() {

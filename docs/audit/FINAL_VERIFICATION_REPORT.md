@@ -159,3 +159,7 @@ satisfied by the workflow files alone. Authenticate provider/model/account and
 billing checks and perform owner-authorized physical/emulator/device tests last.
 Do not merge, sign, publish or invoke owner credentials without explicit
 authorization. This is an evidence snapshot, not a claim AS-01–55 are closed.
+
+### Follow-up CI verification
+
+The initial published audit head `432817c4246baae4cb56330d83b6dc9f32faa03c` resolved the pinned Gradle plugins and compiled the Android test suite successfully. [Mobiletest run 52683037765](https://github.com/rsssss00123654-web/AgentSetu/actions/runs/52683037765), failed job 163041502048, reported 2,098 tests completed: 2,096 passed, one failed and one skipped. The sole failure was `RelayUiTargetTest.previewReportsReadinessWithoutPrivateScreenLabels` at line 27. The fixture supplied placeholder text as actual composer text because its `hint` flag defaulted to false. The follow-up sets the empty composer's hint flag explicitly and keeps the real-draft case false; production draft detection is unchanged. At this snapshot Phase 2, Phase 4, host and native runner workflows passed. The other five workflows were running. The follow-up commit requires fresh exact-head CI; no merge or release clearance is inferred.
