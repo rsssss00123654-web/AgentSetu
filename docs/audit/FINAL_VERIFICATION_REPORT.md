@@ -8,6 +8,25 @@ mobile variants. Run IDs: Phase 0 52734260886, Phase 1 52734260830, Phase 2
 mobiletest 52734260838, mobileagent 52734260916, Stable 52734260822, Core
 52734260915. Parent success does not certify this new source batch.
 
+## Follow-up model matrix and provider localization
+
+Commit `77bcdb036b012a677d046694ef22c3ee1830da90` was pushed with the
+ten-finding batch below. Its Phase 2 (52741207069), Phase 4 (52741207007),
+host (52741206975) and runner (52741207074) passed, including mandatory
+positive native scratch preflight in the host job; six other checks were
+still running at this snapshot. Additional AS-13 code now compares all
+explicitly selected models in one bounded three-role matrix, one shared
+durable run/call/token budget, stopping across models at unknown usage or
+limits. Tests cover exact selected order, six-request success, insufficient
+budget and stopping before other profiles. Text-only capability remains an
+explicit design limit; this is not live tool/vision evidence. Additional
+AS-35 safety/consent, model selection, API-key setup and 17 typed health
+statuses plus two formatted messages use Android resources in en/hi/ar/ko.
+The localization fixture now checks every new resource and format slot.
+Phase 1 localization suite 4/4; exact new Android CI required. Other
+detailed diagnostics remain untranslated and actual TalkBack/IME/font
+behavior is still external.
+
 ## Latest code remediation and remaining verification
 
 | Finding | New source change and regression | Boundary still open |

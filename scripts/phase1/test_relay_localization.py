@@ -43,3 +43,18 @@ class RelayLocalizationTest(unittest.TestCase):
             for key, value in english.items():
                 self.assertIn('R.string.'+key, screen)
                 self.assertEqual(re.findall(r'%\d+\$[ds]',value), re.findall(r'%\d+\$[ds]', localized[key]))
+
+
+    def test_provider_safety_and_health_resources_match_in_all_locales(self):
+        screen = (ROOT/'java/com/phoneuse/coding/ProviderSettingsScreen.kt').read_text()
+        for filename in ("provider_safety.xml", "provider_health.xml"):
+            def values(locale):
+                return {e.get('name'):e.text for e in ET.parse(ROOT/'res'/locale/filename).getroot()}
+            english = values("values")
+            self.assertGreaterEqual(len(english), 19)
+            for locale in ("values-hi", "values-ar", "values-ko"):
+                localized = values(locale)
+                self.assertEqual(localized.keys(), english.keys())
+                for key, value in english.items():
+                    self.assertIn("R.string."+key, screen)
+                    self.assertEqual(re.findall(r'%\d+\$[ds]', value), re.findall(r'%\d+\$[ds]', localized[key]))

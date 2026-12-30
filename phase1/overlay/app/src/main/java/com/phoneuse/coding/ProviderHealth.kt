@@ -50,28 +50,44 @@ internal data class ProviderHealthResult(val profileId: String, val status: Prov
 /** Sequential, user-selected text probes. No tools, history, project data, fallback or retries at this layer. */
 internal object ProviderHealth {
     suspend fun compareRoles(settings: ProviderSettings, profileId: String, resolver: ProviderResolver,
-        journal: ProviderUsageJournal): Map<ProviderRole, String> {
-        require(settings.maxCalls >= ProviderRole.entries.size)
-        require(settings.profiles.any { it.enabled && it.id == profileId })
-        val route = ProviderRoute(ProviderMode.SINGLE, listOf(profileId))
-        val routed = settings.copy(planner = route, developer = route, reviewer = route)
-        val engine = MultiProviderEngine(routed, ProviderPermit("role-probe-" + UUID.randomUUID(), setOf(profileId)), resolver, journal)
-        return ProviderRole.entries.associateWith { role ->
-            val challenge = buildJsonObject {
-                put("ready", true)
-                put("role", role.name)
-                put("challenge", UUID.randomUUID().toString())
-            }
-            fun accepts(reply: String) = runCatching { Json.parseToJsonElement(reply) == challenge }.getOrDefault(false)
-            val result = engine.advise(role, "Return exactly this JSON object and no additional text:\n$challenge") { reply ->
-                true.takeIf { accepts(reply) }
-            }
-            val attempt = result.attempts.singleOrNull()
-            when {
-                result.selected != null -> "Valid structured reply and reported usage · ${attempt?.routingDiagnostic().orEmpty()}"
-                attempt?.value?.let(::accepts) == true -> "Valid structured reply · not eligible for adoption · ${checkNotNull(attempt).routingDiagnostic()}"
-                attempt != null -> attempt.routingDiagnostic()
-                else -> "No request dispatched · inspect call limit or unresolved usage"
+        journal: ProviderUsageJournal): Map<ProviderRole, String> =
+        compareRoleMatrix(settings, listOf(profileId), resolver, journal).getValue(profileId)
+
+    /** One bounded, explicitly selected batch. No provider fallback or implicit capability inference. */
+    suspend fun compareRoleMatrix(settings: ProviderSettings, profileIds: List<String>, resolver: ProviderResolver,
+        journal: ProviderUsageJournal): Map<String, Map<ProviderRole, String>> {
+        settings.validate()
+        require(profileIds.isNotEmpty() && profileIds.distinct() == profileIds &&
+            profileIds.size <= settings.maxCalls / ProviderRole.entries.size)
+        require(profileIds.all { id -> settings.profiles.any { it.enabled && it.id == id } })
+        val run = "role-probe-" + UUID.randomUUID()
+        var blocked = false
+        return profileIds.associateWith { profileId ->
+            val route = ProviderRoute(ProviderMode.SINGLE, listOf(profileId))
+            val routed = settings.copy(planner = route, developer = route, reviewer = route)
+            // All engines use the same durable reservation run and share one call/token limit.
+            val engine = MultiProviderEngine(routed, ProviderPermit(run, setOf(profileId)), resolver, journal)
+            ProviderRole.entries.associateWith { role ->
+                if (blocked) "No request dispatched · previous limit or uncertain usage"
+                else {
+                    val challenge = buildJsonObject {
+                        put("ready", true)
+                        put("role", role.name)
+                        put("challenge", UUID.randomUUID().toString())
+                    }
+                    fun accepts(reply: String) = runCatching { Json.parseToJsonElement(reply) == challenge }.getOrDefault(false)
+                    val result = engine.advise(role, "Return exactly this JSON object and no additional text:\n$challenge") { reply ->
+                        true.takeIf { accepts(reply) }
+                    }
+                    val attempt = result.attempts.singleOrNull()
+                    blocked = result.budgetBlocked || result.usage.values.any { it.unknownUsage || it.limitReached }
+                    when {
+                        result.selected != null -> "Valid structured reply and reported usage · ${attempt?.routingDiagnostic().orEmpty()}"
+                        attempt?.value?.let(::accepts) == true -> "Valid structured reply · not eligible for adoption · ${checkNotNull(attempt).routingDiagnostic()}"
+                        attempt != null -> attempt.routingDiagnostic()
+                        else -> "No request dispatched · inspect call limit or unresolved usage"
+                    }
+                }
             }
         }
     }

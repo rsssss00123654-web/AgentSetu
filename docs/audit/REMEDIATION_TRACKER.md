@@ -2,6 +2,15 @@
 
 Base commit 913b93bef07be763702861e72121bc6fc8a6be74. Audit findings are preliminary and each requires independent verification.
 
+## Provider matrix and setup localization follow-up
+
+`77bcdb0` host/runner/Phase 2/Phase 4 checks passed at snapshot, including
+the mandatory native scratch preflight. The following batch adds multi-model
+three-role probes sharing one durable budget and stops the entire matrix
+after uncertain usage, plus four-language provider setup and typed probe
+status resources. No live or paid request was made; new Android CI pending.
+See the fresh report for precise residual boundaries.
+
 ## Latest continuation (2026-12-30)
 
 Exact parent `e9352164d7e451d5f61a8c28b713bf821a6fdd4b` **10/10 CI successful**,

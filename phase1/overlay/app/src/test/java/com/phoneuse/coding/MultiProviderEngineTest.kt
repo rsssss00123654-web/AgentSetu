@@ -62,6 +62,61 @@ class MultiProviderEngineTest {
         } finally { path.deleteRecursively() }
     }
 
+    @Test fun roleMatrixSharesOneBudgetAndStopsOtherModelsAfterUnknownUsage() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-matrix-").toFile()
+        try {
+            val journal = ProviderUsageJournal(path)
+            val calls = mutableListOf<String>()
+            val resolver = ProviderResolver { profile ->
+                calls += profile.id
+                AdapterLease(Phase2ModelAdapter(object : ModelClient {
+                    override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                        onTextDelta: (String) -> Unit): ModelTurn {
+                        assertTrue(tools.isEmpty())
+                        val reply = (input.single() as InputItem.UserText).text.substringAfterLast('\n')
+                        return ModelTurn(reply, emptyList(), if (calls.size == 1) Usage(5, 2) else null)
+                    }
+                }))
+            }
+            val result = ProviderHealth.compareRoleMatrix(settings(ProviderMode.SINGLE, maxCalls = 6),
+                listOf("a", "b"), resolver, journal)
+            assertEquals(listOf("a", "b"), result.keys.toList())
+            assertEquals(listOf("a", "a"), calls)
+            assertTrue(result.getValue("a").getValue(ProviderRole.DEVELOPER).contains("usage unknown"))
+            assertTrue(result.getValue("b").values.all { it.contains("No request dispatched") })
+            assertEquals(2, journal.summary().getValue("a").attempts)
+            assertNull(journal.summary()["b"])
+            val invalid = runCatching { ProviderHealth.compareRoleMatrix(settings(ProviderMode.SINGLE, maxCalls = 5),
+                listOf("a", "b"), resolver, journal) }
+            assertTrue(invalid.isFailure)
+            assertEquals(2, calls.size)
+        } finally { path.deleteRecursively() }
+    }
+
+    @Test fun completeRoleMatrixUsesSelectedOrderAndSixReservedCalls() = runBlocking {
+        val path = java.nio.file.Files.createTempDirectory("agentsetu-role-matrix-full-").toFile()
+        try {
+            val journal = ProviderUsageJournal(path)
+            val calls = mutableListOf<String>()
+            val resolver = ProviderResolver { profile ->
+                calls += profile.id
+                AdapterLease(Phase2ModelAdapter(object : ModelClient {
+                    override suspend fun next(instructions: String, input: List<InputItem>, tools: List<ToolSpec>,
+                        onTextDelta: (String) -> Unit): ModelTurn {
+                        assertTrue(tools.isEmpty())
+                        return ModelTurn((input.single() as InputItem.UserText).text.substringAfterLast('\n'),
+                            emptyList(), Usage(5, 2))
+                    }
+                }))
+            }
+            val result = ProviderHealth.compareRoleMatrix(settings(ProviderMode.SINGLE, maxCalls = 6),
+                listOf("b", "a"), resolver, journal)
+            assertEquals(listOf("b", "b", "b", "a", "a", "a"), calls)
+            assertTrue(result.values.flatMap { it.values }.all { it.contains("Valid structured reply") })
+            assertEquals(6, journal.summary().values.sumOf { it.attempts })
+        } finally { path.deleteRecursively() }
+    }
+
     @Test fun cancelledReservationIsExplicitlyUnresolvedAndCannotBeResent() = runBlocking {
         val path = java.nio.file.Files.createTempDirectory("agentsetu-role-cancel-").toFile()
         try {

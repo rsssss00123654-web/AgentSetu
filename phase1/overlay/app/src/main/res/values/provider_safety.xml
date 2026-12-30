@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_provider_back">Back</string>
+    <string name="agentsetu_provider_title">AI providers</string>
+    <string name="agentsetu_provider_backup">Settings backup / restore</string>
+    <string name="agentsetu_provider_signout">Sign out</string>
+    <string name="agentsetu_provider_profiles">Saved profiles</string>
+    <string name="agentsetu_provider_capability">Application capability: text/structured role replies only. Vision and tools are disabled, not verified.</string>
+    <string name="agentsetu_provider_daily">Across live profiles on this installation, new requests stop at 100 reserved attempts or 1,000,000 observed tokens per UTC day. Provider charges may differ from observed usage.</string>
+    <string name="agentsetu_provider_approve_key">Approve saved key for this destination</string>
+    <string name="agentsetu_provider_key_replace">Replacement API key</string>
+    <string name="agentsetu_provider_key_change">Replace key in draft</string>
+    <string name="agentsetu_provider_key_cancel">Cancel key change</string>
+    <string name="agentsetu_provider_key_set">Set or replace key</string>
+    <string name="agentsetu_provider_key_remove">Remove key from this profile</string>
+    <string name="agentsetu_provider_missing_usage">Missing usage still blocks automatic continuation and requires reconciliation.</string>
+    <string name="agentsetu_provider_billing_read">Authorize read-only key usage check</string>
+    <string name="agentsetu_provider_billing_aggregate">Aggregate key status cannot settle an unresolved individual attempt.</string>
+    <string name="agentsetu_provider_billing_cap">Require verified finite OpenRouter key cap (including BYOK); stop if unverified or exhausted</string>
+    <string name="agentsetu_provider_select_test">Select for connection test</string>
+    <string name="agentsetu_provider_discover">Discover models</string>
+    <string name="agentsetu_provider_remove">Remove</string>
+    <string name="agentsetu_provider_tests">Model connection tests</string>
+    <string name="agentsetu_provider_select_all">Select all enabled models</string>
+    <string name="agentsetu_provider_clear_selection">Clear test selection</string>
+    <string name="agentsetu_provider_consent">I approve these selected destinations and their potential charges.</string>
+    <string name="agentsetu_provider_matrix">Role comparison sends at most three synthetic requests per selected model, one for each role, in a single bounded batch. Each response must echo its unique challenge and role. Limits or uncertain usage stop the remaining matrix. It checks text, JSON and reported usage only, not tools, vision or coding execution.</string>
+    <string name="agentsetu_provider_matrix_button">Compare all three roles on selected models</string>
+    <string name="agentsetu_provider_test_button">Test selected models</string>
+    <string name="agentsetu_provider_no_models">No compatible models returned.</string>
+    <string name="agentsetu_provider_add">Add profile · smart setup</string>
+    <string name="agentsetu_provider_base_url">Base URL</string>
+    <string name="agentsetu_provider_discover_consent">I confirm this key belongs to this provider and authorize its model-list request.</string>
+    <string name="agentsetu_provider_discover_available">Discover available models</string>
+    <string name="agentsetu_provider_search">Search models</string>
+    <string name="agentsetu_provider_prev">Previous</string>
+    <string name="agentsetu_provider_next">Next</string>
+    <string name="agentsetu_provider_add_selected">Add selected models</string>
+    <string name="agentsetu_provider_manual">Manual exact model ID</string>
+    <string name="agentsetu_provider_key_scope">The selected key will be stored for the selected provider and exact API destination only.</string>
+    <string name="agentsetu_provider_add_profile">Add profile</string>
+    <string name="agentsetu_provider_call_limit">Logical call limit (1–40)</string>
+    <string name="agentsetu_provider_token_limit">Observed token stop threshold</string>
+    <string name="agentsetu_provider_offline_test">Test routing offline</string>
+    <string name="agentsetu_provider_save">Validate and save</string>
+</resources>

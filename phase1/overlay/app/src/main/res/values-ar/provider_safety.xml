@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_provider_back">رجوع</string>
+    <string name="agentsetu_provider_title">مزودو AI</string>
+    <string name="agentsetu_provider_backup">نسخ الإعدادات واستعادتها</string>
+    <string name="agentsetu_provider_signout">تسجيل الخروج</string>
+    <string name="agentsetu_provider_profiles">الملفات المحفوظة</string>
+    <string name="agentsetu_provider_capability">قدرة التطبيق: ردود نصية ومنظمة للأدوار فقط. الرؤية والأدوات معطلة وغير متحققة.</string>
+    <string name="agentsetu_provider_daily">عبر جميع الملفات المباشرة في هذا التثبيت تتوقف الطلبات الجديدة عند 100 محاولة محجوزة أو مليون رمز مرصود لكل يوم UTC. قد تختلف رسوم المزود عن الاستخدام المرصود.</string>
+    <string name="agentsetu_provider_approve_key">وافق على المفتاح المحفوظ لهذه الوجهة</string>
+    <string name="agentsetu_provider_key_replace">مفتاح API بديل</string>
+    <string name="agentsetu_provider_key_change">استبدل المفتاح في المسودة</string>
+    <string name="agentsetu_provider_key_cancel">ألغِ تغيير المفتاح</string>
+    <string name="agentsetu_provider_key_set">عيّن المفتاح أو استبدله</string>
+    <string name="agentsetu_provider_key_remove">أزل المفتاح من هذا الملف</string>
+    <string name="agentsetu_provider_missing_usage">غياب الاستخدام يمنع المتابعة التلقائية ويتطلب المطابقة.</string>
+    <string name="agentsetu_provider_billing_read">وافق على فحص استخدام المفتاح للقراءة فقط</string>
+    <string name="agentsetu_provider_billing_aggregate">حالة الاستخدام الإجمالية للمفتاح لا تسوّي محاولة فردية غير محسومة.</string>
+    <string name="agentsetu_provider_billing_cap">اشترط حدًا مؤكدًا ومحدودًا لمفتاح OpenRouter (بما في ذلك BYOK)؛ توقف إن تعذر التحقق أو نفد الحد</string>
+    <string name="agentsetu_provider_select_test">اختر لاختبار الاتصال</string>
+    <string name="agentsetu_provider_discover">اكتشف النماذج</string>
+    <string name="agentsetu_provider_remove">إزالة</string>
+    <string name="agentsetu_provider_tests">اختبارات اتصال النماذج</string>
+    <string name="agentsetu_provider_select_all">اختر جميع النماذج المفعّلة</string>
+    <string name="agentsetu_provider_clear_selection">امسح اختيار الاختبار</string>
+    <string name="agentsetu_provider_consent">أوافق على الوجهات المحددة ورسومها المحتملة.</string>
+    <string name="agentsetu_provider_matrix">ترسل مقارنة الأدوار حتى ثلاثة طلبات اصطناعية لكل نموذج مختار في دفعة واحدة محدودة. يجب أن يكرر كل رد التحدي الفريد والدور. توقف الحدود أو الاستخدام غير المؤكد بقية الاختبارات. تتحقق من النص وJSON والاستخدام المبلّغ فقط، لا الأدوات أو الرؤية أو تنفيذ الكود.</string>
+    <string name="agentsetu_provider_matrix_button">قارن الأدوار الثلاثة في النماذج المحددة</string>
+    <string name="agentsetu_provider_test_button">اختبر النماذج المحددة</string>
+    <string name="agentsetu_provider_no_models">لم تُرجع نماذج متوافقة.</string>
+    <string name="agentsetu_provider_add">أضف ملفًا · إعداد ذكي</string>
+    <string name="agentsetu_provider_base_url">الرابط الأساسي</string>
+    <string name="agentsetu_provider_discover_consent">أؤكد أن المفتاح يخص هذا المزود وأوافق على طلب قائمة النماذج.</string>
+    <string name="agentsetu_provider_discover_available">اكتشف النماذج المتاحة</string>
+    <string name="agentsetu_provider_search">ابحث عن النماذج</string>
+    <string name="agentsetu_provider_prev">السابق</string>
+    <string name="agentsetu_provider_next">التالي</string>
+    <string name="agentsetu_provider_add_selected">أضف النماذج المحددة</string>
+    <string name="agentsetu_provider_manual">معرّف النموذج الدقيق يدويًا</string>
+    <string name="agentsetu_provider_key_scope">سيُحفظ المفتاح للمزود المحدد ووجهة API الدقيقة فقط.</string>
+    <string name="agentsetu_provider_add_profile">أضف ملفًا</string>
+    <string name="agentsetu_provider_call_limit">حد الاستدعاءات (1–40)</string>
+    <string name="agentsetu_provider_token_limit">عتبة إيقاف الرموز المرصودة</string>
+    <string name="agentsetu_provider_offline_test">اختبر التوجيه دون اتصال</string>
+    <string name="agentsetu_provider_save">تحقق واحفظ</string>
+</resources>
