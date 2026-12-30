@@ -1,3 +1,134 @@
+# AgentSetu — AS-01–55 latest source/evidence re-audit (release NOT cleared)
+
+**Date:** 2026-12-30 IST · **PR:** [#24](https://github.com/rsssss00123654-web/AgentSetu/pull/24), draft · **Branch:** `feat/complete-audit-remediation`.
+
+## Exact parent CI
+
+Verified parent `106abd2b15dd1520d22678a0f61c59e065bd9179`: **10/10 applicable PR workflows successful**.
+
+| Workflow | Run ID |
+| --- | ---: |
+| Phase 0 | 52741645235 |
+| Phase 1 | 52741645189 |
+| Phase 2 | 52741645176 |
+| Phase 4 | 52741645217 |
+| Host | 52741645302 |
+| Isolated runner | 52741645223 |
+| Mobile test | 52741645225 |
+| Mobile agent | 52741645218 |
+| Stable unsigned | 52741645213 |
+| Core unsigned | 52741645248 |
+
+Parent CI is not new-candidate CI. Signing, release install and publication
+are outside unsigned PR verification.
+
+## Current source changes
+
+- AS-51: replace sampled-only persistent storage admission with a mandatory
+  kernel filesystem total capacity limit for workspace, CLI home and private
+  host/Termux state. Require an owner-provisioned dedicated ext4/XFS or
+  disposable tmpfs mount, at most 2 GiB with 32 MiB available at admission;
+  reject ordinary system volumes, ambiguous mount records, nested mounts and
+  subdirectory bind mounts. Recheck at CLI invocation and inside scoped
+  execution. Read-only host advisory CLI now gets read-only workspace mounts,
+  dedicated capped scratch and Landlock too. The production helper does not
+  create mounts, grant privileges, resize filesystems, or certify native
+  device support. Existing 128 MiB scratch preflight now checks quota policy.
+- AS-35: 76 localized provider detail resources and 16 typed route readiness
+  and mode resources across English, Hindi, Arabic and Korean. Fixed status
+  uses resource IDs resolved in current composition. Readiness reasons are
+  typed and separate from provider labels and internal English diagnostics.
+  Tests check complete key coverage, format slots and renderer wiring. Some
+  detailed live outcome, simulation and billing diagnostics remain English.
+- AS-22: extend outer native mount/write boundary to read-only host
+  planner/reviewer CLI as well as Developer.
+
+## Local regression evidence
+
+Full seven Python suites ran on the candidate during the batch, all exit 0:
+host 81 passed + 1 unsupported local Landlock skip, Termux 30, Phase 1 25,
+Phase 2 79, Phase 4 54, release 14, runner 9 (**292 passed**).
+After final scope edits the host-specific 49/49 and scoped writes 6/6
+(+1 unsupported native skip), Termux native 4/4, and the complete Phase 1 suite 26/26
+were rerun (including the new typed routing localization test). Distinct
+current-suite tests total 294 passed and one unsupported native skip,
+combining the full runs with the affected reruns. New Kotlin/JVM, lint, native positive CI and unsigned artifacts
+are exact-head CI-dependent. The current environment lacks the native
+capability and Android build toolchain; this is not independent security,
+native owner host, provider or device acceptance. No mock is promoted to live
+evidence. No account login, paid call, signing, installation, merge,
+publication or settings mutation was performed.
+
+## Fresh AS-01–AS-55 disposition (latest)
+
+R = remediation code present, verification remains; P = implementation
+or assurance boundary still open; X = external contract/authority required;
+V = narrow historical verification only. These are disjoint and exhaustive.
+
+**Counts: 40 R, 9 P, 5 X, 1 V.**
+
+| ID | Disposition | Current source/evidence and unresolved boundary |
+| --- | --- | --- |
+| AS-01 | R | Bounded per-model Planner comparison, unique role/challenge and shared durable budget; reproduce original Planner response with affected live account/device. |
+| AS-02 | R | Explicit model selection and three-role comparison share one run budget; distinguish valid reply/adoption, stop on unknown usage. Original live failure still needs reproduction. |
+| AS-03 | R | 90s shared role deadline, bounded session/stream; real HTTP timing and cancellation pending. |
+| AS-04 | R | API advice is not Developer execution in AutomaticRelayScreen/MobileAgentService; authenticate actual routes. |
+| AS-05 | R | AutomaticUiRelay and Termux verify exact repo/branch/base/digest/test exit and bounded approved patch before continuation. Real authenticated loop/independent artifact review pending. |
+| AS-06 | R | AgentSetuActivity separates simulation/live routes; advisory claims cannot authorize next executor task. Real loop pending. |
+| AS-07 | R | MultiProviderEngine and RoutingDiagnostics govern ordered fallback/typed decisions; actual providers untested. |
+| AS-08 | X | HostExecutionScreen official UI handoff is explicit; no source-supported direct existing ChatGPT Project/Codex Cloud submission contract established. |
+| AS-09 | R | AuthorizedProviderServices scope/re-consent/refresh paths; owner OAuth and entitlement check last. |
+| AS-10 | R | Profile fingerprint and subject/registration mutex binding; actual entitlement and account switching pending. |
+| AS-11 | R | device_auth.py / HostDeviceProof challenge/key possession; actual Android Keystore and TLS pairing pending; no hardware-attestation claim. |
+| AS-12 | R | Encrypted HostRecoveryStore and explicit renewal/reconciliation; device process death and re-pair required. |
+| AS-13 | P | Bounded selected-model by three-role matrix, exact challenges, per-model result and shared durable call/token budget; profile/account/limit changes invalidate evidence. Text-only API is deliberate; authenticated model matrix, tools/vision execution and capability evidence not established. |
+| AS-14 | P | Bounded catalog, exact compatible-provider IDs, Gemini-specific normalization, cancellation and continuation hints, Claude cursor walk; unknown provider pagination is explicitly partial/unknown. Authenticated pagination contracts remain absent. |
+| AS-15 | P | Counted/estimated/output/observed policies, ancillary HTTP attempts, cached tokens and same-destination UTC spend-limit refusal; no universal hard money cap or independent provider billing. |
+| AS-16 | P | Durable shared ledger, exact destination, clock floor, cancellation to UNKNOWN and exact-attempt owner evidence digest with duplicate prevention. Owner-entered billing evidence is not independently authenticated. |
+| AS-17 | R | Settled-run retention, bounded reusable staging and clock rollback guard; long-term physical storage, tampering/power-loss acceptance unverified. |
+| AS-18 | R | First-request reasoning/stream-usage switches and fixed limits; no new automatic retry. Authenticated provider interoperability pending. |
+| AS-19 | R | Native isolated_tests and positive fixture on 106abd2 host/runner CI; new quota probe and configured owner host need verification. |
+| AS-20 | R | Termux read-only test snapshot, capped native scratch, network/PID/mount isolation, receipt, actual exit and new pre-dispatch persistent-volume requirement. Android native kernel and callbacks still external; ordinary Android user-data is not supported by the new quota gate. |
+| AS-21 | R | Host and Termux exact CLI checks, disposable native preflight, JSONL terminal handling; owner OS/version/credential-free preflight required. |
+| AS-22 | R | Landlock ABI 3+ and read-only bubblewrap plus metadata preflight; read-only advisory CLI now also scoped, no approved workspace writes. Prior positive host CI; exact new native CI and real owner kernel pending. |
+| AS-23 | R | GitHubExecution binds expected SHA, idempotent read-only recovery; live owner dispatch needed. |
+| AS-24 | R | GitHubCandidateEvidence bounds ZIP and verifies actual receipt, reviewed SHA, run/attempt, candidate artifact and patch digests. New JVM tests and real authorized dispatch/artifact pending. |
+| AS-25 | R | Host exact reviewed commit/ref and non-force publication reconciliation; no actual push tested by fixtures. |
+| AS-26 | R | RelayUiTarget read-only selector preview and exact package/target state; real Accessibility trees, locale and OEM behavior pending. |
+| AS-27 | X | Termux receipt binds inspected Git target; UI conversation identity remains owner-confirmed, not trusted remote identity. |
+| AS-28 | R | NativePermissionRouter and TermuxRelay recheck permission/service; physical denial/revocation and builds. |
+| AS-29 | R | MobileVoiceControls Hindi/English dictation and STOP actions; real recognizer and STOP acceptance. |
+| AS-30 | R | Durable relay markers and distinct simulation/live screens; process death, reboot and OEM device behavior pending. |
+| AS-31 | X | Local STOP and supported host/GitHub cancel, ambiguous Termux/UI outcome unreconciled; no supported remote cancel established. |
+| AS-32 | R | Bounded durable per-run/per-nonce intent and accepted evidence, full digest/base/exit in recovery, contiguous run/nonce validation, corrupt acknowledgement blocked. No automatic resend or continuation from ambiguous remote outcome; device recovery pending. |
+| AS-33 | R | Bounded watchdog and visible phase/terminal reason; physical lifecycle and pause expiry. |
+| AS-34 | R | RelaySetupStore encrypts owner-saved route/repo/branch only, activation not persisted; real Keystore and rotation needed. |
+| AS-35 | P | Resource-ID provider setup statuses, safety copy, credential consent, route labels, catalog quantities, typed readiness/reason/mode in en/hi/ar/ko. Detailed result/simulation, role matrix, billing and other experimental diagnostics still include English; device TalkBack/font/IME/small-screen instrumentation not fully verified. |
+| AS-36 | R | Encrypted ProviderSettingsStore, backup keys off, per-profile replacement; device invalidation and remote revoked session behavior. |
+| AS-37 | P | Credential destination and account binding, re-consent, redirects denied, sensitive view/raw credential filtering and bounded fixed prior outcomes; real clipboard, provider and Android privacy acceptance pending. |
+| AS-38 | R | Enrollment state and sanitized bounded owner-local operation intents; physical rotation/unpair and UI walkthrough. |
+| AS-39 | P | Reviewed strict runtime/root plugin locks, selected artifacts and per-component POM/module checksums, cross-config identity, SBOM/license/OSV. Independent trusted hashes and full licensing acceptance still owner-dependent. |
+| AS-40 | P | R8 usage/mapping attribution, exact installed APK and on-demand own-package storage counters, owner baseline comparison with device/variant/signer and recomputed medians. Cannot establish real device performance/energy or safe pruning without measurement. |
+| AS-41 | R | Adaptive polling/capture counters; real long-thread CPU/energy baseline pending. |
+| AS-42 | V | set_release_identity centralizes narrow release identity with prior verified CI; no new acceptance claim. |
+| AS-43 | P | Schema 4 owner acceptance, exact signed artifact identity, localized variant activation and supplied clean UI observer; actual API30–36 signed emulator/device, Accessibility/voice/STOP/Termux/coding results NOT_RUN. |
+| AS-44 | R | Both workflows define API30–36 emulator matrix, explicit signing authorization required; OEM test pending. |
+| AS-45 | X | Explicit workflow dispatch/environment/signer gate; actual required reviewer and repository settings owner-dependent, not altered. |
+| AS-46 | X | Ten unconditional PR/main workflows; 12 unique proposed required contexts. Actual ruleset and main-push CI require owner configuration and merge decision. |
+| AS-47 | R | Fixture readiness/exchange separate deadlines and redacted diagnostics. Historical intermittent failure cause remains unproven. |
+| AS-48 | R | device_acceptance verifies exact APK/cert/source metadata and owner attestations separately; trusted artifact retrieval/device needed. |
+| AS-49 | R | Parent 106abd2 Stable/Core unsigned workflows successful; independently reviewed checksum and explicit signing/install/publication gates. New exact-head checks and any signed result pending. |
+| AS-50 | R | Bounded decoded body/SSE units and Claude redirect guard; real provider oversized/partial responses pending. |
+| AS-51 | R | Replay-safe ledger rotation, capped test/developer scratch (128 MiB), kernel total persistent volume cap of 2 GiB each for workspace, CLI state and host/Termux state with 32 MiB admission reserve; deny system/ambiguous/nested/subdir bind mounts, recheck before CLI and within developer namespace. Owner must provision supported volumes and verify actual native capacity/ENOSPC/reboot; no universal phone quota or live claim. |
+| AS-52 | R | Generic supervision labels, separate patch consent and no raw recovery prompts/patches. Real screen and destination redaction assessment pending. |
+| AS-53 | R | Mock background capability restricted to supported mobiletest variant; parent 106abd2 mobiletest/mobileagent passed. Device acceptance and exact new CI pending. |
+| AS-54 | R | Pre-launch role/parallel minimum/worst-case call budget; live calls depend on account and usage. |
+| AS-55 | R | Fixed Mistral /v1/ endpoints and local request fixtures; actual Mistral inference requires owner-authorized account. |
+
+**Release decision:** not cleared. Remaining P items are not falsely closed; unsupported external contracts, independent provider billing/trust, residual translation and device verification require additional evidence or implementation. Owner provisioning is a new prerequisite; ordinary Android storage cannot be assumed compatible. Exact new-head checks still required.
+
+---
+
 # AgentSetu — continuation of AS-01–55 remediation (release not cleared)
 
 **Date:** 2026-12-30 IST. **PR:** [#24](https://github.com/rsssss00123654-web/AgentSetu/pull/24).

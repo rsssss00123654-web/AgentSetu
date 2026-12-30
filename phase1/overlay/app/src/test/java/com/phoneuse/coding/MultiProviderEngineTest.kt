@@ -553,7 +553,11 @@ class MultiProviderEngineTest {
         assertFalse(cfg.copy(maxObservedTokens = 15).routeReadiness(ProviderRole.PLANNER, null).ready)
         assertFalse(cfg.copy(planner = ProviderRoute(ProviderMode.COMBINED, ids)).routeReadiness(ProviderRole.PLANNER, null).ready)
         assertFalse(cfg.routeReadiness(ProviderRole.DEVELOPER, null).ready)
-        assertEquals(RouteReadiness(true, "Advice skipped"), cfg.routeReadiness(ProviderRole.DEVELOPER, null, optional = true))
+        val optional = cfg.routeReadiness(ProviderRole.DEVELOPER, null, optional = true)
+        assertTrue(optional.ready)
+        assertEquals(listOf(ReadinessDetail(ReadinessReason.ADVICE_SKIPPED)), optional.details)
+        assertEquals("Advice skipped", optional.message)
+        assertTrue(fallback.details.any { it.reason == ReadinessReason.MISSING_KEY })
     }
 
     @Test fun relayBudgetIncludesCorrectionAndOptionalAdviceFanOut() {

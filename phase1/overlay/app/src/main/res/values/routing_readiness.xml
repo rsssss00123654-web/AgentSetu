@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_routing_reason_disabled">Profile disabled</string>
+    <string name="agentsetu_routing_reason_missing_key">API key missing</string>
+    <string name="agentsetu_routing_reason_destination">Credential destination approval required</string>
+    <string name="agentsetu_routing_reason_plan">ChatGPT sign-in or plan access unavailable</string>
+    <string name="agentsetu_routing_reason_account">ChatGPT profile needs account binding</string>
+    <string name="agentsetu_routing_reason_tokens">Token allocation below 16 per attempt</string>
+    <string name="agentsetu_routing_reason_missing_profile">Profile missing</string>
+    <string name="agentsetu_routing_reason_advice_skipped">Advice skipped</string>
+    <string name="agentsetu_routing_reason_no_provider">No provider configured</string>
+    <string name="agentsetu_routing_reason_ready">Configuration ready · live response unverified</string>
+    <string name="agentsetu_routing_mode_single">Single provider</string>
+    <string name="agentsetu_routing_mode_fallback">Ordered fallback</string>
+    <string name="agentsetu_routing_mode_smart_auto">Ordered fallback (Smart auto)</string>
+    <string name="agentsetu_routing_mode_parallel">Parallel · first eligible response in route order</string>
+    <string name="agentsetu_routing_mode_combined">Combined · all responses must agree</string>
+    <string name="agentsetu_routing_calls">Call limit below %1$d</string>
+</resources>

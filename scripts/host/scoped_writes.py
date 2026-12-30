@@ -11,6 +11,7 @@ import ctypes
 import os
 from pathlib import Path
 import platform
+import re
 import stat
 import subprocess
 import sys
@@ -29,6 +30,61 @@ DIR_RIGHTS = FILE_RIGHTS | REMOVE_DIR | REMOVE_FILE | MAKE_DIR | MAKE_REG | REFE
 RUNTIME_RIGHTS = DIR_RIGHTS | MAKE_SOCK | MAKE_FIFO | MAKE_SYM
 MAX_ENTRIES = 20_000
 RUNTIME_TMP_BYTES = 128 * 1024 * 1024
+
+# Total filesystem capacity, not a sample of inode sizes. The owner supplies
+# dedicated volumes; no elevated mount operations are performed by this helper.
+PERSISTENT_VOLUME_BYTES = 2 * 1024 * 1024 * 1024
+PERSISTENT_RESERVE_BYTES = 32 * 1024 * 1024
+MOUNTINFO_MAX_BYTES = 2 * 1024 * 1024
+
+
+def volume_capacity(path, statvfs=os.statvfs):
+    info = statvfs(path)
+    capacity = info.f_blocks * info.f_frsize
+    check(info.f_frsize > 0 and 0 < capacity <= PERSISTENT_VOLUME_BYTES,
+          "persistent filesystem is not bounded")
+    check(info.f_bavail * info.f_frsize >= PERSISTENT_RESERVE_BYTES,
+          "persistent filesystem reserve unavailable")
+    return capacity
+
+
+def mount_records(raw):
+    check(len(raw) <= MOUNTINFO_MAX_BYTES, "mount table too large")
+    def decode(value):
+        return re.sub(r"\\(040|011|012|134)", lambda m: chr(int(m[1], 8)), value)
+    records = []
+    for line in raw.decode("utf-8", errors="surrogateescape").splitlines():
+        fields = line.split(" ")
+        separator = fields.index("-")
+        check(separator >= 6 and len(fields) >= separator + 4, "invalid mount table")
+        major, minor = map(int, fields[2].split(":"))
+        root, mount = map(lambda field: Path(decode(field)), fields[3:5])
+        check(root.is_absolute() and mount.is_absolute(), "invalid mount path")
+        records.append((mount, root, (major, minor), fields[separator+1]))
+    return records
+
+
+def require_persistent_quota(*paths, records=None, stat_path=os.stat, statvfs=os.statvfs):
+    if records is None:
+        with open("/proc/self/mountinfo", "rb") as source:
+            records = mount_records(source.read(MOUNTINFO_MAX_BYTES + 1))
+    for path in paths:
+        path = Path(path)
+        check(path.resolve(strict=True) == path and path.is_dir(), "invalid persistent directory")
+        candidates = [row for row in records if path.is_relative_to(row[0])]
+        check(bool(candidates), "persistent mount not identified")
+        depth = max(len(row[0].parts) for row in candidates)
+        selected = [row for row in candidates if len(row[0].parts) == depth]
+        check(len(selected) == 1, "ambiguous persistent mount")
+        mount, root, device, fs = selected[0]
+        check(mount != Path("/") and root == Path("/") and fs in {"ext4", "xfs", "tmpfs"},
+              "dedicated bounded filesystem required")
+        actual = stat_path(path).st_dev
+        check((os.major(actual), os.minor(actual)) == device and
+              stat_path(mount.parent).st_dev != actual, "persistent mount device mismatch")
+        check(not any(other != mount and other.is_relative_to(path)
+                      for other, _, _, _ in records), "nested persistent mounts prohibited")
+        volume_capacity(path, statvfs)
 
 
 class Ruleset(ctypes.Structure):
@@ -118,16 +174,21 @@ def apply_scope(rules):
         os.close(fd)
 
 
-def wrapped_command(workspace, approved, runtime, command, bwrap="/usr/bin/bwrap", bounded_runtime=None):
+def wrapped_command(workspace, approved, runtime, command, bwrap="/usr/bin/bwrap", bounded_runtime=None, persistent_runtime=None, read_only=False):
     helper = Path(__file__).resolve()
     check(not helper.is_relative_to(workspace), "trusted host helper must be installed outside the workspace")
     args = [sys.executable, "-I", str(helper), "--workspace", str(workspace)]
+    if read_only:
+        check(not approved, "read-only workspace cannot allow writes")
+        args += ["--read-only"]
     for path in approved:
         args += ["--allow", path]
     for path in runtime:
         args += ["--runtime", str(path)]
     if bounded_runtime is not None:
         args += ["--bounded-runtime", str(bounded_runtime)]
+    if persistent_runtime is not None:
+        args += ["--persistent-runtime", str(persistent_runtime)]
     return args + ["--bwrap", str(bwrap), "--", *command]
 
 
@@ -165,6 +226,9 @@ import os, sys
 scratch = Path(sys.argv[1])
 space = os.statvfs(scratch)
 assert space.f_blocks * space.f_frsize <= 128 * 1024 * 1024
+sys.path.insert(0, sys.argv[2])
+from scoped_writes import require_persistent_quota
+require_persistent_quota(scratch)
 (scratch / 'inside-only').write_text('fixture')
 denied(lambda: Path('sibling.txt').write_text('bad'))
 denied(lambda: Path('new-sibling').write_text('bad'))
@@ -189,7 +253,7 @@ print('SCOPED_WRITES_READY')
         scratch = root / "scratch"
         scratch.mkdir()
         command = wrapped_command(work, ["allowed.txt", "allowed-dir"], [scratch],
-                                  [sys.executable, "-I", "-c", probe, str(scratch)], bwrap=bwrap,
+                                  [sys.executable, "-I", "-c", probe, str(scratch), str(Path(__file__).resolve().parent)], bwrap=bwrap,
                                   bounded_runtime=scratch)
         result = subprocess.run(command, cwd=work, env={"PATH": os.defpath}, capture_output=True, timeout=20)
         if fixture_diagnostics and (result.returncode != 0 or result.stdout != b"SCOPED_WRITES_READY\n"):
@@ -205,17 +269,31 @@ print('SCOPED_WRITES_READY')
 
 
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "--check-quota":
+        try:
+            require_persistent_quota(*(Path(p).resolve(strict=True) for p in sys.argv[2:]))
+        except (ValueError, OSError):
+            sys.exit("AgentSetu dedicated persistent storage quota unavailable.")
+        print("AgentSetu persistent storage quota verified.")
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", required=True, type=Path)
-    parser.add_argument("--allow", action="append", required=True)
+    parser.add_argument("--allow", action="append", default=[])
+    parser.add_argument("--read-only", action="store_true")
     parser.add_argument("--runtime", action="append", default=[], type=Path)
     parser.add_argument("--bwrap", default="/usr/bin/bwrap")
     parser.add_argument("--bounded-runtime", type=Path)
+    parser.add_argument("--persistent-runtime", type=Path)
     parser.add_argument("--landlock-inner", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
-        rules = validated_roots(args.workspace, args.allow)
+        if args.read_only:
+            check(not args.allow and args.workspace.resolve(strict=True) == args.workspace and args.workspace.is_dir(),
+                  "invalid read-only workspace")
+            rules = []
+        else:
+            rules = validated_roots(args.workspace, args.allow)
         check(len(args.runtime) <= 2, "too many runtime directories")
         for path in args.runtime:
             check(path.resolve(strict=True) == path and path.is_dir() and
@@ -226,6 +304,16 @@ def main():
             check(args.bounded_runtime in args.runtime and args.runtime.count(args.bounded_runtime) == 1,
                   "bounded runtime must be a dedicated runtime directory")
         check(len(args.command) > 1 and args.command[0] == "--" and Path(args.command[1]).is_absolute(), "trusted absolute executable required")
+        if args.persistent_runtime is not None:
+            check(args.persistent_runtime in args.runtime and args.persistent_runtime != args.bounded_runtime,
+                  "invalid persistent runtime")
+            if args.landlock_inner:
+                # Approved bind mounts change the namespace topology; the same
+                # filesystem capacity must still hold in the execution namespace.
+                for path in [args.workspace, args.persistent_runtime]:
+                    volume_capacity(path)
+            else:
+                require_persistent_quota(args.workspace, args.persistent_runtime)
         if not args.landlock_inner:
             inner = [sys.executable, "-I", str(Path(__file__).resolve()), "--landlock-inner", *sys.argv[1:]]
             if args.bounded_runtime is not None:

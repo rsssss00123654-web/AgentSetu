@@ -114,9 +114,10 @@ print('AGENTSETU_TERMUX_NATIVE_READY')
             require(code == 0 and output == "AGENTSETU_TERMUX_NATIVE_READY\n" and not (candidate / "probe").exists())
 
     def developer(self, approved, runtime, command):
-        from scoped_writes import validated_roots, wrapped_command
+        from scoped_writes import validated_roots, wrapped_command, require_persistent_quota
+        require_persistent_quota(self.work, runtime[0], self.root.resolve(strict=True))
         validated_roots(self.work, approved)
-        return wrapped_command(self.work, approved, runtime, command, bwrap=self.bwrap, bounded_runtime=runtime[-1])
+        return wrapped_command(self.work, approved, runtime, command, bwrap=self.bwrap, bounded_runtime=runtime[-1], persistent_runtime=runtime[0])
 
     def preflight_developer(self):
         from scoped_writes import preflight

@@ -26,6 +26,30 @@ python3 scripts/host/agentsetu_host.py \
 6. In a supported Mobile Test, Mobile Agent or Core build, open Execution mode → Connect to host, enter the trusted HTTPS origin and owner pairing token, and verify exact scope/model. Use the matching updated Android APK and host script; old direct-bearer clients are intentionally refused. Submit a harmless bounded task with explicit approved file/directory prefixes (manual and automatic routes). Confirm Codex completion, changed files and test status. View diff preview and compare full diff on host (`git diff HEAD` plus new files); if test fails or correction is needed, approve one correction. Check STOP, reconnect and duplicate/restart handling. A stopped process does not prove provider-side cancellation.
 7. After reviewing native sandbox, tests, TLS and actual evidence, restart with explicit `--allow-push` only if the owner wants feature-branch publishing. Configure the host user's ordinary Git credential helper with minimal repo permission; no token is passed from the phone or given as an argument. Review the full diff, load the mobile preview and explicitly approve push. The host rechecks evidence, stages only reviewed paths, creates a commit and pushes a single non-force refspec to the configured feature branch. Check the remote on GitHub. The code does not open/merge PRs; the owner can open one on GitHub. For an ambiguous push or restart with a recorded push intent, the host checks the remote ref once. If it cannot confirm the exact commit, inspect the remote and workspace manually.
 
+## Required persistent storage quota (AS-51)
+
+Before enabling live execution, the owner must provision private, dedicated mounted
+ext4/XFS filesystems (for durable data) or explicitly disposable tmpfs volumes
+with total capacity at most 2 GiB per volume and at least 32 MiB free. The
+workspace, Codex home and host state may be separate directories on one volume
+or on separate bounded volumes; ordinary directories on the system volume,
+subdirectory bind mounts, overlapping/nested mounts or ambiguous mount
+identities are rejected. Use durable volumes for credentials and recovery
+journals if they must survive reboot. Do not copy secrets into a shared volume.
+Adjust the owner-provisioned paths in the launch arguments above, then check:
+
+```sh
+python3 -I scripts/host/scoped_writes.py --check-quota /absolute/workspace /absolute/private/codex-home /absolute/private/host-state
+```
+
+The check is read-only; it does not create or resize mounts. Both read-only and
+developer CLI dispatch recheck storage, and developer scope rechecks capacity
+inside its mount namespace. Scratch has a separate 128 MiB kernel tmpfs cap;
+native tests have an isolated read-only candidate and capped scratch. The
+volume limits apply to aggregate filesystem usage, not per-job byte accounting,
+and the reserve is admission-time rather than guaranteed free space throughout
+a run. On unsupported hosts the real route fails closed; do not bypass the check.
+
 ## Boundaries and recovery
 
 - TLS 1.2+ with bounded per-connection handshake workers (stalled TCP peers do not block the listener), short-lived paired bearer, strict fixed routes and bounded JSON, no redirects/retries on mobile, no raw shell/API-token forwarding. Credentials are memory-only; the host stores a hash of the active bearer. Revocation or expiry denies new requests but does not cancel an already-authorized running task. This is owner-paired, app-key-bound host authentication, not provider OAuth or hardware attestation. Android Keystore may be software-backed. The bootstrap is still a first-enrollment secret and must not be shared; after enrollment even a valid bootstrap cannot replace the pinned key. Revocation does not unpin the key. Host restart retains device enrollment and drops sessions and in-memory replay history. Generate a fresh bootstrap each time the host starts. No real-mobile verification or host deployment was performed during implementation.

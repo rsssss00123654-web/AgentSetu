@@ -12,36 +12,53 @@ internal val ProviderMode.displayLabel: String
         ProviderMode.COMBINED -> "Combined · all responses must agree"
     }
 
-internal data class RouteReadiness(val ready: Boolean, val message: String)
+internal enum class ReadinessReason(val diagnostic: String) {
+    DISABLED("Profile disabled"),
+    MISSING_KEY("API key missing"),
+    DESTINATION("Credential destination approval required"),
+    PLAN("ChatGPT sign-in or plan access unavailable"),
+    ACCOUNT("ChatGPT profile needs account binding"),
+    TOKENS("Token allocation below 16 per attempt"),
+    MISSING_PROFILE("Profile missing"),
+    ADVICE_SKIPPED("Advice skipped"),
+    NO_PROVIDER("No provider configured"),
+    READY("Configuration ready · live response unverified")
+}
 
-internal fun ProviderSettings.profileBlock(profile: ProviderProfile, planStatus: PlanStatus?): String? = when {
-    !profile.enabled -> "Profile disabled"
-    profile.kind.keyRequired && keys[profile.id].isNullOrBlank() -> "API key missing"
-    !credentialApproved(profile) -> "Credential destination approval required"
-    profile.kind == ProviderKind.CHATGPT && planStatus !in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED) ->
-        "ChatGPT sign-in or plan access unavailable"
-    profile.kind == ProviderKind.CHATGPT && profile.planAccountFingerprint == null -> "ChatGPT profile needs account binding"
-    profile.kind.tokenCoverage.capsOutput && maxObservedTokens / maxCalls < 16 -> "Token allocation below 16 per attempt"
+internal data class ReadinessDetail(val reason: ReadinessReason, val provider: String? = null)
+internal data class RouteReadiness(val ready: Boolean, val details: List<ReadinessDetail>, val requiredCalls: Int? = null) {
+    val message: String get() = (details.map { detail ->
+        detail.provider?.let { "$it · " }.orEmpty() + detail.reason.diagnostic
+    } + listOfNotNull(requiredCalls?.let { "Call limit below $it" })).joinToString("; ")
+}
+
+internal fun ProviderSettings.profileBlock(profile: ProviderProfile, planStatus: PlanStatus?): ReadinessReason? = when {
+    !profile.enabled -> ReadinessReason.DISABLED
+    profile.kind.keyRequired && keys[profile.id].isNullOrBlank() -> ReadinessReason.MISSING_KEY
+    !credentialApproved(profile) -> ReadinessReason.DESTINATION
+    profile.kind == ProviderKind.CHATGPT && planStatus !in setOf(PlanStatus.READY, PlanStatus.REFRESH_REQUIRED) -> ReadinessReason.PLAN
+    profile.kind == ProviderKind.CHATGPT && profile.planAccountFingerprint == null -> ReadinessReason.ACCOUNT
+    profile.kind.tokenCoverage.capsOutput && maxObservedTokens / maxCalls < 16 -> ReadinessReason.TOKENS
     else -> null
 }
 
 internal fun ProviderSettings.routeReadiness(role: ProviderRole, planStatus: PlanStatus?, optional: Boolean = false): RouteReadiness {
     val route = route(role)
-    if (route.profileIds.isEmpty()) return if (optional) RouteReadiness(true, "Advice skipped")
-        else RouteReadiness(false, "No provider configured")
+    if (route.profileIds.isEmpty()) return RouteReadiness(optional, listOf(ReadinessDetail(
+        if (optional) ReadinessReason.ADVICE_SKIPPED else ReadinessReason.NO_PROVIDER)))
     val issues = route.profileIds.mapNotNull { id ->
         val profile = profiles.firstOrNull { it.id == id }
-        val reason = if (profile == null) "Profile missing" else profileBlock(profile, planStatus)
-        reason?.let { "${profile?.kind?.label ?: "Provider"} · $it" }
+        val reason = if (profile == null) ReadinessReason.MISSING_PROFILE else profileBlock(profile, planStatus)
+        reason?.let { ReadinessDetail(it, profile?.kind?.label) }
     }
     val required = when (route.mode) {
         ProviderMode.PARALLEL, ProviderMode.COMBINED -> route.profileIds.size
         else -> 1
     }
     val ready = route.profileIds.size - issues.size >= required && maxCalls >= required
-    val details = if (maxCalls < required) issues + "Call limit below $required" else issues
-    return RouteReadiness(ready, if (details.isEmpty()) "Configuration ready · live response unverified"
-        else details.joinToString("; "))
+    val callIssue = required.takeIf { maxCalls < it }
+    return RouteReadiness(ready,
+        if (issues.isEmpty() && callIssue == null) listOf(ReadinessDetail(ReadinessReason.READY)) else issues, callIssue)
 }
 
 internal fun ProviderAttempt<*>.routingDiagnostic(): String = when {

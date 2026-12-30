@@ -53,8 +53,8 @@ internal fun DirectAdvisoryScreen(store: ProviderSettingsStore, plan: Authorized
         val readiness = saved?.let { config -> ProviderRole.entries.associateWith { config.routeReadiness(it, planStatus) } }
         ProviderRole.entries.forEach { role ->
             val route=saved?.route(role)
-            Text("${role.name} · ${route?.mode?.displayLabel ?: "not configured"}")
-            readiness?.get(role)?.let { Text(it.message) }
+            Text("${role.name} · ${route?.mode?.localizedLabel() ?: "not configured"}")
+            readiness?.get(role)?.let { Text(it.localizedMessage()) }
             route?.profileIds?.forEach { id ->
                 saved?.profiles?.firstOrNull { it.id==id }?.let { p ->
                     Text(p.kind.label+" · "+p.model+if(!p.kind.native) " · "+p.endpoint() else "")

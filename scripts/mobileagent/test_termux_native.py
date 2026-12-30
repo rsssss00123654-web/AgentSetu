@@ -48,6 +48,19 @@ class NativeTermuxContractTest(unittest.TestCase):
         self.assertNotIn(str(self.root), command)
         self.assertIn("--remount-ro", command)
 
+    def test_developer_rejects_unbounded_persistent_storage(self):
+        import types
+        home = self.root / "home"; home.mkdir()
+        scratch = self.root / "scratch"; scratch.mkdir()
+        def deny(*args):
+            self.assertEqual(args, (self.work, home, self.root.resolve()))
+            raise ValueError("quota unavailable")
+        module = types.SimpleNamespace(require_persistent_quota=deny,
+                                       wrapped_command=lambda *a, **kw: self.fail("dispatch after quota refusal"),
+                                       validated_roots=lambda *a: self.fail("scope after quota refusal"))
+        with patch.dict(sys.modules, {"scoped_writes": module}), self.assertRaisesRegex(ValueError, "quota unavailable"):
+            self.native.developer(["a"], [home, scratch], ["/bin/true"])
+
     def test_preflight_fails_closed_on_missing_kernel_observation(self):
         with self.assertRaises(ValueError):
             self.native.preflight(lambda *a, **kw: (0, "fake-success\n"))

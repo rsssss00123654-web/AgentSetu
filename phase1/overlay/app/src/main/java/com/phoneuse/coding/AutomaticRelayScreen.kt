@@ -175,8 +175,8 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         } else {
             listOf(ProviderRole.PLANNER, ProviderRole.DEVELOPER, ProviderRole.REVIEWER).forEach { role ->
                 val route = settings?.route(role)
-                Text(stringResource(R.string.agentsetu_relay_role_route, role.name, route?.mode?.displayLabel ?: stringResource(R.string.agentsetu_relay_not_configured)))
-                readiness?.get(role)?.let { Text(it.message) }
+                Text(stringResource(R.string.agentsetu_relay_role_route, role.name, route?.mode?.localizedLabel() ?: stringResource(R.string.agentsetu_relay_not_configured)))
+                readiness?.get(role)?.let { Text(it.localizedMessage()) }
                 route?.profileIds?.forEach { id -> settings?.profiles?.firstOrNull { it.id == id }?.let { p ->
                     Text(p.kind.label + " · " + p.model + if (!p.kind.native) " · " + p.endpoint() else "")
                 } }

@@ -2,6 +2,20 @@
 
 Base commit 913b93bef07be763702861e72121bc6fc8a6be74. Audit findings are preliminary and each requires independent verification.
 
+## Latest source/evidence continuation (2026-12-30)
+
+Exact parent `106abd2b15dd1520d22678a0f61c59e065bd9179`: 10/10 applicable PR
+workflows successful, including Stable/Core unsigned builds. Current report
+commit introduces enforced dedicated-volume capacity checks, fail-closed
+host/Termux dispatch, read-only host CLI scope and four-language provider
+setup/readiness resources. Full 292 Python tests passed with one unsupported
+native skip; affected final tests rerun. Latest exact-head CI, Android/native
+build, owner storage/device compatibility and live evidence still required.
+See [the complete 55-row re-audit](FINAL_VERIFICATION_REPORT.md#fresh-as-01as-55-disposition-latest).
+Historical status lines below are superseded by the per-finding latest
+re-audit line and the report's latest table. The report is not independent or
+a release clearance.
+
 ## Provider matrix and setup localization follow-up
 
 `77bcdb0` host/runner/Phase 2/Phase 4 checks passed at snapshot, including
@@ -44,7 +58,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-01 — High
 
-- Latest re-audit (R, 2026-12-30): ProviderHealth unique role/challenge probe, RoutingDiagnostics and durable usage; original missing Planner response needs affected live account/device.
+- Latest re-audit (R, 2026-12-30): Bounded per-model Planner comparison, unique role/challenge and shared durable budget; reproduce original Planner response with affected live account/device.
 - Original problem and audit evidence: Automatic API relay में selected null होने पर per-attempt कारण खो जाता है। checkNotNull के बाद service generic blocked message दिखाती है। [A/AutomaticRelayScreen.kt:121](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AutomaticRelayScreen.kt#L121) [A/MobileAgentService.kt:310](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileAgentService.kt#L310)
 - Proposed remediation: Redacted diagnostics में role, route, phase, timeout, provider status, usage certainty और safe next action दिखाएँ।
 - Verification required: Code + Device + Live
@@ -60,7 +74,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-02 — High
 
-- Latest re-audit (R, 2026-12-30): Role readiness plus distinct valid reply/eligible adoption states; same-model unique Developer challenge, usage-unknown blocks Reviewer. Reproduce original live failure.
+- Latest re-audit (R, 2026-12-30): Explicit model selection and three-role comparison share one run budget; distinguish valid reply/adoption, stop on unknown usage. Original live failure still needs reproduction.
 - Original problem and audit evidence: Planner/Developer silence के Candidate gates हैं। Empty route UI रोकती है, missing key/low allocation adapter unavailable करती है, missing usage reply को automation से हटा सकती है। Reviewer की route अलग है। [A/MobileTestChat.kt:73](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileTestChat.kt#L73) [A/ProviderAdapterFactory.kt:54](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderAdapterFactory.kt#L54) [A/MultiProviderEngine.kt:78](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MultiProviderEngine.kt#L78)
 - Proposed remediation: Start से पहले role readiness और capabilities दिखाएँ। Returned text और auto-adoption state अलग रखें।
 - Verification required: Code + Live
@@ -239,7 +253,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-13 — High
 
-- Latest re-audit (P, 2026-12-30): Same-profile unique per-role JSON challenge rejects wrong-role/stale responses; text-only role contract and meter tests. Authenticated model/capability matrix and supported tool/vision tests remain absent.
+- Latest re-audit (P, 2026-12-30): Bounded selected-model by three-role matrix, exact challenges, per-model result and shared durable call/token budget; profile/account/limit changes invalidate evidence. Text-only API is deliberate; authenticated model matrix, tools/vision execution and capability evidence not established.
 - Original problem and audit evidence: Provider list compatibility proof नहीं है। OpenAI/ChatGPT Responses, Claude SDK, Gemini/Grok endpoints और generic chat contracts अलग हैं। HTTPS gateway, provider parameters, usage और model capabilities अलग-अलग हैं। [A/ProviderProfiles.kt:8](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderProfiles.kt#L8) [A/ProviderProfiles.kt:50](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderProfiles.kt#L50) [A/ProviderAdapterFactory.kt:68](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderAdapterFactory.kt#L68)
 - Proposed remediation: Provider/model/version capability matrix और authorization, catalog, SSE usage तथा role JSON के opt-in contract probes जोड़ें।
 - Verification required: Code + Live
@@ -255,7 +269,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-14 — Medium
 
-- Latest re-audit (P, 2026-12-30): Claude bounded cursor walk partial/end; other typed catalogs and manual ID report unknown coverage. Provider-specific pagination completeness is not established against real endpoints.
+- Latest re-audit (P, 2026-12-30): Bounded catalog, exact compatible-provider IDs, Gemini-specific normalization, cancellation and continuation hints, Claude cursor walk; unknown provider pagination is explicitly partial/unknown. Authenticated pagination contracts remain absent.
 - Original problem and audit evidence: Catalog heuristic filter, ID regex और 500-entry सीमा लगाता है। Compatible loader body पूरी पढ़ता है। Large catalog, pagination और alternative model IDs की handling सीमित है। [A/AuthorizedProviderServices.kt:93](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AuthorizedProviderServices.kt#L93) [U/model/ChatCompletionsClient.kt:384](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/vendor/openphoneuse/app/src/main/java/com/phoneuse/model/ChatCompletionsClient.kt#L384) [U/app/ModelProviders.kt:131](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/vendor/openphoneuse/app/src/main/java/com/phoneuse/app/ModelProviders.kt#L131)
 - Proposed remediation: Bounded decoding, pagination/cursor और truncation/capability status दें। Manual ID path रखें।
 - Verification required: Code + Live
@@ -272,7 +286,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-15 — High
 
-- Latest re-audit (P, 2026-12-30): ProviderLimitPolicy and bounded transport meter distinguish generation/ancillary/unclassified attempts and cached tokens; missing usage blocks dispatch. Universal hard money cap and actual provider billing are not established.
+- Latest re-audit (P, 2026-12-30): Counted/estimated/output/observed policies, ancillary HTTP attempts, cached tokens and same-destination UTC spend-limit refusal; no universal hard money cap or independent provider billing.
 - Original problem and audit evidence: Universal hard spending cap नहीं है। OpenAI pre-count+output cap, Claude estimated input+output cap, कुछ chat providers पर output cap और OpenRouter optional key-limit metadata है। Host estimate बाद में जाँचता है और strict money config reject करता है। UI relay costs की अलग चेतावनी है। [A/ProviderAdapterFactory.kt:54](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderAdapterFactory.kt#L54) [M/AgentSetuOpenRouterSpend.kt:17](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/model/AgentSetuOpenRouterSpend.kt#L17) [scripts/host/automatic_loop.py:34](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L34) [scripts/host/automatic_loop.py:168](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L168) [A/AutomaticRelayScreen.kt:98](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AutomaticRelayScreen.kt#L98)
 - Proposed remediation: हर route पर enforced/estimated/unknown limit दिखाएँ। Hard budget केवल provider-backed enforcement के साथ allow करें। Ancillary HTTP calls और cached usage अलग track करें।
 - Verification required: Code + Live
@@ -288,7 +302,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-16 — High
 
-- Latest re-audit (P, 2026-12-30): Shared usage ledger, exact destination, clock floor, provenance and cancellation-to-UNKNOWN; owner-entered evidence digest is not independent authenticated billing reconciliation.
+- Latest re-audit (P, 2026-12-30): Durable shared ledger, exact destination, clock floor, cancellation to UNKNOWN and exact-attempt owner evidence digest with duplicate prevention. Owner-entered billing evidence is not independently authenticated.
 - Original problem and audit evidence: Usage budget run-scoped है। Single chat हर send में नया UUID देती है और अलग live screens अलग journals लेती हैं। Fresh run पुराने pending/unknown rows से global block नहीं लेता। [A/MobileTestChat.kt:19](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/MobileTestChat.kt#L19) [A/AgentSetuActivity.kt:64](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AgentSetuActivity.kt#L64) [A/ProviderUsageJournal.kt:52](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderUsageJournal.kt#L52)
 - Proposed remediation: Atomic profile/account ledger, daily limits और unresolved-charge reconciliation जोड़ें। Per-run limits बनाए रखें।
 - Verification required: Code + Live
@@ -341,7 +355,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-19 — High
 
-- Latest re-audit (R, 2026-12-30): isolated_tests sandbox startup preflight, mandatory positive native CI on 7a59f26 and 7cf4f55 host; dedicated configured owner host not exercised.
+- Latest re-audit (R, 2026-12-30): Native isolated_tests and positive fixture on 106abd2 host/runner CI; new quota probe and configured owner host need verification.
 - Original problem and audit evidence: Host configured tests workspace में host OS identity से चलाता है। Temporary HOME/env filesystem अथवा network isolation enforce नहीं करता। GitHub candidate verify job स्वतंत्र isolation step रखता है। [scripts/host/agentsetu_host.py:267](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L267) [.github/workflows/agentsetu-coding-candidate.yml:74](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/.github/workflows/agentsetu-coding-candidate.yml#L74)
 - Proposed remediation: Host startup पर isolation preflight अनिवार्य करें। Disposable identity/filesystem, credential-free env और network-denied test runner दें।
 - Verification required: Code + native host
@@ -357,7 +371,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-20 — High
 
-- Latest re-audit (R, 2026-12-30): Termux native boundary, read-only test candidate, capped tmpfs, network/PID/mount isolation, actual exit/receipt and native preflight. Android compatibility, CLI and callback still external.
+- Latest re-audit (R, 2026-12-30): Termux read-only test snapshot, capped native scratch, network/PID/mount isolation, receipt, actual exit and new pre-dispatch persistent-volume requirement. Android native kernel and callbacks still external; ordinary Android user-data is not supported by the new quota gate.
 - Original problem and audit evidence: Termux wrapper owner config, local workspace, CLI flags और test subprocess पर निर्भर है। Host जैसी explicit sanitized test environment और independently enforced per-file scope इस wrapper में नहीं है। [scripts/mobileagent/termux_relay.py:20](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobileagent/termux_relay.py#L20) [scripts/mobileagent/termux_relay.py:53](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobileagent/termux_relay.py#L53) [scripts/mobileagent/termux_relay.py:74](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobileagent/termux_relay.py#L74) [scripts/mobileagent/termux_relay.py:98](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobileagent/termux_relay.py#L98)
 - Proposed remediation: Dedicated workspace/env, approved writable paths, test isolation और digest-bound receipts जोड़ें।
 - Verification required: Code + Device + Live
@@ -390,7 +404,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-22 — High
 
-- Latest re-audit (R, 2026-12-30): Landlock write rules plus read-only bubblewrap mount namespace, metadata and native preflight. Mandatory positive host CI passed; local syscall skipped, Termux/owner native and filesystem compatibility external.
+- Latest re-audit (R, 2026-12-30): Landlock ABI 3+ and read-only bubblewrap plus metadata preflight; read-only advisory CLI now also scoped, no approved workspace writes. Prior positive host CI; exact new native CI and real owner kernel pending.
 - Original problem and audit evidence: Host manual और automatic modes की scope guarantees अलग हैं। Automatic checks allowed path prefixes और unstaged evidence। Manual path workspace/branch और resulting digest पर निर्भर है। Git evidence standard ignored files शामिल नहीं करता। [scripts/host/agentsetu_host.py:167](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L167) [scripts/host/agentsetu_host.py:221](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L221) [scripts/host/agentsetu_host.py:283](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/agentsetu_host.py#L283) [scripts/host/automatic_loop.py:110](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L110)
 - Proposed remediation: दोनों paths में shared enforced write scope और generated-output policy दें। Diff से बाहर सुरक्षित execution state reconcile करें।
 - Verification required: Code + native host
@@ -603,7 +617,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-35 — Medium
 
-- Latest re-audit (P, 2026-12-30): All 44 relay safety strings in en/hi/ar/ko with exact format slots, resource-ID recomposition, Next focus and fixed STOP. Other provider/diagnostic literals and complete TalkBack/font/IME/device acceptance remain.
+- Latest re-audit (P, 2026-12-30): Resource-ID provider setup statuses, safety copy, credential consent, route labels, catalog quantities, typed readiness/reason/mode in en/hi/ar/ko. Detailed result/simulation, role matrix, billing and other experimental diagnostics still include English; device TalkBack/font/IME/small-screen instrumentation not fully verified.
 - Original problem and audit evidence: Hindi dictation के साथ भी मुख्य route/setup/diagnostic copy English literals है। Long forms, TalkBack, font scaling, IME और small screen की UI evidence नहीं है। [A/AutomaticRelayScreen.kt:54](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AutomaticRelayScreen.kt#L54) [A/ExecutionModeScreen.kt:32](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ExecutionModeScreen.kt#L32) [A/ProviderSettingsScreen.kt:125](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderSettingsScreen.kt#L125)
 - Proposed remediation: Android string resources और Hindi localization, semantics, focus/IME flows तथा UI instrumentation जोड़ें।
 - Verification required: Code + Device
@@ -636,7 +650,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-37 — High
 
-- Latest re-audit (P, 2026-12-30): Destination/registration binding and exact consent, Claude redirects blocked, minimized labels, explicit re-consent. Real private clipboard/content redaction and broader cross-provider credential behavior remain unverified.
+- Latest re-audit (P, 2026-12-30): Credential destination and account binding, re-consent, redirects denied, sensitive view/raw credential filtering and bounded fixed prior outcomes; real clipboard, provider and Android privacy acceptance pending.
 - Original problem and audit evidence: Provider keys और project context user-selected compatible HTTPS destination भेज सकता है। HTTPS validation और no redirect मौजूद हैं। Host manual Project relay में वास्तविक patch भी भेजा जा सकता है। Credential labels और actual content/destination boundary की review consent पर निर्भर है। [A/ProviderProfiles.kt:50](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderProfiles.kt#L50) [A/ProviderAdapterFactory.kt:38](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderAdapterFactory.kt#L38) [A/ProviderAdapterFactory.kt:82](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/ProviderAdapterFactory.kt#L82) [scripts/host/automatic_loop.py:131](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L131) [scripts/host/automatic_loop.py:203](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/host/automatic_loop.py#L203)
 - Proposed remediation: Approved origin पर credentials bind करें। External relay से पहले scoped redacted payload preview और explicit approval दें। Per-destination policies enforce करें।
 - Verification required: Code + Live
@@ -669,7 +683,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-39 — Medium
 
-- Latest re-audit (P, 2026-12-30): Strict runtime and root buildscript locks, reviewed coordinates, SBOM/license/OSV and trust-gated metadata/selected artifact hashes. Independent owner-reviewed checksums, complete license/asset clearance and exact release CI needed.
+- Latest re-audit (P, 2026-12-30): Reviewed strict runtime/root plugin locks, selected artifacts and per-component POM/module checksums, cross-config identity, SBOM/license/OSV. Independent trusted hashes and full licensing acceptance still owner-dependent.
 - Original problem and audit evidence: App और build-plugin dependencies के लिए resolved inventory, OSV और APK notices gate हैं। OSV resolved inventory snapshot है। Dependency lock/verification metadata नहीं मिला। POM coverage checks और notices license obligations की पूर्ण legal समीक्षा साबित नहीं करते। [scripts/phase4/audit_release_candidate.sh:11](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase4/audit_release_candidate.sh#L11) [scripts/phase4/audit_release_candidate.sh:32](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase4/audit_release_candidate.sh#L32) [scripts/phase4/dependency_vulnerabilities.py:105](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase4/dependency_vulnerabilities.py#L105) [scripts/phase1/materialize.sh:22](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L22)
 - Proposed remediation: Gradle dependency locking/checksum verification, SBOM, explicit license policy और recurring advisory review जोड़ें। Current resolved artifacts और historical inventory की findings अलग रखें।
 - Verification required: Code + CI
@@ -687,7 +701,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-40 — Medium
 
-- Latest re-audit (P, 2026-12-30): APK size/inventory, bounded streamed per-artifact R8 mapping/usage attribution and verified installed-base recorder; total device size, startup/PSS/energy and reachability evidence pending. No speculative pruning.
+- Latest re-audit (P, 2026-12-30): R8 usage/mapping attribution, exact installed APK and on-demand own-package storage counters, owner baseline comparison with device/variant/signer and recomputed medians. Cannot establish real device performance/energy or safe pruning without measurement.
 - Original problem and audit evidence: Vendor baseline लगभग पूरा upstream build subtree है। Generated variant में maps, location SDK और remote fonts हटाए गए हैं। Manifest deactivation से पूरा dormant upstream source/tests/dependencies नहीं हटते। Generated stable tree में 358 production Kotlin files और 212 *Test.kt files हैं। Glance, Work और retained libraries का size/CPU attribution मापा नहीं गया है। [scripts/phase1/vendored_baseline.py:11](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/vendored_baseline.py#L11) [scripts/phase1/materialize.sh:163](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L163) [scripts/phase1/materialize.sh:194](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L194) [scripts/phase1/materialize.sh:318](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L318) [vendor/openphoneuse/app/build.gradle.kts:73](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/vendor/openphoneuse/app/build.gradle.kts#L73)
 - Proposed remediation: Source provenance preserve करें। Per-variant dependency reachability, R8/Dex/APK size और startup baseline मापकर redundant modules prune करें।
 - Verification required: Code + Device
@@ -737,7 +751,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-43 — High
 
-- Latest re-audit (P, 2026-12-30): Variant activation and supplied clean relay UI tree checks (all four locales), exact signer/APK identity and schema 3 physical owner scenarios. Actual authenticated workflow, Accessibility, speech, Termux and signed device runs remain NOT_RUN.
+- Latest re-audit (P, 2026-12-30): Schema 4 owner acceptance, exact signed artifact identity, localized variant activation and supplied clean UI observer; actual API30–36 signed emulator/device, Accessibility/voice/STOP/Termux/coding results NOT_RUN.
 - Original problem and audit evidence: Stable CI JVM tests, lint, unsigned build, dependency audit और emulator install/launch/update चलाता है। Smoke script foreground/activity/crash buffer verify करती है। Activity से provider workflow, accessibility, Termux, voice या host pairing चलाने के instrumentation steps नहीं हैं। [.github/workflows/stable-release.yml:54](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/.github/workflows/stable-release.yml#L54) [.github/workflows/stable-release.yml:159](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/.github/workflows/stable-release.yml#L159) [scripts/release/install_smoke.sh:106](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/release/install_smoke.sh#L106)
 - Proposed remediation: Route-specific instrumentation और versioned physical acceptance evidence जोड़ें। Fixture, emulator और authenticated sandbox results अलग publish करें।
 - Verification required: Code + Device + Live
@@ -834,7 +848,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-49 — Medium
 
-- Latest re-audit (R, 2026-12-30): Unsigned PR gates, explicit signing/install/publication authorization and verified independent checksum input; latest release CI pending.
+- Latest re-audit (R, 2026-12-30): Parent 106abd2 Stable/Core unsigned workflows successful; independently reviewed checksum and explicit signing/install/publication gates. New exact-head checks and any signed result pending.
 - Original problem and audit evidence: Generated Gradle release build local keystore.properties या RELEASE_* inputs मिलने पर sign कर सकता है। CI का unsigned stage बाद में unsigned glob verify करता है। Unsigned intent Gradle variant/config में express नहीं है। [vendor/openphoneuse/app/build.gradle.kts:22](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/vendor/openphoneuse/app/build.gradle.kts#L22) [scripts/phase1/materialize.sh:32](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/phase1/materialize.sh#L32) [.github/workflows/stable-release.yml:60](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/.github/workflows/stable-release.yml#L60) [.github/workflows/stable-release.yml:67](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/.github/workflows/stable-release.yml#L67)
 - Proposed remediation: Repository का build command default unsigned रखें। Signing केवल dedicated explicit job/config में allow हो।
 - Verification required: Code + CI
@@ -866,7 +880,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-51 — Medium
 
-- Latest re-audit (P, 2026-12-30): Bounded ledger retention and staging, hard per-file and native test tmpfs bounds; sampled aggregate developer workspace/scratch guard is not instantaneous kernel quota. Owner device/storage measurements and enforceable aggregate quota remain.
+- Latest re-audit (R, 2026-12-30): Replay-safe ledger rotation, capped test/developer scratch (128 MiB), kernel total persistent volume cap of 2 GiB each for workspace, CLI state and host/Termux state with 32 MiB admission reserve; deny system/ambiguous/nested/subdir bind mounts, recheck before CLI and within developer namespace. Owner must provision supported volumes and verify actual native capacity/ENOSPC/reboot; no universal phone quota or live claim.
 - Original problem and audit evidence: Termux subprocess temporary files में stdout/stderr लिखता है और size process exit के बाद जाँचता है। Disk bytes चलते समय bound नहीं हैं। Durable nonce ledger 1,000 intents पर रुकता है, rotation path नहीं दिखता। [scripts/mobileagent/termux_relay.py:20](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobileagent/termux_relay.py#L20) [scripts/mobileagent/termux_relay.py:69](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/scripts/mobileagent/termux_relay.py#L69)
 - Proposed remediation: Streaming output quota और private temp space limits दें। Replay-safe ledger retention/compaction जोड़ें।
 - Verification required: Code + Device
@@ -901,7 +915,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 
 ## AS-53 — Medium
 
-- Latest re-audit (R, 2026-12-30): Mock background capability confined to mobiletest; current variant Android CI/device verification pending.
+- Latest re-audit (R, 2026-12-30): Mock background capability restricted to supported mobiletest variant; parent 106abd2 mobiletest/mobileagent passed. Device acceptance and exact new CI pending.
 - Original problem and audit evidence: Core और stable Mobile Agent में live toggle के बाद active simulation की eligible state में background mock queue button दिखता है। Enqueue केवल पुराने mobiletest package को स्वीकार करता है और उसी click पर Queue unavailable देता है। Variant gate UI और worker में अलग है। [A/AgentSetuActivity.kt:112](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AgentSetuActivity.kt#L112) [A/AgentSetuActivity.kt:259](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/AgentSetuActivity.kt#L259) [A/BackgroundMockExecution.kt:24](https://github.com/rsssss00123654-web/AgentSetu/blob/913b93bef07be763702861e72121bc6fc8a6be74/phase1/overlay/app/src/main/java/com/phoneuse/coding/BackgroundMockExecution.kt#L24)
 - Proposed remediation: Worker और UI में shared variant capability flag लगाएँ और supported variant पर queue/observe flow verify करें।
 - Verification required: Code + Device

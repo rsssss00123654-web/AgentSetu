@@ -37,6 +37,7 @@ internal fun ProviderSettingsScreen(
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var messageRes by remember { mutableStateOf<Int?>(null) }
     var usage by remember { mutableStateOf<Map<String, ProviderUsageSummary>>(emptyMap()) }
     var planState by remember { mutableStateOf<PlanStatus?>(null) }
     var activePlanFingerprint by remember { mutableStateOf<String?>(null) }
@@ -89,7 +90,7 @@ internal fun ProviderSettingsScreen(
             }
             if (healthJournal != null) healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { failed = true; message = "Encrypted settings unavailable. Existing data was not replaced." }
+        catch (_: Exception) { failed = true; messageRes = R.string.agentsetu_provider_detail_status_1 }
         finally { loading = false }
     }
 
@@ -113,7 +114,7 @@ internal fun ProviderSettingsScreen(
             planner = if (p.enabled) without(settings.planner, p.id) else settings.planner,
             developer = if (p.enabled) without(settings.developer, p.id) else settings.developer,
             reviewer = if (p.enabled) without(settings.reviewer, p.id) else settings.reviewer)
-        message = "Profile status changed in draft. Save to apply."
+        messageRes = R.string.agentsetu_provider_detail_status_2
     }
 
     fun addFallback(role: ProviderRole, id: String) {
@@ -126,8 +127,8 @@ internal fun ProviderSettingsScreen(
                 ProviderRole.DEVELOPER -> settings.copy(developer = route)
                 ProviderRole.REVIEWER -> settings.copy(reviewer = route)
             }
-            message = "Updated the role's draft route. Save to apply."
-        } catch (_: Exception) { message = "Route full or uses parallel/combined. Edit the role manually." }
+            messageRes = R.string.agentsetu_provider_detail_status_3
+        } catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_4 }
     }
 
     if (backupOpen) {
@@ -136,7 +137,7 @@ internal fun ProviderSettingsScreen(
                 settings = restored; maxCalls = restored.maxCalls.toString(); maxTokens = restored.maxObservedTokens.toString()
                 testIds = emptyList(); testConfirmed = false; health = emptyMap(); discovered = null
                 apiKey = ""; model = ""; endpoint = ""; resetDraftCatalog()
-                message = "Restored provider settings."
+                messageRes = R.string.agentsetu_provider_detail_status_5
             }
             backupOpen = false
         }
@@ -150,7 +151,7 @@ internal fun ProviderSettingsScreen(
                 OutlinedButton(onClick = { apiKey = ""; replacementKey = ""; editingCredential = null; onBack() }, enabled = !loading) { Text(stringResource(R.string.agentsetu_provider_back)) }
                 Text(stringResource(R.string.agentsetu_provider_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
             }
-            Text(if (authorizedPlan == null && catalogFactory == null) "Offline configuration. No provider requests or paid usage. Configure all three role routes; Codex execution is separate." else "Authorized provider setup. Model discovery and account operations may contact the selected provider. Codex execution is separate.")
+            Text(stringResource(if (authorizedPlan == null && catalogFactory == null) R.string.agentsetu_provider_detail_offline_intro else R.string.agentsetu_provider_detail_live_intro))
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             OutlinedButton(enabled = !loading, onClick = {
                 apiKey = ""; replacementKey = ""; editingCredential = null; resetDraftCatalog(); backupOpen = true
@@ -160,7 +161,7 @@ internal fun ProviderSettingsScreen(
                 // composition must inject both an authorized session and browser callback.
                 if (authorizedPlan != null && openLoginBrowser != null) {
                     Text("ChatGPT session: ${planState?.name ?: "UNKNOWN"}")
-                    activePlanFingerprint?.let { Text("Active account fingerprint: ${it.take(12)}") }
+                    activePlanFingerprint?.let { Text(stringResource(R.string.agentsetu_provider_detail_fingerprint, it.take(12))) }
                     fun signIn(accountKey: String?, consent: Boolean = false) {
                         activePlanFingerprint = null
                         testConfirmed = false
@@ -175,42 +176,42 @@ internal fun ProviderSettingsScreen(
                                 activePlanFingerprint = authorizedPlan.activeAccountFingerprint()
                                 activePlanRegistration = authorizedPlan.activeRegistrationKey()
                             } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { message = "Sign-in could not be verified." }
+                            catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_6 }
                             finally { loading = false }
                         }
                     }
                     planAccounts.forEach { account ->
                         OutlinedButton(onClick = { signIn(account.key) }) {
-                            Text("Continue with ChatGPT · ${account.label}")
+                            Text(stringResource(R.string.agentsetu_provider_detail_continue_account, account.label))
                         }
                     }
                     OutlinedButton(onClick = { signIn(null) }) {
-                        Text(if (planAccounts.isEmpty()) "Continue with ChatGPT" else "Register a different ChatGPT account/workspace")
+                        Text(stringResource(if (planAccounts.isEmpty()) R.string.agentsetu_provider_detail_continue else R.string.agentsetu_provider_detail_register))
                     }
                     if (planState == PlanStatus.NO_PLAN_SCOPE) {
-                        Text("Signed in for account identity. The grant does not include ChatGPT plan usage. You can enable it or configure an API key.")
+                        Text(stringResource(R.string.agentsetu_provider_detail_label_12))
                         activePlanRegistration?.let { registration ->
-                            OutlinedButton(onClick = { signIn(registration, consent = true) }) { Text("Enable ChatGPT plan usage") }
+                            OutlinedButton(onClick = { signIn(registration, consent = true) }) { Text(stringResource(R.string.agentsetu_provider_detail_label_1)) }
                         }
                     }
                     OutlinedButton(onClick = {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://chatgpt.com/settings/usage"))) }
-                        catch (_: Exception) { message = "Open ChatGPT usage settings manually." }
-                    }) { Text("Manage ChatGPT plan usage and limits") }
-                    Text("OpenAI API key: input pre-count and capped output. Claude API key: estimated input count with headroom and capped output. Groq, Cerebras, DeepSeek and OpenRouter: capped output only; input is observed after the call. ChatGPT plan and other routes use reported usage. No guaranteed dollar ceiling.")
+                        catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_7 }
+                    }) { Text(stringResource(R.string.agentsetu_provider_detail_label_2)) }
+                    Text(stringResource(R.string.agentsetu_provider_detail_label_14))
                     Text(stringResource(R.string.agentsetu_provider_daily))
-                    Text("Provider spend controls: Configure a dedicated project/key or workspace in the official console. Enforcement can lag. OpenRouter can optionally verify its per-key cap before generation; AgentSetu never changes billing rules.")
+                    Text(stringResource(R.string.agentsetu_provider_detail_label_15))
                     OutlinedButton(onClick = {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://platform.openai.com/settings/organization/limits"))) }
-                        catch (_: Exception) { message = "Open OpenAI API limits manually." }
-                    }) { Text("OpenAI API spend limits") }
+                        catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_8 }
+                    }) { Text(stringResource(R.string.agentsetu_provider_detail_label_3)) }
                     OutlinedButton(onClick = {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://platform.claude.com/spending/spend-limits"))) }
-                        catch (_: Exception) { message = "Open Claude spend limits manually." }
-                    }) { Text("Claude API spend limits") }
+                        catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_9 }
+                    }) { Text(stringResource(R.string.agentsetu_provider_detail_label_4)) }
 
                     if (planState != PlanStatus.SIGNED_OUT) OutlinedButton(onClick = {
                         activePlanFingerprint = null
@@ -224,15 +225,15 @@ internal fun ProviderSettingsScreen(
                             try {
                                 val revoked = authorizedPlan.signOut()
                                 planState = authorizedPlan.status()
-                                message = if (revoked) "Signed out." else "Local sign-out; remote revocation unconfirmed."
+                                messageRes = if (revoked) R.string.agentsetu_provider_detail_signed_out else R.string.agentsetu_provider_detail_revocation_unknown
                             } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { message = "Sign-out not confirmed." }
+                            catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_10 }
                             finally { loading = false }
                         }
                     }) { Text(stringResource(R.string.agentsetu_provider_signout)) }
                 }
-                Text("Recorded offline simulation usage", style = MaterialTheme.typography.titleMedium)
-                if (usage.isEmpty()) Text("No synthetic usage recorded")
+                Text(stringResource(R.string.agentsetu_provider_detail_label_5), style = MaterialTheme.typography.titleMedium)
+                if (usage.isEmpty()) Text(stringResource(R.string.agentsetu_provider_detail_label_6))
                 usage.forEach { (id, row) ->
                     val profile = settings.profiles.firstOrNull { it.id == id }
                     Text((profile?.let { it.kind.label + " · " + it.model } ?: "Removed profile") +
@@ -266,21 +267,21 @@ internal fun ProviderSettingsScreen(
                                         })
                                         testConfirmed = false
                                         health = health - p.id
-                                        message = "Account bound to this profile in draft. Save to apply."
-                                    }) { Text("Bind to active ChatGPT account · ${account.take(12)}") }
+                                        messageRes = R.string.agentsetu_provider_detail_status_11
+                                    }) { Text(stringResource(R.string.agentsetu_provider_detail_bind, account.take(12))) }
                                 }
                             }
                             if (p.kind != ProviderKind.CHATGPT) {
                                 if (!settings.credentialApproved(p)) {
-                                    Text("Approve this saved key only for: ${p.credentialDestination()}")
+                                    Text(stringResource(R.string.agentsetu_provider_detail_approve, p.credentialDestination()))
                                     OutlinedButton(onClick = {
                                         settings = settings.withProfileKey(p, settings.keys.getValue(p.id))
                                         testConfirmed = false; health = health - p.id; discovered = null
-                                        message = "Destination approved in draft. Save to apply."
+                                        messageRes = R.string.agentsetu_provider_detail_status_12
                                     }) { Text(stringResource(R.string.agentsetu_provider_approve_key)) }
                                 }
                                 if (editingCredential == p.id) {
-                                    Text("Credential destination: ${p.credentialDestination()}")
+                                    Text(stringResource(R.string.agentsetu_provider_detail_destination, p.credentialDestination()))
                                     OutlinedTextField(replacementKey, { replacementKey = it.trim().take(4096) },
                                         label = { Text(stringResource(R.string.agentsetu_provider_key_replace)) }, singleLine = true,
                                         visualTransformation = PasswordVisualTransformation(),
@@ -292,8 +293,8 @@ internal fun ProviderSettingsScreen(
                                             replacementKey = ""; editingCredential = null
                                             testConfirmed = false; health = health - p.id; discovered = null
                                             roleComparison = emptyMap()
-                                            message = "Replacement staged for this profile. Save to apply."
-                                        } catch (_: IllegalArgumentException) { message = "Invalid key for this profile." }
+                                            messageRes = R.string.agentsetu_provider_detail_status_13
+                                        } catch (_: IllegalArgumentException) { messageRes = R.string.agentsetu_provider_detail_status_14 }
                                     }) { Text(stringResource(R.string.agentsetu_provider_key_change)) }
                                     OutlinedButton(onClick = { replacementKey = ""; editingCredential = null }) { Text(stringResource(R.string.agentsetu_provider_key_cancel)) }
                                 } else {
@@ -302,12 +303,12 @@ internal fun ProviderSettingsScreen(
                                         settings = settings.withProfileKey(p, "")
                                         testConfirmed = false; health = health - p.id; discovered = null
                                         roleComparison = emptyMap()
-                                        message = "Local key removal staged. Save to apply. Use the provider console to revoke the key."
+                                        messageRes = R.string.agentsetu_provider_detail_status_15
                                     }) { Text(stringResource(R.string.agentsetu_provider_key_remove)) }
                                 }
                             }
                             if (p.configurableChatParameters) {
-                                Text("Compatibility parameters (one request; no automatic retry)")
+                                Text(stringResource(R.string.agentsetu_provider_detail_label_7))
                                 Row {
                                     Checkbox(p.chatRequestReasoningEffort, onCheckedChange = { checked ->
                                         settings = settings.copy(profiles = settings.profiles.map {
@@ -315,7 +316,7 @@ internal fun ProviderSettingsScreen(
                                         })
                                         testConfirmed = false; health = health - p.id; roleComparison = emptyMap()
                                     })
-                                    Text("Request reasoning_effort only if supported")
+                                    Text(stringResource(R.string.agentsetu_provider_detail_label_8))
                                 }
                                 Row {
                                     Checkbox(p.chatRequestStreamUsage, onCheckedChange = { checked ->
@@ -324,12 +325,12 @@ internal fun ProviderSettingsScreen(
                                         })
                                         testConfirmed = false; health = health - p.id; roleComparison = emptyMap()
                                     })
-                                    Text("Request streaming usage (recommended)")
+                                    Text(stringResource(R.string.agentsetu_provider_detail_label_9))
                                 }
                                 if (!p.chatRequestStreamUsage) Text(stringResource(R.string.agentsetu_provider_missing_usage))
                             }
                             if (p.kind == ProviderKind.OPENROUTER) {
-                                Text("Read-only key metadata check contacts openrouter.ai. Amounts are key-wide provider-reported USD, not per-request reconciliation.")
+                                Text(stringResource(R.string.agentsetu_provider_detail_label_13))
                                 OutlinedButton(enabled = !loading && settings.credentialApproved(p) && !settings.keys[p.id].isNullOrEmpty(), onClick = {
                                     billingSnapshot = null; loading = true
                                     val key = settings.keyFor(p)
@@ -340,7 +341,7 @@ internal fun ProviderSettingsScreen(
                                             val evidence = com.phoneuse.model.AgentSetuOpenRouterSpend.fetchSnapshot(key, client)
                                             billingSnapshot = p.id to evidence
                                         } catch (e: CancellationException) { throw e }
-                                        catch (_: Exception) { message = "Provider key metadata unavailable; no inference sent." }
+                                        catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_16 }
                                         finally { loading = false }
                                     }
                                 }) { Text(stringResource(R.string.agentsetu_provider_billing_read)) }
@@ -355,7 +356,7 @@ internal fun ProviderSettingsScreen(
                                             if (it.id == p.id) it.copy(requireProviderSpendCap = checked) else it
                                         })
                                         testConfirmed = false
-                                        message = "OpenRouter cap policy changed in draft. Save to apply."
+                                        messageRes = R.string.agentsetu_provider_detail_status_17
                                     })
                                     Text(stringResource(R.string.agentsetu_provider_billing_cap))
                                 }
@@ -381,17 +382,17 @@ internal fun ProviderSettingsScreen(
                                 healthUsage[p.id]?.let { count -> Text("Probe history: ${count.attempts} attempts, ${count.observedTokens} tokens" +
                                     (if (count.unknownUsage) " · unknown usage" else "") + (if (count.limitReached) " · provider limit reached" else "")) }
                             }
-                            OutlinedButton(onClick = { toggle(p) }) { Text(if (p.enabled) "Disable model" else "Enable model") }
+                            OutlinedButton(onClick = { toggle(p) }) { Text(stringResource(if (p.enabled) R.string.agentsetu_provider_detail_disable else R.string.agentsetu_provider_detail_enable)) }
                             if (catalogFactory != null && p.enabled) OutlinedButton(onClick = {
                                 loading = true
                                 scope.launch {
                                     try { discovered = p.id to catalogFactory(settings).discover(p) }
                                     catch (e: CancellationException) { throw e }
-                                    catch (_: Exception) { message = "Model list unavailable." }
+                                    catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_18 }
                                     finally { loading = false }
                                 }
                             }) { Text(stringResource(R.string.agentsetu_provider_discover)) }
-                            OutlinedButton(onClick = { remove(p.id); if (discovered?.first == p.id) discovered = null; message = "Profile removed from draft. Save to apply." }) { Text(stringResource(R.string.agentsetu_provider_remove)) }
+                            OutlinedButton(onClick = { remove(p.id); if (discovered?.first == p.id) discovered = null; messageRes = R.string.agentsetu_provider_detail_status_19 }) { Text(stringResource(R.string.agentsetu_provider_remove)) }
                         }
                     }
                 }
@@ -420,9 +421,9 @@ internal fun ProviderSettingsScreen(
                                     result to healthJournal.summary()
                                 }
                                 roleComparison = comparison; healthUsage = summary
-                                message = "Role comparison finished. Review each role's result."
+                                messageRes = R.string.agentsetu_provider_detail_status_20
                             } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { message = "Role comparison interrupted or blocked. Inspect usage before trying again." }
+                            catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_21 }
                             finally { loading = false }
                         }
                     }) { Text(stringResource(R.string.agentsetu_provider_matrix_button)) }
@@ -446,21 +447,21 @@ internal fun ProviderSettingsScreen(
                                     }
                                     health = health + results.associateBy { it.profileId }
                                     healthUsage = withContext(Dispatchers.IO) { healthJournal.summary() }
-                                    message = "Connection tests finished. Check each model's result."
+                                    messageRes = R.string.agentsetu_provider_detail_status_22
                                 } catch (e: CancellationException) { throw e }
-                                catch (_: Exception) { message = "Test interrupted or journal unavailable. Inspect usage; no automatic retry." }
+                                catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_23 }
                                 finally { loading = false }
                             }
-                        } catch (_: Exception) { message = "Invalid configuration or limits. No test started." }
+                        } catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_24 }
                     }) { Text(stringResource(R.string.agentsetu_provider_test_button)) }
                 }
                 discovered?.let { (id, catalog) ->
                     val models = catalog.models
                     Text(catalog.coverageLabel)
-                    catalog.requestAttempts?.let { Text("Catalog HTTP attempts: $it (not inference or billing evidence)") }
+                    catalog.requestAttempts?.let { Text(stringResource(R.string.agentsetu_provider_detail_catalog_attempts, it)) }
                     val original = settings.profiles.firstOrNull { it.id == id }
                     if (original != null && models.isNotEmpty()) {
-                        Text("Discovered models: ${models.size}")
+                        Text(stringResource(R.string.agentsetu_provider_detail_discovered, models.size))
                         ProviderChoice("Choose model for a new profile", models) { i ->
                             if (settings.profiles.size < 20) {
                                 val nextId = UUID.randomUUID().toString()
@@ -471,14 +472,14 @@ internal fun ProviderSettingsScreen(
                                     if (key.isEmpty()) it else it.withProfileKey(next, key)
                                 }
                                 discovered = null
-                                message = "New model profile added. Select routes and save."
-                            } else message = "Profile limit reached."
+                                messageRes = R.string.agentsetu_provider_detail_status_25
+                            } else messageRes = R.string.agentsetu_provider_detail_status_26
                         }
                     } else Text(stringResource(R.string.agentsetu_provider_no_models))
                 }
                 Text(stringResource(R.string.agentsetu_provider_add), style = MaterialTheme.typography.titleMedium)
                 if (kind != ProviderKind.CHATGPT) {
-                    OutlinedTextField(apiKey, { apiKey = it.trim(); resetDraftCatalog() }, label = { Text(if (kind.keyRequired) "API key" else "API key (optional)") },
+                    OutlinedTextField(apiKey, { apiKey = it.trim(); resetDraftCatalog() }, label = { Text(stringResource(if (kind.keyRequired) R.string.agentsetu_provider_detail_key else R.string.agentsetu_provider_detail_optional_key)) },
                         singleLine = true, visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth())
@@ -487,8 +488,8 @@ internal fun ProviderSettingsScreen(
                         Text("Detected provider hint: " + suggestion.label + " (confirm before sending)")
                         OutlinedButton(onClick = {
                             kind = suggestion; endpoint = ""; model = ""; resetDraftCatalog()
-                        }) { Text("Use detected provider") }
-                    } else if (apiKey.isNotBlank()) Text("Key format not uniquely recognized. Select its provider manually. No key has been sent.")
+                        }) { Text(stringResource(R.string.agentsetu_provider_detail_label_10)) }
+                    } else if (apiKey.isNotBlank()) Text(stringResource(R.string.agentsetu_provider_detail_label_11))
                 }
                 ProviderChoice(kind.label, ProviderKind.entries.map { it.label }) { i ->
                     kind = ProviderKind.entries[i]; endpoint = ""; model = ""; resetDraftCatalog()
@@ -520,18 +521,18 @@ internal fun ProviderSettingsScreen(
                             scope.launch {
                                 try {
                                     draftModels = withContext(Dispatchers.IO) { catalogFactory(probeSettings).discover(profile) }
-                                    message = "Catalog received. Listed models are not proof of entitlement or capability."
+                                    messageRes = R.string.agentsetu_provider_detail_status_27
                                 } catch (e: CancellationException) { throw e }
-                                catch (_: Exception) { message = "Catalog unavailable. Check provider, endpoint or key; manual model ID remains available." }
+                                catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_28 }
                                 finally { loading = false }
                             }
-                        } catch (_: Exception) { message = "Invalid provider, key or HTTPS endpoint. No discovery started." }
+                        } catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_29 }
                     }) { Text(stringResource(R.string.agentsetu_provider_discover_available)) }
                     draftModels?.let { catalog ->
                         val models = catalog.models
                         Text(catalog.coverageLabel)
-                    catalog.requestAttempts?.let { Text("Catalog HTTP attempts: $it (not inference or billing evidence)") }
-                        Text("${models.size} candidate chat models returned (bounded catalog).")
+                    catalog.requestAttempts?.let { Text(stringResource(R.string.agentsetu_provider_detail_catalog_attempts, it)) }
+                        Text(stringResource(R.string.agentsetu_provider_detail_bounded, models.size))
                         OutlinedTextField(catalogFilter, { catalogFilter = it.take(160) }, label = { Text(stringResource(R.string.agentsetu_provider_search)) }, singleLine = true)
                         val matches = models.filter { it.contains(catalogFilter, ignoreCase = true) }
                         // Render a bounded page to keep the settings screen responsive.
@@ -548,7 +549,7 @@ internal fun ProviderSettingsScreen(
                             OutlinedButton(enabled = page > 0, onClick = { page-- }) { Text(stringResource(R.string.agentsetu_provider_prev)) }
                             OutlinedButton(enabled = start + 20 < matches.size, onClick = { page++ }) { Text(stringResource(R.string.agentsetu_provider_next)) }
                         }
-                        Text("${draftSelected.size} selected · Text, vision and tools require separate verification.")
+                        Text(stringResource(R.string.agentsetu_provider_detail_selected, draftSelected.size))
                         Button(enabled = draftSelected.isNotEmpty() && draftSelected.size <= 20 - settings.profiles.size, onClick = {
                             try {
                                 val added = draftSelected.map { id ->
@@ -562,8 +563,8 @@ internal fun ProviderSettingsScreen(
                                 next.validate(); settings = next
                                 testIds = added.map { it.id }; testConfirmed = false
                                 apiKey = ""; model = ""; endpoint = ""; resetDraftCatalog()
-                                message = "Models added to draft and selected for testing. Save to apply."
-                            } catch (_: Exception) { message = "Unable to add selected models. Check settings and profile limit." }
+                                messageRes = R.string.agentsetu_provider_detail_status_30
+                            } catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_31 }
                         }) { Text(stringResource(R.string.agentsetu_provider_add_selected)) }
                     }
                 }
@@ -584,19 +585,19 @@ internal fun ProviderSettingsScreen(
                         }
                         require(apiKey.length <= 4096 && apiKey.none { it.isWhitespace() || it.isISOControl() })
                         settings = next
-                        apiKey = ""; model = ""; endpoint = ""; resetDraftCatalog(); message = "Profile added to draft. Save to apply."
-                    } catch (_: Exception) { message = "Invalid model, HTTPS endpoint or API key." }
+                        apiKey = ""; model = ""; endpoint = ""; resetDraftCatalog(); messageRes = R.string.agentsetu_provider_detail_status_32
+                    } catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_33 }
                 }) { Text(stringResource(R.string.agentsetu_provider_add_profile)) }
 
                 val enabledProfiles = settings.profiles.filter { it.enabled }
-                RouteEditor("Planner", settings.planner, enabledProfiles) { settings = settings.copy(planner = it) }
-                RouteEditor("Developer (advice only)", settings.developer, enabledProfiles) { settings = settings.copy(developer = it) }
-                RouteEditor("Reviewer", settings.reviewer, enabledProfiles) { settings = settings.copy(reviewer = it) }
+                RouteEditor(stringResource(R.string.agentsetu_provider_detail_planner), settings.planner, enabledProfiles) { settings = settings.copy(planner = it) }
+                RouteEditor(stringResource(R.string.agentsetu_provider_detail_developer), settings.developer, enabledProfiles) { settings = settings.copy(developer = it) }
+                RouteEditor(stringResource(R.string.agentsetu_provider_detail_reviewer), settings.reviewer, enabledProfiles) { settings = settings.copy(reviewer = it) }
                 OutlinedTextField(maxCalls, { maxCalls = it }, label = { Text(stringResource(R.string.agentsetu_provider_call_limit)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(maxTokens, { maxTokens = it }, label = { Text(stringResource(R.string.agentsetu_provider_token_limit)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                Text("First selected model is the default. Smart auto uses the approved order and falls back only after definite rejection or unavailability. Parallel sends the same bounded data to each approved destination. Combined requires all providers to agree on the full answer or structured relay decision. Token monitoring is not a hard billing cap.")
+                Text(stringResource(R.string.agentsetu_provider_detail_label_16))
                 OutlinedButton(onClick = {
                     try {
                         val draft = settings.copy(maxCalls = maxCalls.toInt(), maxObservedTokens = maxTokens.toLong())
@@ -604,14 +605,14 @@ internal fun ProviderSettingsScreen(
                         loading = true
                         scope.launch {
                             try {
-                                message = withContext(Dispatchers.IO) { ProviderRouteSimulation.run(draft, simulationUsage) }
+                                message = withContext(Dispatchers.IO) { ProviderRouteSimulation.run(draft, simulationUsage) }; messageRes = null
                                 usage = withContext(Dispatchers.IO) { simulationUsage.summary() }
                             }
                             catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { message = "Configure valid planner and reviewer routes first. Developer advice is tested when configured." }
+                            catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_34 }
                             finally { loading = false }
                         }
-                    } catch (_: Exception) { message = "Invalid limits or route." }
+                    } catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_35 }
                 }) { Text(stringResource(R.string.agentsetu_provider_offline_test)) }
                 Button(onClick = {
                     try {
@@ -621,15 +622,15 @@ internal fun ProviderSettingsScreen(
                         scope.launch {
                             try {
                                 withContext(Dispatchers.IO) { store.save(next) }
-                                settings = next; apiKey = ""; resetDraftCatalog(); message = "Encrypted configuration saved."
+                                settings = next; apiKey = ""; resetDraftCatalog(); messageRes = R.string.agentsetu_provider_detail_status_36
                             } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { message = "Save failed. No live request was made." }
+                            catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_37 }
                             finally { loading = false }
                         }
-                    } catch (_: Exception) { message = "Invalid limits or route. Multi-provider modes require at least two profiles." }
+                    } catch (_: Exception) { messageRes = R.string.agentsetu_provider_detail_status_38 }
                 }) { Text(stringResource(R.string.agentsetu_provider_save)) }
             }
-            if (message.isNotEmpty()) Text(message)
+            messageRes?.let { Text(stringResource(it)) } ?: run { if (message.isNotEmpty()) Text(message) }
         }
     }
 }
@@ -650,7 +651,7 @@ private fun ProviderChoice(label: String, choices: List<String>, choose: (Int) -
 @Composable
 private fun RouteEditor(label: String, route: ProviderRoute, profiles: List<ProviderProfile>, change: (ProviderRoute) -> Unit) {
     Text(label, style = MaterialTheme.typography.titleMedium)
-    ProviderChoice(route.mode.displayLabel, ProviderMode.entries.map { it.displayLabel }) { i ->
+    ProviderChoice(route.mode.localizedLabel(), ProviderMode.entries.map { it.localizedLabel() }) { i ->
         val mode = ProviderMode.entries[i]
         change(route.copy(mode = mode, profileIds = if (mode == ProviderMode.SINGLE) route.profileIds.take(1) else route.profileIds))
     }

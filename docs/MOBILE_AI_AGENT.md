@@ -106,6 +106,20 @@ authority must be restricted separately.
 
 ### Optional Termux developer route
 
+**Persistent disk quota requirement:** The workspace, actual Codex home and
+private `~/.agentsetu` state must be on owner-provisioned, dedicated mounted
+ext4/XFS or explicitly disposable tmpfs volumes, each at most 2 GiB with 32 MiB
+free at admission and no nested mounts under these directories. An ordinary
+Android user-data directory is not a hard quota. The relay refuses developer
+dispatch if the native mount identity/capacity cannot be verified.
+Use the installed helper in a credential-free check:
+`python -I ~/.agentsetu/scoped_writes.py --check-quota /absolute/workspace /absolute/codex-home /absolute/relay-state`.
+This does not create mounts, require root, or modify the device. If the device
+cannot support dedicated bounded filesystems, use a separately authorized
+compatible Linux host rather than bypassing the quota. Persistent credentials
+and recovery state require durable storage; tmpfs is lost after reboot.
+
+
 Use an owner-installed, sandbox-capable Codex executable or compatible
 owner-controlled launcher in Termux; do not assume native Android or proot
 support. The fixed launcher command is Termux Python with the fixed file

@@ -56,21 +56,32 @@ class HostTest(unittest.TestCase):
         return subprocess.check_output(["git","-C",str(self.work),*args],stderr=subprocess.DEVNULL)
     def create_host(self):
         return Host(self.work,"owner/repo","feat/test",self.cli,self.home,"fixture",self.state,
-                    [str(self.test_runner)],allow_push=True,runner=self.run_fake)
+                    [str(self.test_runner)],allow_push=True,runner=self.run_fake,quota_check=lambda *paths: None)
+    def test_quota_failure_blocks_cli_before_dispatch(self):
+        def deny(*paths):
+            raise ValueError("quota unavailable")
+        self.host.quota_check = deny
+        for write in (False, True):
+            with self.assertRaisesRegex(ValueError, "quota unavailable"):
+                self.host.run_cli("codex-cli 0.177.4", write, ["main.txt"], 10, b"fixture")
+        self.assertEqual(self.invocations, 0)
+
     def run_fake(self,args,cwd,env,timeout,stop=lambda:False,stdin=None):
         if len(args) > 3 and Path(args[2]).name == "scoped_writes.py":
             # Offline fake transport checks the wrapper contract; actual
             # Landlock effects are tested separately on a supporting kernel.
             self.assertEqual(args[:2], [sys.executable, "-I"])
             self.assertEqual(args[3:5], ["--workspace", str(self.work)])
-            self.assertIn("--allow", args)
+            read_only = "--read-only" in args
+            self.assertEqual("--allow" in args, not read_only)
+            self.assertEqual(args[args.index("--persistent-runtime")+1], str(self.home))
             self.assertIn(str(self.home), args)
             self.assertIn(env["TMPDIR"], args)
             self.assertTrue(Path(env["TMPDIR"]).is_relative_to(self.state))
             args = args[args.index("--") + 1:]
-            self.assertIn("workspace-write", args)
-        elif args[0] == str(self.cli) and "workspace-write" in args:
-            self.fail("developer CLI was dispatched without scoped write wrapper")
+            self.assertIn("read-only" if read_only else "workspace-write", args)
+        elif args[0] == str(self.cli) and "--sandbox" in args:
+            self.fail("CLI was dispatched without scoped write wrapper")
         if args[0] == str(self.cli):
             if args[1] == "--version":
                 return 0,self.cli_version

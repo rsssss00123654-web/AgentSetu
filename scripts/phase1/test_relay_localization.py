@@ -45,9 +45,26 @@ class RelayLocalizationTest(unittest.TestCase):
                 self.assertEqual(re.findall(r'%\d+\$[ds]',value), re.findall(r'%\d+\$[ds]', localized[key]))
 
 
+    def test_typed_routing_readiness_and_modes_localized(self):
+        screen_dir = ROOT/'java/com/phoneuse/coding'
+        renderer = (screen_dir/'RoutingUiResources.kt').read_text()
+        def values(locale):
+            return {e.get('name'):e.text for e in ET.parse(ROOT/'res'/locale/'routing_readiness.xml').getroot()}
+        english = values("values")
+        self.assertEqual(len(english), 16)
+        for locale in ("values-hi", "values-ar", "values-ko"):
+            local = values(locale)
+            self.assertEqual(local.keys(), english.keys())
+            for key, value in english.items():
+                self.assertIn("R.string."+key, renderer)
+                self.assertEqual(re.findall(r'%\d+\$[ds]', value), re.findall(r'%\d+\$[ds]', local[key]))
+        for name in ("AutomaticRelayScreen.kt", "DirectAdvisoryScreen.kt", "MobileTestChat.kt"):
+            self.assertIn("it.localizedMessage()", (screen_dir/name).read_text())
+        self.assertNotIn("message = \"", (screen_dir/"ProviderSettingsScreen.kt").read_text())
+
     def test_provider_safety_and_health_resources_match_in_all_locales(self):
         screen = (ROOT/'java/com/phoneuse/coding/ProviderSettingsScreen.kt').read_text()
-        for filename in ("provider_safety.xml", "provider_health.xml"):
+        for filename in ("provider_safety.xml", "provider_health.xml", "provider_detail.xml"):
             def values(locale):
                 return {e.get('name'):e.text for e in ET.parse(ROOT/'res'/locale/filename).getroot()}
             english = values("values")

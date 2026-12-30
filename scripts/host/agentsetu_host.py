@@ -20,7 +20,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from device_auth import DeviceSessionAuth
 from isolated_tests import TestSandbox
-from scoped_writes import validated_roots, wrapped_command
+from scoped_writes import validated_roots, wrapped_command, require_persistent_quota
 
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BRANCH_RE = re.compile(r"(?:feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")
@@ -93,7 +93,7 @@ def json_object(raw):
 
 class Host:
     def __init__(self, workspace, repo, branch, codex, codex_home, model, state_dir, tests,
-                 allow_push=False, timeout=300, runner=bounded_command):
+                 allow_push=False, timeout=300, runner=bounded_command, quota_check=require_persistent_quota):
         self.workspace = Path(workspace).resolve(strict=True)
         self.codex = Path(codex).resolve(strict=True)
         self.codex_home = Path(codex_home).resolve(strict=True)
@@ -111,8 +111,10 @@ class Host:
         self.tests, self.allow_push, self.timeout, self.runner = [str(test_runner),*tests[1:]], allow_push, timeout, runner
         self.test_sandbox = TestSandbox()
         self.state_dir = Path(state_dir).resolve()
-        require(not self.state_dir.is_relative_to(self.workspace) and not self.workspace.is_relative_to(self.state_dir) and not self.state_dir.is_relative_to(self.codex_home), "separate private state directory required")
+        require(not self.state_dir.is_relative_to(self.workspace) and not self.workspace.is_relative_to(self.state_dir) and not self.state_dir.is_relative_to(self.codex_home) and not self.codex_home.is_relative_to(self.state_dir), "separate private state directory required")
         self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.quota_check = quota_check
+        self.quota_check(self.workspace, self.codex_home, self.state_dir)
         require(self.state_dir.stat().st_mode & 0o077 == 0, "state directory must be private")
         import fcntl
         self.lock_file = open(self.state_dir / "host.lock", "a")
@@ -257,6 +259,7 @@ class Host:
             names.append(name)
         return names, digest.hexdigest()
     def verify_cli(self):
+        self.quota_check(self.workspace, self.codex_home, self.state_dir)
         code, version = self.runner([str(self.codex), "--version"], self.workspace, self.env, 10, self.stop.is_set)
         version = version.decode().strip()
         require(code == 0 and version in SUPPORTED_CLI_VERSIONS, "CLI version must be reviewed")
@@ -280,15 +283,15 @@ class Host:
         return command + ["-"]
 
     def run_cli(self, version, write, allowed_paths, timeout, prompt):
+        self.quota_check(self.workspace, self.codex_home, self.state_dir)
         command = self.cli_command(version, write)
-        if not write:
-            return self.runner(command, self.workspace, self.env, timeout, self.stop.is_set, prompt)
-        validated_roots(self.workspace, allowed_paths)
+        if write:
+            validated_roots(self.workspace, allowed_paths)
         # Separate trusted CLI scratch and auth state; the existing native
         # CLI sandbox still excludes them from the agent's writable roots.
         with tempfile.TemporaryDirectory(prefix="scoped-cli-", dir=self.state_dir) as raw:
             scratch = Path(raw)
-            command = wrapped_command(self.workspace, allowed_paths, [self.codex_home, scratch], command, bounded_runtime=scratch)
+            command = wrapped_command(self.workspace, allowed_paths if write else [], [self.codex_home, scratch], command, bounded_runtime=scratch, persistent_runtime=self.codex_home, read_only=not write)
             return self.runner(command, self.workspace, {**self.env, "TMPDIR": str(scratch)},
                                timeout, self.stop.is_set, prompt)
 

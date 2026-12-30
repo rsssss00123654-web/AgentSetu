@@ -91,8 +91,8 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
         } }
         if (routeRole != null) {
             val route = settings?.route(checkNotNull(routeRole))
-            Text("Mode: ${route?.mode?.displayLabel ?: "not configured"}")
-            routeReadiness?.let { Text(it.message) }
+            Text("Mode: ${route?.mode?.localizedLabel() ?: "not configured"}")
+            routeReadiness?.let { Text(it.localizedMessage()) }
             route?.profileIds?.forEach { id -> settings?.profiles?.firstOrNull { it.id == id }?.let { p ->
                 Text(p.kind.label + " · " + p.model + if (!p.kind.native) " · " + p.endpoint() else "")
             } }
