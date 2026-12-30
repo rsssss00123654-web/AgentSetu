@@ -8,6 +8,8 @@ PR #24 was open and draft at the handover. All ten applicable PR workflows compl
 
 Next host-only batch: 767183fd08d6 adds the AS-38 bounded owner-local enrollment operation-intent journal; 72 local host tests passed (including six new regressions). Relevant CI at the new commit is pending. No new Android build, physical device, live provider, signing or publication verification was performed.
 
+All ten applicable PR workflows also completed successfully on 23f0cc7 (run IDs 52602108409, 52602108405, 52602108414, 52602108355, 52602108534, 52602108420, 52602108677, 52602108369, 52602108471, 52602108365). Relay safety/preview/recovery/privacy batch 5b9d75c3ae9c: all seven Python suites passed locally, 245 tests total (host 72, mobileagent 17, phase1 21, phase2 79, phase4 38, release 9, runner 9). Kotlin tests added but Android SDK/Gradle unavailable in this executor; new CI pending. No live integration, physical device, signing or publication results claimed.
+
 Statuses refer to verified evidence. Physical and live claims provided by the owner are recorded as reported until tied to a build and test record.
 
 ## AS-01 — High
@@ -83,7 +85,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Actual provider-driven automatic completion, device relay and user acceptance remain open.
+- Remaining blocker: Actual supported provider/device Termux callback and evidence-bound automatic continuation remain external; owner must review larger changes on host.
+- Incremental evidence (5b9d75c3ae9c): Conversation-only review stops for owner reconciliation even after ACCEPT/CORRECT. Updated Termux callback includes verified repo/branch, base, digest, test exit and a complete small textual Git patch when available. Independent consent, constant base, fresh digest and exact reviewer digest are required; larger/binary/missing patches stop for owner review. Local Python suites passed; new Android regression/CI pending.
 
 ## AS-06 — Medium
 
@@ -98,7 +101,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Phase 0–4 and both release builds passed on 405b744.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: A complete evidence-backed live coding loop across supported executors and providers remains incomplete.
+- Remaining blocker: Real provider-driven end-to-end execution remains external. Host and device acceptance required.
+- Incremental evidence (5b9d75c3ae9c): Conversation-only and patchless Termux reviews no longer advance automatically. A bounded complete owner-authorized patch and matching reviewed digest are required for Termux continuation. Local Python suites passed; new Android regression/CI pending.
 
 ## AS-07 — Medium
 
@@ -398,7 +402,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Read-only selector preview and localized accessible UI trees still need implementation or device acceptance.
+- Remaining blocker: Physical accessibility-tree locale/version fixtures, secure screens and OEM behavior remain unverified.
+- Incremental evidence (5b9d75c3ae9c): Added explicit read-only local selector preview with typed anchor/composer/send/busy states; no text entry, Send, AI request or raw screen labels. Exact whole fenced JSON accepted; no stitching of ambiguous split nodes. Local Python suites passed; new Android regression/CI pending.
 
 ## AS-27 — High
 
@@ -413,7 +418,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: BLOCKED_EXTERNAL
-- Remaining blocker: The UI conversation route has no trusted remote account, repository, branch or commit identity. A supported API or trusted executor receipt is required.
+- Remaining blocker: No trusted remote conversation account/workspace identity API. Actual callback and trusted executor validation remain external.
+- Incremental evidence (5b9d75c3ae9c): Termux checks both fetch and push origin, and callback now binds repository and branch explicitly. Android validates those values, constant base and fresh digest. Unverified conversation review stops for owner inspection. Local Python suites passed; new Android regression/CI pending.
 
 ## AS-28 — Medium
 
@@ -488,7 +494,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Multi-run device journal and actual process-death recovery testing remain open. There is no automatic replay.
+- Remaining blocker: Process-death/reboot acceptance and full per-attempt checkpoint recovery remain open.
+- Incremental evidence (5b9d75c3ae9c): Archive last 32 terminal/reconciled run markers before replacement; prior marker remains authoritative until new STARTED intent is durable. Archive is bounded, idempotent, UUID-only, and shown locally. No auto-resend. Local Python suites passed; new Android regression/CI pending.
 
 ## AS-33 — Medium
 
@@ -518,7 +525,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Stable workflow 52415991795 and Core 52415991865 passed.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Setup field persistence and physical rotation/process death walkthroughs.
+- Remaining blocker: Device rotation/process death and real Keystore acceptance remain open; goals and conversation identity are deliberately not persisted.
+- Incremental evidence (5b9d75c3ae9c): Added explicit encrypted save/restore/clear of repository, feature branch and route choices; restore clears goal, destination identities, patch opt-in and execution consent. Route navigation choices survive activity recreation. Local Python suites passed; new Android regression/CI pending.
 
 ## AS-35 — Medium
 
@@ -533,7 +541,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Stable workflow 52415991795 passed.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Localize remaining routes and verify small screens, IME, TalkBack and font scaling on Android.
+- Remaining blocker: Remaining diagnostics localization, TalkBack, font scaling, small-screen and IME acceptance remain open.
+- Incremental evidence (5b9d75c3ae9c): Localized primary relay form labels and consent in English, Hindi, Arabic and Korean; full-width input, IME padding and next action on short fields. Local Python suites passed; new Android regression/CI pending.
 
 ## AS-36 — Medium
 
@@ -578,7 +587,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Host fixture run 52595485473 passed on c6ebf2a; new host audit batch CI pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Device rotation walkthrough, enrollment UI and physical acceptance remain. The local journal is bounded, not tamper-proof, and records authorized intent rather than proving mutation completion.
+- Remaining blocker: Device rotation walkthrough, enrollment UI and physical acceptance remain.
+- Incremental evidence (5b9d75c3ae9c): Enrollment audit batch confirmed by 23f0cc7 full PR CI, including host fixture 52602108365. Prior host audit CI verified.
 
 ## AS-39 — Medium
 
@@ -788,7 +798,8 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - CI evidence: Pending.
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
-- Remaining blocker: Clickable labels can still contain private content. Physical data-sharing review remains open.
+- Remaining blocker: Physical data-sharing verification and the distinct explicitly authorized conversation/Termux payload remain external.
+- Incremental evidence (5b9d75c3ae9c): Supervised prompts send only fixed generic control names and node/action types; unknown clickable labels, editable values, raw resource IDs and passive labels are withheld. COPY is restricted to visible clickable non-editable controls and still requires local human approval. Local Python suites passed; new Android regression/CI pending.
 
 ## AS-53 — Medium
 
