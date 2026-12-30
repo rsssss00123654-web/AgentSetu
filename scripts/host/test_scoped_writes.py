@@ -48,7 +48,7 @@ class ScopedWritesTest(unittest.TestCase):
             self.skipTest(f"Landlock unavailable on fixture host: {exc}")
         if version < 3:
             self.skipTest("Landlock ABI below 3")
-        preflight(self.root)
+        preflight(self.root, fixture_diagnostics=True)
 
 
 if __name__ == "__main__":

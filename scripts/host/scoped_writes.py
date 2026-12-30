@@ -141,7 +141,7 @@ def metadata_mount_command(bwrap, workspace, rules, command):
     return args + ["--chdir", str(workspace), "--", *command]
 
 
-def preflight(parent, bwrap="/usr/bin/bwrap"):
+def preflight(parent, bwrap="/usr/bin/bwrap", fixture_diagnostics=False):
     """Exercise real kernel effects in a disposable process; never fall back."""
     probe = """
 from pathlib import Path
@@ -174,6 +174,9 @@ print('SCOPED_WRITES_READY')
         (root / "outside.txt").write_text("before")
         command = wrapped_command(work, ["allowed.txt", "allowed-dir"], [], [sys.executable, "-I", "-c", probe], bwrap=bwrap)
         result = subprocess.run(command, cwd=work, env={"PATH": os.defpath}, capture_output=True, timeout=20)
+        if fixture_diagnostics and (result.returncode != 0 or result.stdout != b"SCOPED_WRITES_READY\n"):
+            # Disposable fixed-content fixture only. Never log production child output.
+            raise ValueError(f"native scoped write fixture failed (exit {result.returncode}): {result.stderr[:2048].decode(errors='replace')}")
         check(result.returncode == 0 and result.stdout == b"SCOPED_WRITES_READY\n", "native scoped write preflight failed")
         check(stat.S_IMODE((work / "sibling.txt").stat().st_mode) != 0o777 and
               stat.S_IMODE((root / "outside.txt").stat().st_mode) != 0o777, "native metadata scope mismatch")

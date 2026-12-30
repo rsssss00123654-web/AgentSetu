@@ -17,7 +17,8 @@ internal data class UsageEntry(val ticket: String, val run: String, val profile:
                                val state: String = "PENDING", val tokens: Long? = null,
                                val recordedAt: Long? = null, val providerScope: String? = null,
                                val usageSource: String? = null, val cachedInputTokens: Long? = null,
-                               val wireUsage: ProviderWireUsage? = null)
+                               val wireUsage: ProviderWireUsage? = null,
+                               val ownerEvidenceSha256: String? = null)
 internal data class UsageBatch(val run: String, val tickets: List<String>)
 
 /** Durable per-profile usage/reservation ledger. Pending or unknown cannot silently be retried after process death. */
@@ -84,6 +85,8 @@ internal class ProviderUsageJournal(
                 check(it.providerScope == null || it.providerScope.matches(SCOPE))
                 check(it.usageSource == null || (it.tokens != null &&
                     it.usageSource in setOf("PROVIDER_RESPONSE", "OWNER_ENTERED")))
+                check(it.ownerEvidenceSha256 == null || (it.usageSource == "OWNER_ENTERED" &&
+                    it.ownerEvidenceSha256.matches(Regex("[a-f0-9]{64}"))))
             }
         }
     }
@@ -175,13 +178,14 @@ internal class ProviderUsageJournal(
 
     fun unresolvedUsage(): List<UsageEntry> = locked { read().filter(::canReconcile) }
 
-    fun reconcile(ticket: String, verifiedTokens: Long) = locked {
+    fun reconcile(ticket: String, verifiedTokens: Long, evidenceSha256: String? = null) = locked {
+        require(evidenceSha256 == null || evidenceSha256.matches(Regex("[a-f0-9]{64}")))
         require(verifiedTokens in 0..4_294_967_294L)
         val rows = read()
         val entry = rows.single { it.ticket == ticket }
         check(canReconcile(entry))
         write(rows.map {
-            if (it.ticket == ticket) it.copy(state = "SUCCESS", tokens = verifiedTokens, usageSource = "OWNER_ENTERED") else it
+            if (it.ticket == ticket) it.copy(state = "SUCCESS", tokens = verifiedTokens, usageSource = "OWNER_ENTERED", ownerEvidenceSha256 = evidenceSha256) else it
         })
     }
 

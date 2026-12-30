@@ -19,6 +19,9 @@ CHECKS = {
         "launch_and_settings",
         "provider_sign_in_and_logout",
         "same_provider_planner_developer_reviewer_responses",
+        "catalog_partial_manual_model_and_credential_destination_reconsent",
+        "provider_usage_cached_ancillary_and_billing_reconciliation",
+        "small_screen_large_font_ime_and_talkback_navigation",
         "host_pair_renew_revoke",
         "bounded_real_coding_with_test_and_diff",
         "one_correction_and_resume",
@@ -28,6 +31,10 @@ CHECKS = {
     "mobileagent": (
         "accessibility_disclosure_and_revocation",
         "termux_permission_denial_and_revocation",
+        "read_only_selector_preview_and_changed_target_refusal",
+        "termux_native_sandbox_outside_write_network_and_metadata_denied",
+        "relay_saved_setup_clears_goal_and_consent_and_stop_remains_visible",
+        "durable_attempt_history_after_process_death_and_manual_reconciliation",
         "termux_result_receipt_and_no_duplicate_after_restart",
         "hindi_english_voice_dictation_stop_and_denial",
         "lock_rotation_and_process_death_recovery",
@@ -79,7 +86,7 @@ def inspect_device(serial, apk, cert, variant):
         require(file_hash(copy) == digest, "Installed APK does not exactly match candidate")
     return {"package": pkg, "sdk": int(sdk), "abi": abi,
             "apkSha256": digest, "certificateSha256": cert, "installedApkMatches": True,
-            "versionCode": int(version_codes[0])}
+            "versionCode": int(version_codes[0]), "installedBaseApkBytes": apk.stat().st_size}
 
 
 def verify_artifact_metadata(build_info, checksums, variant, source, observed):
@@ -118,7 +125,7 @@ def record(variant, source, observed, answers, artifact_metadata=None):
                        and bool(re.fullmatch(r"[0-9a-f]{64}", observed["apkSha256"]))
                        and isinstance(observed.get("certificateSha256"), str)
                        and bool(re.fullmatch(r"[0-9a-f]{64}", observed["certificateSha256"])))
-    return {"schema": 2, "variant": variant, "sourceCommitOwnerSupplied": source,
+    return {"schema": 3, "variant": variant, "sourceCommitOwnerSupplied": source,
             "recordedAt": datetime.now(timezone.utc).isoformat(),
             "observedDeviceChecks": observed,
             "ownerAttestations": answers,

@@ -871,3 +871,13 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 ### CI follow-up — selector preview (AS-26)
 
 On audit head `432817c4246baae4cb56330d83b6dc9f32faa03c`, Mobiletest run 52683037765/job 163041502048 compiled and executed 2,098 JVM tests (2,096 passed, 1 failed, 1 skipped). The sole failure was the selector preview's empty-composer fixture (line 27); it incorrectly represented a placeholder as actual draft text. The follow-up marks the fixture as a visible hint, retaining the separate real-draft test and production fail-closed detection. Phase 2, Phase 4, host and native runner checks on that head succeeded; exact-follow-up CI and actual device acceptance remain pending.
+
+### Targeted continuation (AS-13/14/15/16/20/22/32/35/37/39/40/43/51)
+
+First code head `b35e0cc261ba57438e944c396295cdb6c78f579e`, following
+all-green baseline `519cc0e25643a6d39ebf4e91eb6fa701de5826fa`.
+See [FINAL_VERIFICATION_REPORT.md](FINAL_VERIFICATION_REPORT.md#targeted-continuation--as-13-14-15-16-20-22-32-35-37-39-40-43-51)
+for each finding, changed boundaries and residual verification. Code and fixture
+evidence do not close live findings. First continuation host native fixture
+failed; diagnostic follow-up requires fresh CI. Existing 55 IDs and their
+external states remain intact; do not promote them using prior SHA evidence.

@@ -21,6 +21,14 @@ class ExecutionUiTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_execution_route(self.tree(core, [("Execution mode", "true"), (CHAT_BUTTON, "true"), (CORE_DISCLOSURE, "true")]), core)
 
+    def test_other_visible_live_routes_cannot_be_enabled_before_activation(self):
+        stable = "fixture.mobileagent"
+        base = [("Execution mode", "true"), (CHAT_BUTTON, "false"), (TERMUX_TITLE, "true")]
+        for label in ("Automatic advisory loop", "Open Mobile Agent"):
+            check_execution_route(self.tree(stable, base + [(label,"false")]), stable)
+            with self.assertRaises(ValueError):
+                check_execution_route(self.tree(stable, base + [(label,"true")]), stable)
+
     def test_launch_action_requires_the_expected_package_and_unique_button(self):
         button = (MAIN_BUTTON, "true")
         self.assertEqual(launch_coordinates(self.tree("fixture", [button]), "fixture"), (35, 50))

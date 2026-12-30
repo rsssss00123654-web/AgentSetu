@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agentsetu_relay_experimental">प्रायोगिक सुविधा। मौजूदा बातचीत या वर्कस्पेस का सटीक पता और अलग पहचान दें। अलग फीचर ब्रांच चुनें। केवल निर्धारित संदेश बॉक्स और भेजने का बटन उपयोग होगा। UI बदलने पर काम रुकेगा। स्वतः मर्ज, पुश या डिप्लॉय नहीं होगा; UI से मिले परीक्षण परिणाम स्वतंत्र रूप से सत्यापित नहीं हैं।</string>
+    <string name="agentsetu_relay_identity">बातचीत रिले में गंतव्य की पुष्टि आप करते हैं। Android ऐप और दृश्य पहचान जाँचता है; बातचीत रिपॉजिटरी, खाता, ब्रांच या कमिट प्रमाणित नहीं करती। सलाह की समीक्षा के बाद स्वतंत्र जाँच के लिए काम रुकता है।</string>
+    <string name="agentsetu_relay_saved">सेटअप सहेजा गया।</string>
+    <string name="agentsetu_relay_save_failed">सेटअप नहीं सहेजा गया; रिपॉजिटरी और फीचर ब्रांच जाँचें।</string>
+    <string name="agentsetu_relay_no_setup">कोई सहेजा गया सेटअप नहीं।</string>
+    <string name="agentsetu_relay_restored">सेटअप वापस मिला। लक्ष्य, बातचीत की सटीक पहचान और नई सहमति दें।</string>
+    <string name="agentsetu_relay_restore_failed">सहेजा गया सेटअप पढ़ा नहीं जा सका; कोई सेटिंग वापस नहीं आई।</string>
+    <string name="agentsetu_relay_cleared">सहेजा गया सेटअप हटाया गया।</string>
+    <string name="agentsetu_relay_clear_failed">सहेजा गया सेटअप हटाया नहीं जा सका।</string>
+    <string name="agentsetu_relay_stop_requested">रोकने का अनुरोध किया; दूरस्थ चल रहे काम की जाँच करें।</string>
+    <string name="agentsetu_relay_planner_preview">प्लानर बातचीत खोलें और केवल पढ़ने वाले ओवरले से चयनकर्ता जाँचें।</string>
+    <string name="agentsetu_relay_developer_preview">डेवलपर बातचीत खोलें और केवल पढ़ने वाले ओवरले से चयनकर्ता जाँचें।</string>
+    <string name="agentsetu_relay_preview_blocked">पूर्वावलोकन रुका। चयनकर्ता जाँचें और सक्रिय सत्र रोकें।</string>
+    <string name="agentsetu_relay_limit_increase">शुरू करने से पहले प्रदाता कॉल सीमा बढ़ाएँ।</string>
+    <string name="agentsetu_relay_destinations">सूचीबद्ध गंतव्यों को सीमित लक्ष्य, कार्य और डेवलपर रिपोर्ट मिलती हैं। निर्धारित डेवलपर रूट निष्पादन से पहले सलाह देता है; खाली रूट सलाह छोड़ देता है। अनिश्चित परिणाम पर काम रुकता है।</string>
+    <string name="agentsetu_relay_termux_setup">पहले Termux में समीक्षित relay.py और स्वामी का अलग वर्कस्पेस सेटअप स्थापित करें। इससे Termux को बाहरी कमांड की अनुमति मिलती है; AgentSetu केवल अपना निश्चित रैपर चलाता है। AgentSetu का STOP चल रही Termux प्रक्रिया रद्द नहीं कर सकता।</string>
+    <string name="agentsetu_relay_grant_settings">Android ऐप सेटिंग में Termux कमांड की अनुमति दें।</string>
+    <string name="agentsetu_relay_permission_grant">Termux कमांड की अनुमति दें</string>
+    <string name="agentsetu_relay_permission_settings">ऐप अनुमति सेटिंग खोलें</string>
+    <string name="agentsetu_relay_permission_granted">अनुमति मिली · फिर जाँचें</string>
+    <string name="agentsetu_relay_permission_refresh">अनुमति स्थिति फिर जाँचें</string>
+    <string name="agentsetu_relay_disclosure">एक्सेसिबिलिटी दिखाई दे रहे बातचीत के पाठ को पढ़ती है और निर्धारित संदेश बॉक्स व भेजने का बटन चलाती है। रिले चयनित AI गंतव्यों को सीमित कार्य संदेश और उत्तर भेजता है। STOP स्थानीय कार्रवाई रोकता है, पहले भेजा गया काम नहीं। केवल गैर-संवेदनशील परीक्षण प्रोजेक्ट और समर्थित ऑटोमेशन उपयोग करें।</string>
+    <string name="agentsetu_relay_limits">सीमाएँ: 2 कार्य, प्रति कार्य 2 प्रयास, 12 संदेश, 15 मिनट। सदस्यता या प्रदाता उपयोग का शुल्क लग सकता है। कठोर खर्च सीमा नहीं है।</string>
+    <string name="agentsetu_relay_access_required">शुरू करने से पहले बताई गई एक्सेसिबिलिटी सेवा चालू करें।</string>
+    <string name="agentsetu_relay_service_required">सुरक्षित RUN_COMMAND सेवा वाली Termux बिल्ड स्थापित या चालू करें।</string>
+    <string name="agentsetu_relay_command_required">शुरू करने से पहले स्पष्ट रूप से Termux कमांड की अनुमति दें।</string>
+    <string name="agentsetu_relay_executor_ready">एक्जीक्यूटर सेटअप तैयार · निष्पादन के समय वर्कस्पेस और ऐप की पहचान जाँची जाएगी</string>
+    <string name="agentsetu_relay_executor_invalid">शुरू करने से पहले एक्जीक्यूटर सेटअप पूरा करें।</string>
+    <string name="agentsetu_relay_history_failed">रिले इतिहास पढ़ा नहीं जा सका। शुरू करने से पहले स्थानीय निजी इतिहास जाँचें।</string>
+    <string name="agentsetu_relay_history_title">हाल के संग्रहित रिले रन (स्थानीय निशान, दूरस्थ पूर्णता का प्रमाण नहीं)</string>
+    <string name="agentsetu_relay_attempt_failed">प्रयास इतिहास पढ़ा नहीं जा सका। फिर न भेजें; एक्जीक्यूटर की स्वतंत्र जाँच करें।</string>
+    <string name="agentsetu_relay_attempt_title">सहेजे गए प्रयास चेकपॉइंट (केवल स्थानीय; स्वतः पुनः शुरू नहीं)</string>
+    <string name="agentsetu_relay_recovery_warning">पिछला रिले अभी भी चल सकता है। फिर शुरू करने से पहले बातचीत या Termux जाँचें।</string>
+    <string name="agentsetu_relay_recovery_confirm">मैंने दूरस्थ एक्जीक्यूटर और पिछले प्रयास का मिलान किया है।</string>
+    <string name="agentsetu_relay_recovery_ack">पिछले रिले का मिलान स्वीकार हुआ।</string>
+    <string name="agentsetu_relay_recovery_unavailable">स्वीकृति उपलब्ध नहीं है। पहले पिछला स्थानीय रिले रोकें।</string>
+    <string name="agentsetu_relay_started">स्वचालित रिले शुरू हुआ। ओवरले में STOP/Pause उपयोग करें।</string>
+    <string name="agentsetu_relay_start_blocked">शुरू नहीं हुआ। एक्सेसिबिलिटी चालू करें और गंतव्य जाँचें।</string>
+    <string name="agentsetu_relay_invalid_scope">अमान्य दायरा, लिंक या चयनकर्ता। रिले शुरू नहीं हुआ।</string>
+    <string name="agentsetu_relay_budget">पहले कार्य और अगले प्रयास में प्रदाता कॉल: न्यूनतम %1$d, कुल रन में अधिकतम %2$d। सहेजी सीमा: %3$d।</string>
+    <string name="agentsetu_relay_prior_run">पिछला रिले रन: %1$s</string>
+    <string name="agentsetu_relay_prior_nonce">पिछला अनुरोध नॉन्स: %1$s</string>
+    <string name="agentsetu_relay_not_configured">निर्धारित नहीं</string>
+    <string name="agentsetu_relay_role_route">%1$s: %2$s</string>
+</resources>

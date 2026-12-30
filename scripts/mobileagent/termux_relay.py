@@ -363,7 +363,7 @@ def main(argv):
     require(Path(tests[0]).is_absolute() and runner.is_file() and os.access(runner, os.X_OK)
             and not runner.is_relative_to(work))
     allowed = cfg["allowed_paths"]
-    require(isinstance(allowed, list) and 0 < len(allowed) <= 20 and all(safe_scope_path(x) for x in allowed))
+    require(isinstance(allowed, list) and 0 < len(allowed) <= 12 and all(safe_scope_path(x) for x in allowed))
     with (ROOT / "relay.lock").open("a+") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
         def scope():
@@ -386,7 +386,6 @@ def main(argv):
         require(codex_home.is_dir() and not codex_home.is_relative_to(work) and
                 not work.is_relative_to(codex_home) and not ROOT.is_relative_to(codex_home))
         # Persist the nonce before dispatch. A failed/unknown request cannot be retried.
-        record_intent(ROOT / "relay-intents-v2", nonce, run_id, ROOT / "relay-results-v2")
         command = [str(codex),"exec","--json","--ephemeral","--ignore-user-config",
                    "--sandbox","workspace-write","-c",'approval_policy="never"',
                    "-c","sandbox_workspace_write.network_access=false",
@@ -401,6 +400,7 @@ def main(argv):
             env = dict(os.environ, CODEX_HOME=str(codex_home), TMPDIR=scratch)
             budget = WorkspaceBudget((work, Path(scratch)))
             scoped = native.developer(allowed, [codex_home, Path(scratch)], command + ["-"])
+            record_intent(ROOT / "relay-intents-v2", nonce, run_id, ROOT / "relay-results-v2")
             code, output = run(scoped, work, 150, (prompt + scope_notice).encode(), env=env,
                                file_limit=MAX_TEST_FILE_BYTES, monitor=budget.check)
         require(code == 0 and scope() == head)

@@ -20,10 +20,10 @@ class DeviceAcceptanceTest(unittest.TestCase):
                     "installedApkMatches":True, "apkSha256":"b"*64, "certificateSha256":"c"*64}
         self.assertEqual(record("mobileagent", "a"*40, {}, answers)["acceptance"], "INCOMPLETE")
         result = record("mobileagent", "a"*40, observed, answers)
-        self.assertEqual(result["schema"], 2)
+        self.assertEqual(result["schema"], 3)
         self.assertEqual(result["acceptance"], "OWNER_ATTESTED_PASS")
         self.assertIn("Owner attestation", result["limitations"])
-        for item in ("hindi_english_voice_dictation_stop_and_denial", "termux_result_receipt_and_no_duplicate_after_restart"):
+        for item in ("hindi_english_voice_dictation_stop_and_denial", "termux_result_receipt_and_no_duplicate_after_restart", "termux_native_sandbox_outside_write_network_and_metadata_denied", "small_screen_large_font_ime_and_talkback_navigation"):
             with self.subTest(item=item):
                 incomplete = {**answers, item: "NOT_RUN"}
                 self.assertEqual(record("mobileagent", "a" * 40, observed, incomplete)["acceptance"], "INCOMPLETE")

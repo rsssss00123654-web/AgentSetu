@@ -23,8 +23,8 @@ def matching(tree, package, label):
             and label in (node.get("text"), node.get("content-desc"))]
 
 
-def launch_coordinates(tree, package):
-    matches = matching(tree, package, MAIN_BUTTON)
+def launch_coordinates(tree, package, label=MAIN_BUTTON):
+    matches = matching(tree, package, label)
     if len(matches) != 1 or matches[0].get("enabled") != "true":
         raise ValueError("Execution navigation unavailable")
     bounds = re.fullmatch(r"\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]", matches[0].get("bounds", ""))
@@ -48,6 +48,15 @@ def check_execution_route(tree, package):
         node = parents.get(node)
     if node is None:
         raise ValueError("Live chat must require explicit activation")
+    advisory = matching(tree, package, "Automatic advisory loop")
+    mobile = matching(tree, package, "Open Mobile Agent")
+    for node in advisory + mobile:
+        if node.get("enabled") != "false":
+            parent = parents.get(node)
+            while parent is not None and parent.get("enabled") != "false":
+                parent = parents.get(parent)
+            if parent is None:
+                raise ValueError("A live advisory or mobile route is enabled before activation")
     stable = package.endswith(".mobileagent")
     if stable:
         if len(matching(tree, package, TERMUX_TITLE)) != 1:

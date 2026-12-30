@@ -8,6 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -26,6 +29,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedPlanSession, onBack: () -> Unit) {
     val context = LocalContext.current
+    val focus = LocalFocusManager.current
     val setupStore = remember(context.applicationContext) { RelaySetupStore(context.applicationContext) }
     val setupScope = rememberCoroutineScope()
     var planStatus by remember { mutableStateOf<PlanStatus?>(null) }
@@ -90,39 +94,40 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
         MobileAgentService.instance?.stop()
         recoveryRequired = MobileAgentService.instance?.pendingRelayRecovery() == true
         consent = false
-        status = "STOP requested; inspect any in-flight remote work."
+        status = context.getString(R.string.agentsetu_relay_stop_requested)
     }
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 16.dp)) {
+        OutlinedButton(onClick = stopMobile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.agentsetu_relay_stop)) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick = onBack) { Text(stringResource(R.string.agentsetu_relay_back)) }
         Text(stringResource(R.string.agentsetu_relay_title), style = MaterialTheme.typography.headlineSmall)
-        Text("Experimental. Set the exact existing conversation/workspace address and unique visible anchor. Select an isolated feature branch. Only the configured composer and Send control are operated. Unreadable or changed UI stops the loop. No auto merge/push/deployment; UI Codex actions and tests are reported, not independently verified.")
-        if (!termux) Text("For a conversation relay, you confirm the destination. Android checks the app and visible anchor; the conversation does not verify repository, account, branch or commit identity. After advisory review, the loop stops for your independent inspection.")
-        OutlinedTextField(repo,{repo=it.take(150); consent=false},label={Text(stringResource(R.string.agentsetu_relay_repo))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-        OutlinedTextField(branch,{branch=it.take(85); consent=false},label={Text(stringResource(R.string.agentsetu_relay_branch))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+        Text(context.getString(R.string.agentsetu_relay_experimental))
+        if (!termux) Text(context.getString(R.string.agentsetu_relay_identity))
+        OutlinedTextField(repo,{repo=it.take(150); consent=false},label={Text(stringResource(R.string.agentsetu_relay_repo))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }))
+        OutlinedTextField(branch,{branch=it.take(85); consent=false},label={Text(stringResource(R.string.agentsetu_relay_branch))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }))
         Text(stringResource(R.string.agentsetu_relay_setup_disclosure))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(enabled = !setupBusy, modifier = Modifier.weight(1f), onClick = {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(enabled = !setupBusy, modifier = Modifier.fillMaxWidth(), onClick = {
                 consent = false
                 val setup = RelaySetup(repo.trim(), branch.trim(), useApi, termux)
                 setupBusy = true
                 setupScope.launch {
                     status = try {
                         withContext(Dispatchers.IO) { setupStore.save(setup) }
-                        "Setup saved."
+                        context.getString(R.string.agentsetu_relay_saved)
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (_: Exception) { "Setup not saved; check repository and feature branch." }
+                    catch (_: Exception) { context.getString(R.string.agentsetu_relay_save_failed) }
                     finally { setupBusy = false }
                 }
             }) { Text(stringResource(R.string.agentsetu_relay_save)) }
-            OutlinedButton(enabled = !setupBusy, modifier = Modifier.weight(1f), onClick = {
+            OutlinedButton(enabled = !setupBusy, modifier = Modifier.fillMaxWidth(), onClick = {
                 consent = false
                 shareTermuxPatch = false
                 setupBusy = true
                 setupScope.launch {
                     try {
                         val saved = withContext(Dispatchers.IO) { setupStore.load() }
-                        if (saved == null) status = "No saved setup."
+                        if (saved == null) status = context.getString(R.string.agentsetu_relay_no_setup)
                         else {
                             repo = saved.repository; branch = saved.branch
                             useApi = saved.apiPlanning; termux = saved.termux
@@ -132,10 +137,10 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                             planner = RelayEndpoint("com.openai.chatgpt","","","Message","Send","Stop generating")
                             developer = RelayEndpoint("com.openai.chatgpt","","","Ask Codex","Send","Stop")
                             consent = false; shareTermuxPatch = false
-                            status = "Setup restored. Re-enter goal, exact conversation identity and fresh consent."
+                            status = context.getString(R.string.agentsetu_relay_restored)
                         }
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (_: Exception) { status = "Saved setup unreadable; no settings restored." }
+                    catch (_: Exception) { status = context.getString(R.string.agentsetu_relay_restore_failed) }
                     finally { setupBusy = false }
                 }
             }) { Text(stringResource(R.string.agentsetu_relay_restore)) }
@@ -146,9 +151,9 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
             setupScope.launch {
                 status = try {
                     withContext(Dispatchers.IO) { setupStore.save(null) }
-                    "Saved setup cleared."
+                    context.getString(R.string.agentsetu_relay_cleared)
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { "Saved setup could not be cleared." }
+                catch (_: Exception) { context.getString(R.string.agentsetu_relay_clear_failed) }
                 finally { setupBusy = false }
             }
         }) { Text(stringResource(R.string.agentsetu_relay_clear)) }
@@ -163,23 +168,23 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
             OutlinedButton(enabled = nativeState.accessibilityConnected, onClick = {
                 consent = false
                 status = if (MobileAgentService.instance?.startSelectorPreview(planner) == true)
-                    "Open the planner conversation and check selectors from the read-only overlay."
-                else "Preview blocked. Check selectors and stop any active session."
+                    context.getString(R.string.agentsetu_relay_planner_preview)
+                else context.getString(R.string.agentsetu_relay_preview_blocked)
             }) { Text(stringResource(R.string.agentsetu_relay_preview_planner)) }
         } else {
             listOf(ProviderRole.PLANNER, ProviderRole.DEVELOPER, ProviderRole.REVIEWER).forEach { role ->
                 val route = settings?.route(role)
-                Text("${role.name}: ${route?.mode?.displayLabel ?: "not configured"}")
+                Text(stringResource(R.string.agentsetu_relay_role_route, role.name, route?.mode?.displayLabel ?: stringResource(R.string.agentsetu_relay_not_configured)))
                 readiness?.get(role)?.let { Text(it.message) }
                 route?.profileIds?.forEach { id -> settings?.profiles?.firstOrNull { it.id == id }?.let { p ->
                     Text(p.kind.label + " · " + p.model + if (!p.kind.native) " · " + p.endpoint() else "")
                 } }
             }
             if (settings != null && callBudget != null) {
-                Text("Provider attempts for a first task and follow-up: ${callBudget.minimum} minimum, up to ${callBudget.maximum} for the full run. Saved limit: ${settings.maxCalls}.")
-                if (settings.maxCalls < callBudget.minimum) Text("Increase the saved provider call limit before starting.")
+                Text(stringResource(R.string.agentsetu_relay_budget, callBudget.minimum, callBudget.maximum, settings.maxCalls))
+                if (settings.maxCalls < callBudget.minimum) Text(context.getString(R.string.agentsetu_relay_limit_increase))
             }
-            Text("The listed destinations receive bounded goal, task and developer reports. A configured Developer route supplies advice before Codex/Termux executes; an empty Developer route skips advice. Uncertain outcomes stop the loop.")
+            Text(context.getString(R.string.agentsetu_relay_destinations))
         }
         Text(stringResource(R.string.agentsetu_relay_executor))
         Row { RadioButton(!termux,onClick={termux=false; shareTermuxPatch=false; consent=false}); Text(stringResource(R.string.agentsetu_relay_codex)) }
@@ -189,73 +194,73 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                 Checkbox(shareTermuxPatch, onCheckedChange = { shareTermuxPatch = it; consent = false })
                 Text(stringResource(R.string.agentsetu_relay_share_patch), modifier = Modifier.weight(1f))
             }
-            Text("Install the reviewed relay.py and owner-owned isolated workspace configuration in Termux first. This grants Termux external command permission; AgentSetu uses only its fixed wrapper. A STOP in AgentSetu cannot cancel a running Termux process.")
+            Text(context.getString(R.string.agentsetu_relay_termux_setup))
             OutlinedButton(onClick={
                 try { permission.launch(TermuxRelay.PERMISSION) }
-                catch (_: Exception) { status="Grant the Termux command permission in Android app settings." }
-            }) { Text("Grant Termux command permission") }
+                catch (_: Exception) { status=context.getString(R.string.agentsetu_relay_grant_settings) }
+            }) { Text(context.getString(R.string.agentsetu_relay_permission_grant)) }
             OutlinedButton(onClick={
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:${context.packageName}")))
-            }) { Text("Open app permission settings") }
+            }) { Text(context.getString(R.string.agentsetu_relay_permission_settings)) }
             OutlinedButton(onClick={
                 nativeState=readNativeState(); consent=false
-            }) { Text(if (nativeState.termuxCommandGranted) "Permission granted · refresh" else "Refresh permission status") }
+            }) { Text(if (nativeState.termuxCommandGranted) context.getString(R.string.agentsetu_relay_permission_granted) else context.getString(R.string.agentsetu_relay_permission_refresh)) }
         } else {
             RelayEndpointFields(developer) { developer=it; consent=false }
             OutlinedButton(enabled = nativeState.accessibilityConnected, onClick = {
                 consent = false
                 status = if (MobileAgentService.instance?.startSelectorPreview(developer) == true)
-                    "Open the developer conversation and check selectors from the read-only overlay."
-                else "Preview blocked. Check selectors and stop any active session."
+                    context.getString(R.string.agentsetu_relay_developer_preview)
+                else context.getString(R.string.agentsetu_relay_preview_blocked)
             }) { Text(stringResource(R.string.agentsetu_relay_preview_developer)) }
         }
-        Text("Accessibility reads visible conversation text and operates the configured composer and Send controls. The relay shares bounded task messages and responses with your selected AI destinations. STOP ends local operations, not already dispatched work. Only use non-sensitive test projects and supported automation.")
-        Text("Limits: 2 tasks, 2 attempts per task, 12 messages, 15 minutes. Subscription or provider usage may be charged. No hard cost cap.")
+        Text(context.getString(R.string.agentsetu_relay_disclosure))
+        Text(context.getString(R.string.agentsetu_relay_limits))
         Row {
             Checkbox(consent,onCheckedChange={consent=it})
             Text(stringResource(R.string.agentsetu_relay_consent), modifier = Modifier.weight(1f))
         }
         if (nativeBlock != null) Text(when (nativeBlock) {
-            NativeBlock.ACCESSIBILITY -> "Enable the disclosed accessibility service before starting."
-            NativeBlock.TERMUX_SERVICE -> "Install or enable a Termux build with the protected RUN_COMMAND service."
-            NativeBlock.TERMUX_COMMAND -> "Grant Termux command permission explicitly before starting."
+            NativeBlock.ACCESSIBILITY -> context.getString(R.string.agentsetu_relay_access_required)
+            NativeBlock.TERMUX_SERVICE -> context.getString(R.string.agentsetu_relay_service_required)
+            NativeBlock.TERMUX_COMMAND -> context.getString(R.string.agentsetu_relay_command_required)
         }, color = MaterialTheme.colorScheme.error)
         val executorReady = if (termux) nativeState.termuxCommandGranted
             else runCatching { developer.validate() }.isSuccess
-        Text(if (executorReady) "Executor configuration ready · workspace and app identity checked during execution"
-            else "Complete executor configuration before starting.")
-        if (history == null) Text("Relay history unreadable. Inspect the private local history before starting.",
+        Text(if (executorReady) context.getString(R.string.agentsetu_relay_executor_ready)
+            else context.getString(R.string.agentsetu_relay_executor_invalid))
+        if (history == null) Text(context.getString(R.string.agentsetu_relay_history_failed),
             color = MaterialTheme.colorScheme.error)
         else if (history?.isNotEmpty() == true) {
-            Text("Recent archived relay runs (local markers, not proof of remote completion)")
+            Text(context.getString(R.string.agentsetu_relay_history_title))
             history.orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         if (recoveryRequired) {
             MobileAgentService.instance?.pendingRelayRecoveryIds()?.let { ids ->
-                ids.getOrNull(0)?.let { Text("Previous relay run: $it") }
-                ids.getOrNull(1)?.let { Text("Previous request nonce: $it") }
+                ids.getOrNull(0)?.let { Text(stringResource(R.string.agentsetu_relay_prior_run, it)) }
+                ids.getOrNull(1)?.let { Text(stringResource(R.string.agentsetu_relay_prior_nonce, it)) }
             }
             val attempts = MobileAgentService.instance?.recentRelayAttempts()
-            if (attempts == null) Text("Attempt history unreadable. Do not replay; inspect the executor independently.",
+            if (attempts == null) Text(context.getString(R.string.agentsetu_relay_attempt_failed),
                 color = MaterialTheme.colorScheme.error)
             else if (attempts.isNotEmpty()) {
-                Text("Durable attempt checkpoints (local only; no automatic resume)")
+                Text(context.getString(R.string.agentsetu_relay_attempt_title))
                 attempts.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
-            Text("The previous relay may still have work in flight. Inspect the conversation or Termux before starting again.",
+            Text(context.getString(R.string.agentsetu_relay_recovery_warning),
                 color = MaterialTheme.colorScheme.error)
             Row {
                 Checkbox(recoveryConfirmed, onCheckedChange = { recoveryConfirmed = it })
-                Text("I inspected the remote executor and reconciled the previous attempt.")
+                Text(context.getString(R.string.agentsetu_relay_recovery_confirm), modifier = Modifier.weight(1f))
             }
             OutlinedButton(enabled = recoveryConfirmed, onClick = {
                 consent = false
                 recoveryConfirmed = false
                 if (MobileAgentService.instance?.acknowledgeRelayRecovery() == true) {
                     recoveryRequired = false
-                    status = "Previous relay acknowledged."
+                    status = context.getString(R.string.agentsetu_relay_recovery_ack)
                 } else {
-                    status = "Acknowledgment unavailable. Stop the prior local relay first."
+                    status = context.getString(R.string.agentsetu_relay_recovery_unavailable)
                 }
             }) { Text(stringResource(R.string.agentsetu_relay_reconcile)) }
         }
@@ -301,20 +306,21 @@ internal fun AutomaticRelayScreen(settings: ProviderSettings?, plan: AuthorizedP
                     }
                     callback
                 } else null
-                if (MobileAgentService.instance?.startAutomatic(cfg, advice)==true) "Automatic relay started. Use overlay STOP/Pause."
-                else "Start blocked. Enable accessibility and check endpoints."
-            } catch (_: Exception) { "Invalid scope, link or selectors. No relay started." }
+                if (MobileAgentService.instance?.startAutomatic(cfg, advice)==true) context.getString(R.string.agentsetu_relay_started)
+                else context.getString(R.string.agentsetu_relay_start_blocked)
+            } catch (_: Exception) { context.getString(R.string.agentsetu_relay_invalid_scope) }
         }) { Text(stringResource(R.string.agentsetu_relay_start)) }
-        OutlinedButton(onClick = stopMobile) { Text(stringResource(R.string.agentsetu_relay_stop)) }
         if(status.isNotBlank()) Text(status)
+        }
     }
 }
 @Composable
 private fun RelayEndpointFields(endpoint: RelayEndpoint, change: (RelayEndpoint)->Unit) {
-    OutlinedTextField(endpoint.pkg,{change(endpoint.copy(pkg=it.take(150)))},label={Text(stringResource(R.string.agentsetu_relay_app))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-    OutlinedTextField(endpoint.link,{change(endpoint.copy(link=it.take(400)))},label={Text(stringResource(R.string.agentsetu_relay_link))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-    OutlinedTextField(endpoint.anchor,{change(endpoint.copy(anchor=it.take(160)))},label={Text(stringResource(R.string.agentsetu_relay_anchor))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-    OutlinedTextField(endpoint.input,{change(endpoint.copy(input=it.take(160)))},label={Text(stringResource(R.string.agentsetu_relay_input))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-    OutlinedTextField(endpoint.send,{change(endpoint.copy(send=it.take(160)))},label={Text(stringResource(R.string.agentsetu_relay_send))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-    OutlinedTextField(endpoint.busy,{change(endpoint.copy(busy=it.take(160)))},label={Text(stringResource(R.string.agentsetu_relay_busy))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+    val focus = LocalFocusManager.current
+    OutlinedTextField(endpoint.pkg,{change(endpoint.copy(pkg=it.take(150)))},label={Text(stringResource(R.string.agentsetu_relay_app))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }))
+    OutlinedTextField(endpoint.link,{change(endpoint.copy(link=it.take(400)))},label={Text(stringResource(R.string.agentsetu_relay_link))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }))
+    OutlinedTextField(endpoint.anchor,{change(endpoint.copy(anchor=it.take(160)))},label={Text(stringResource(R.string.agentsetu_relay_anchor))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }))
+    OutlinedTextField(endpoint.input,{change(endpoint.copy(input=it.take(160)))},label={Text(stringResource(R.string.agentsetu_relay_input))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }))
+    OutlinedTextField(endpoint.send,{change(endpoint.copy(send=it.take(160)))},label={Text(stringResource(R.string.agentsetu_relay_send))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }))
+    OutlinedTextField(endpoint.busy,{change(endpoint.copy(busy=it.take(160)))},label={Text(stringResource(R.string.agentsetu_relay_busy))}, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }))
 }

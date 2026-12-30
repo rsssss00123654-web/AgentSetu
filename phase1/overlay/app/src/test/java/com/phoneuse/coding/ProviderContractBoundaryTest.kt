@@ -57,7 +57,9 @@ class ProviderContractBoundaryTest {
         assertEquals(1, before.httpAncillaryAttempts)
         assertEquals(2, before.httpUnclassifiedAttempts)
         assertTrue(before.unknownUsage)
-        reopened.reconcile(unknown.tickets.single(), 5)
+        assertThrows(IllegalArgumentException::class.java) { reopened.reconcile(unknown.tickets.single(), 5, "secret") }
+        reopened.reconcile(unknown.tickets.single(), 5, "a".repeat(64))
+        assertTrue(root.resolve("usage.json").readText().contains("\"ownerEvidenceSha256\":\"" + "a".repeat(64) + "\""))
         assertEquals(5L, reopened.summary().getValue("p").ownerEnteredTokens)
         assertEquals(2, reopened.summary().getValue("p").httpUnclassifiedAttempts)
     }

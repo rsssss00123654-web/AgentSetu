@@ -55,6 +55,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
     var message by remember { mutableStateOf("") }
     var reconciliation by remember { mutableStateOf<UsageEntry?>(null) }
     var verifiedTokens by remember { mutableStateOf("") }
+    var evidenceSha256 by remember { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
     val preview = remember { MutableStateFlow("") }
     val streaming by preview.collectAsState()
@@ -188,7 +189,7 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
             scope.launch {
                 try {
                     reconciliation = withContext(Dispatchers.IO) { usage.unresolvedUsage().firstOrNull() }
-                    verifiedTokens = ""
+                    verifiedTokens = ""; evidenceSha256 = ""
                     if (reconciliation == null) message = "No completed request with unknown usage is eligible."
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { message = "Usage ledger unavailable." }
@@ -206,16 +207,21 @@ internal fun MobileTestChat(store: ProviderSettingsStore, plan: AuthorizedPlanSe
                         Text("Enter tokens from provider records for this exact attempt. Use zero only if records confirm no usage. AgentSetu does not independently verify this entry.")
                         OutlinedTextField(verifiedTokens, { verifiedTokens = it.take(10) },
                             label = { Text("Owner-entered tokens") }, singleLine = true)
+                        OutlinedTextField(evidenceSha256, { evidenceSha256 = it.take(64).lowercase() },
+                            label = { Text("Optional billing record SHA-256") }, singleLine = true)
+                        Text("Keep the billing record privately. Only its owner-supplied digest is stored; it is not independently authenticated.")
                     }
                 },
                 confirmButton = {
-                    TextButton(enabled = tokens != null && tokens in 0..4_294_967_294L, onClick = {
+                    TextButton(enabled = tokens != null && tokens in 0..4_294_967_294L &&
+                        (evidenceSha256.isBlank() || evidenceSha256.matches(Regex("[a-f0-9]{64}"))), onClick = {
+                        val evidence = evidenceSha256.trim().ifEmpty { null }
                         reconciliation = null
                         busy = true
                         scope.launch {
                             try {
                                 recordedUsage = withContext(Dispatchers.IO) {
-                                    usage.reconcile(entry.ticket, checkNotNull(tokens))
+                                    usage.reconcile(entry.ticket, checkNotNull(tokens), evidence)
                                     usage.summary()
                                 }
                                 message = "Owner-entered usage recorded; not independently billing-verified."
