@@ -3,23 +3,8 @@ name: Stable AgentSetu release
 on:
   pull_request:
     branches: ['main']
-    paths: &android_paths
-      - 'vendor/openphoneuse/**'
-      - 'scripts/build_android.sh'
-      - 'scripts/release/**'
-      - 'scripts/mobileagent/**'
-      - 'scripts/mobiletest/**'
-      - 'scripts/phase1/**'
-      - 'scripts/phase4/**'
-      - 'scripts/phase0/dependency_inventory.init.gradle'
-      - 'docs/audit/evidence/**'
-      - 'LICENSE'
-      - 'THIRD_PARTY_NOTICES'
-      - '.github/workflows/stable-release.yml'
-      - 'phase1/overlay/**'
   push:
     branches: ['main']
-    paths: *android_paths
   workflow_dispatch:
     inputs:
       preview_install:
@@ -40,6 +25,7 @@ concurrency:
 
 jobs:
   build:
+    name: stable-unsigned-build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -71,7 +57,7 @@ jobs:
       - name: Verify stable manifest
         run: python3 scripts/mobileagent/check_manifest.py baseline/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml --stable
       - name: Audit actual unsigned release dependencies and packaged notices
-        run: bash scripts/phase4/audit_release_candidate.sh baseline release-evidence
+        run: bash scripts/phase4/audit_release_candidate.sh baseline release-evidence stable
       - name: Stage unsigned candidate
         shell: bash
         run: |

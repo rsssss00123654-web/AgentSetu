@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import zipfile
 
-from apk_performance import apk_metrics
+from apk_performance import apk_metrics, compare_baseline
 
 
 class ApkMetricsTests(unittest.TestCase):
@@ -21,3 +21,17 @@ class ApkMetricsTests(unittest.TestCase):
             self.assertEqual(m["groups"]["dex"]["uncompressedBytes"], 200)
             self.assertEqual(m["groups"]["native/arm64-v8a"]["entries"], 1)
             self.assertGreater(m["archiveOverheadBytes"], 0)
+
+
+    def test_baseline_delta_and_growth_gate(self):
+        baseline = {"source": "a" * 40, "apkSha256": "b" * 64, "apkBytes": 5_000_000,
+                    "groups": {"dex": {"entries": 1, "compressedBytes": 3, "uncompressedBytes": 7}}}
+        current = {"apkBytes": 6_100_000, "groups": {"dex": {"entries": 2, "compressedBytes": 5, "uncompressedBytes": 6}}}
+        comparison = compare_baseline(current, baseline)
+        self.assertEqual(comparison["apkDeltaBytes"], 1_100_000)
+        self.assertFalse(comparison["withinGrowthBudget"])
+        self.assertEqual(comparison["groupDeltas"]["dex"], {"entries": 1, "compressedBytes": 2, "uncompressedBytes": -1})
+        current["apkBytes"] = 5_000_001
+        self.assertTrue(compare_baseline(current, baseline)["withinGrowthBudget"])
+        with self.assertRaises(ValueError):
+            compare_baseline(current, {**baseline, "source": "bad"})

@@ -1,0 +1,48 @@
+{
+  "apkBytes": 5402241,
+  "apkSha256": "cad6607967b20154953f9f88d2679a24d549801e91b902e93338dd565bbfa0a4",
+  "archiveOverheadBytes": 80003,
+  "groups": {
+    "assets": {
+      "compressedBytes": 56285,
+      "entries": 3,
+      "uncompressedBytes": 146538
+    },
+    "dex": {
+      "compressedBytes": 4848867,
+      "entries": 1,
+      "uncompressedBytes": 10885976
+    },
+    "native/arm64-v8a": {
+      "compressedBytes": 20472,
+      "entries": 2,
+      "uncompressedBytes": 20472
+    },
+    "native/armeabi-v7a": {
+      "compressedBytes": 13116,
+      "entries": 2,
+      "uncompressedBytes": 13116
+    },
+    "native/x86": {
+      "compressedBytes": 15708,
+      "entries": 2,
+      "uncompressedBytes": 15708
+    },
+    "native/x86_64": {
+      "compressedBytes": 18184,
+      "entries": 2,
+      "uncompressedBytes": 18184
+    },
+    "other": {
+      "compressedBytes": 183570,
+      "entries": 115,
+      "uncompressedBytes": 4947847
+    },
+    "resources": {
+      "compressedBytes": 166036,
+      "entries": 10,
+      "uncompressedBytes": 238961
+    }
+  },
+  "source": "7b070f51d9105331bb94d29262523bb4413f82ff"
+}

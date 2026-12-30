@@ -2,20 +2,8 @@ name: Mobile test preview
 
 on:
   pull_request:
-    paths: &check_paths
-      - 'vendor/openphoneuse/**'
-      - 'LICENSE'
-      - 'THIRD_PARTY_NOTICES'
-      - 'phase1/**'
-      - 'scripts/phase1/**'
-      - 'scripts/mobiletest/**'
-      - 'scripts/phase4/**'
-      - 'scripts/phase0/dependency_inventory.init.gradle'
-      - 'docs/audit/evidence/**'
-      - '.github/workflows/mobiletest-preview.yml'
   push:
     branches: ['main']
-    paths: *check_paths
   workflow_dispatch:
 
 permissions:

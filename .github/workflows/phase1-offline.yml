@@ -2,19 +2,8 @@ name: Phase 1 offline preview
 
 on:
   pull_request:
-    paths: &check_paths
-      - 'vendor/openphoneuse/**'
-      - 'LICENSE'
-      - 'THIRD_PARTY_NOTICES'
-      - 'phase1/**'
-      - 'scripts/phase1/**'
-      - 'scripts/phase4/**'
-      - 'scripts/phase0/dependency_inventory.init.gradle'
-      - 'docs/audit/evidence/**'
-      - '.github/workflows/phase1-offline.yml'
   push:
     branches: ['main']
-    paths: *check_paths
   workflow_dispatch:
 
 permissions:

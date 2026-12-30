@@ -38,6 +38,13 @@ internal fun relayReplyPollMs(emptyReads: Int, awaitingConfirmation: Boolean): L
     if (awaitingConfirmation) 1_600 else 1_600 + emptyReads.coerceIn(0, 4) * 800L
 
 
+/** UUIDv7 timestamp is part of the immutable replay identity for Termux v2. */
+internal fun termuxRequestNonce(nowMs: Long = System.currentTimeMillis(), entropy: UUID = UUID.randomUUID()): String {
+    require(nowMs in 0L until (1L shl 48))
+    return UUID((nowMs shl 16) or 0x7000L or (entropy.mostSignificantBits and 0xfffL),
+        (entropy.leastSignificantBits and 0x3fffffffffffffffL) or Long.MIN_VALUE).toString()
+}
+
 internal enum class RelayRole { PLANNER, DEVELOPER, REVIEWER }
 internal data class RelayEndpoint(val pkg: String, val link: String, val anchor: String,
     val input: String, val send: String, val busy: String) {
@@ -100,7 +107,7 @@ internal class AutomaticUiRelay(private val config: RelayConfig, private val run
 
     fun next(): RelayRequest {
         check(terminal == null && current == null && messages < MAX_MESSAGES)
-        val nonce = UUID.randomUUID().toString()
+        val nonce = if (role == RelayRole.DEVELOPER && config.developer == null) termuxRequestNonce() else UUID.randomUUID().toString()
         val instruction = when (role) {
             RelayRole.PLANNER -> "Propose one bounded task (TASK), or COMPLETE only if all goals are satisfied, or BLOCK."
             RelayRole.DEVELOPER -> "Implement only the stated objective in the approved repository and feature branch; run tests. Report RESULT or BLOCK."

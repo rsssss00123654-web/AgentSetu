@@ -11,6 +11,7 @@ import selectors
 import signal
 import sqlite3
 import ssl
+import stat
 import subprocess
 import threading
 import tempfile
@@ -19,6 +20,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from device_auth import DeviceSessionAuth
 from isolated_tests import TestSandbox
+from scoped_writes import validated_roots, wrapped_command
 
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BRANCH_RE = re.compile(r"(?:feat|fix|chore|docs|test)/[A-Za-z0-9][A-Za-z0-9._/-]{0,100}")
@@ -197,6 +199,7 @@ class Host:
             require(self.db.execute("SELECT count(*) FROM job").fetchone()[0] < 100, "host journal limit reached")
             base = self.validate_scope()
             self.require_no_ignored_files()
+            validated_roots(self.workspace, body["allowedPaths"])
             if correction:
                 require(existing and not existing.get("automatic") and existing["state"] in ("READY_FOR_REVIEW", "FAILED") and existing["id"] == body["previousId"]
                         and existing["digest"] == body["digest"] and existing["digest"] and existing["attempt"] == 1
@@ -240,10 +243,12 @@ class Host:
             name = raw.decode("utf-8")
             p = self.workspace / name
             require(len(name) <= 240 and all(ord(c) >= 32 and ord(c) != 127 for c in name), "unsafe file name")
-            require(not p.is_symlink() and p.resolve().is_relative_to(self.workspace) and ".git" not in Path(name).parts, "unsafe changed path")
+            require(not p.is_symlink() and p.resolve() == p and ".git" not in Path(name).parts, "unsafe changed path")
             digest.update(raw + b"\0")
             if p.exists():
-                require(p.is_file() and p.stat().st_size <= MAX_OUTPUT, "unsafe or oversized changed file")
+                info = p.lstat()
+                require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= MAX_OUTPUT,
+                        "unsafe or oversized changed file")
                 content = p.read_bytes()
                 digest.update(b"FILE" + len(content).to_bytes(8,"big") + content)
                 digest.update(str(p.stat().st_mode & 0o777).encode() + b"\0")
@@ -274,6 +279,19 @@ class Host:
                         "-c", "sandbox_workspace_write.exclude_slash_tmp=true"]
         return command + ["-"]
 
+    def run_cli(self, version, write, allowed_paths, timeout, prompt):
+        command = self.cli_command(version, write)
+        if not write:
+            return self.runner(command, self.workspace, self.env, timeout, self.stop.is_set, prompt)
+        validated_roots(self.workspace, allowed_paths)
+        # Separate trusted CLI scratch and auth state; the existing native
+        # CLI sandbox still excludes them from the agent's writable roots.
+        with tempfile.TemporaryDirectory(prefix="scoped-cli-", dir=self.state_dir) as raw:
+            scratch = Path(raw)
+            command = wrapped_command(self.workspace, allowed_paths, [self.codex_home, scratch], command)
+            return self.runner(command, self.workspace, {**self.env, "TMPDIR": str(scratch)},
+                               timeout, self.stop.is_set, prompt)
+
     def run_tests(self, timeout):
         return self.test_sandbox.run(self, timeout)
 
@@ -281,11 +299,10 @@ class Host:
         try:
             version = self.verify_cli()
             from automatic_loop import in_scope
-            command = self.cli_command(version, write=True)
             prompt = ("Implement only this bounded task in the current feature branch. Do not commit, push, change Git configuration, credentials or permissions. "
                       "No network or external actions. Leave changes unstaged for owner review. "
                       "Only approved paths: " + json.dumps(row["allowedPaths"]) + ". Task:\n" + goal)
-            code, output = self.runner(command,self.workspace,self.env,self.timeout,self.stop.is_set,prompt.encode())
+            code, output = self.run_cli(version, True, row["allowedPaths"], self.timeout, prompt.encode())
             events = [json_object(line) for line in output.splitlines() if line.strip()]
             require(code == 0 and sum(e.get("type") == "turn.completed" for e in events) == 1
                     and events[-1].get("type") == "turn.completed"
@@ -534,6 +551,8 @@ def main():
         # Actual native CLI sandbox probe with a separate empty temporary home.
         # It does not access the owner's account or actual worktree.
         from native_sandbox_preflight import run_preflight
+        from scoped_writes import preflight as scoped_write_preflight
+        scoped_write_preflight(host.state_dir)
         run_preflight(host.codex, host.state_dir)
         auth = DeviceSessionAuth(secret, pin_path=host.state_dir / "paired-device.der",
                                  clear_fingerprint=a.clear_device_fingerprint)

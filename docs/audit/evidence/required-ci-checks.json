@@ -1,0 +1,15 @@
+{
+  "branch": "main",
+  "checks": {
+    "phase0-baseline.yml": ["baseline"],
+    "phase1-offline.yml": ["summary-fixtures", "offline"],
+    "phase2-protocol.yml": ["offline-protocol"],
+    "phase4-preflight.yml": ["offline-preflight", "historical-advisory-triage"],
+    "host-fixtures.yml": ["fixtures"],
+    "runner-contract.yml": ["fixture"],
+    "mobileagent-preview.yml": ["mobileagent"],
+    "mobiletest-preview.yml": ["mobiletest"],
+    "stable-release.yml": ["stable-unsigned-build"],
+    "core-release.yml": ["core-unsigned-build"]
+  }
+}

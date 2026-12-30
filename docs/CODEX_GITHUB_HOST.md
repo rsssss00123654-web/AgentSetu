@@ -172,7 +172,7 @@ python3 scripts/host/live_acceptance.py \
   --branch feat/mobile-acceptance --model EXACT_ELIGIBLE_MODEL \
   --goal "Add a small owner-approved text document in notes/acceptance.txt" \
   --criteria "Document exists and contains an explanation of the acceptance test" \
-  --allow-path notes/acceptance.txt --max-tasks 2 --token-budget 100000 \
+  --allow-path notes --max-tasks 2 --token-budget 100000 \
   --owner-authorized-live
 ```
 
@@ -231,3 +231,7 @@ limit responses stop the current routing run, persist a terminal usage-ledger
 entry, and never trigger automatic retry or fallback to another paid provider.
 A parallel batch may have already sent other requests; no undo is claimed.
 A new explicitly authorized run is possible after the owner reviews billing.
+
+### Native per-path developer write scope
+
+The Linux host now requires Landlock ABI 3 or newer in addition to the existing Codex native sandbox. Startup fails closed if the disposable native probe cannot prove content writes, truncation, creation, deletion and rename are confined. Both manual and automatic developer dispatches require existing normal files or directories, reject symlinks, hard links and special files inside the approved tree, and preserve the separate isolated test runner. Select an existing directory (such as a tracked `notes` directory) to create or atomically replace files; exact file roots permit modifying existing content only. Dedicated CLI runtime and private scratch directories are exceptions for trusted CLI operation. Landlock does not enforce read confidentiality, network restrictions, chmod or xattrs; retain the native Codex sandbox and owner review. Do not bypass startup checks on an unsupported kernel. The owner must test the combined native CLI execution boundary on the intended host.

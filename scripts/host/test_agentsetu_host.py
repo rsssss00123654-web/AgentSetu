@@ -32,7 +32,8 @@ class HostTest(unittest.TestCase):
         self.git("config","user.name","Fixture")
         self.git("config","user.email","fixture@example.invalid")
         (self.work / "main.txt").write_text("original")
-        self.git("add","main.txt"); self.git("commit","-m","initial")
+        (self.work / "new.txt").write_text("second original")
+        self.git("add","main.txt","new.txt"); self.git("commit","-m","initial")
         self.git("remote","add","origin","https://github.com/owner/repo.git")
         self.test_runner = self.root / "fixture-test"; self.test_runner.write_text("#!/bin/sh\nexit 1\n"); self.test_runner.chmod(0o700)
         self.state = self.root / "state"
@@ -57,6 +58,19 @@ class HostTest(unittest.TestCase):
         return Host(self.work,"owner/repo","feat/test",self.cli,self.home,"fixture",self.state,
                     [str(self.test_runner)],allow_push=True,runner=self.run_fake)
     def run_fake(self,args,cwd,env,timeout,stop=lambda:False,stdin=None):
+        if len(args) > 3 and Path(args[2]).name == "scoped_writes.py":
+            # Offline fake transport checks the wrapper contract; actual
+            # Landlock effects are tested separately on a supporting kernel.
+            self.assertEqual(args[:2], [sys.executable, "-I"])
+            self.assertEqual(args[3:5], ["--workspace", str(self.work)])
+            self.assertIn("--allow", args)
+            self.assertIn(str(self.home), args)
+            self.assertIn(env["TMPDIR"], args)
+            self.assertTrue(Path(env["TMPDIR"]).is_relative_to(self.state))
+            args = args[args.index("--") + 1:]
+            self.assertIn("workspace-write", args)
+        elif args[0] == str(self.cli) and "workspace-write" in args:
+            self.fail("developer CLI was dispatched without scoped write wrapper")
         if args[0] == str(self.cli):
             if args[1] == "--version":
                 return 0,self.cli_version
@@ -139,6 +153,8 @@ class HostTest(unittest.TestCase):
             if self.auto_mode == "digest": result["evidence"]="wrong"
         if self.auto_mode == "readonly":
             (self.work/"main.txt").write_text("unexpected change")
+        if self.auto_mode == "readonly-ignored":
+            (self.work/"unreviewed-output").write_text("unexpected ignored change")
         return 0,(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(result)}})+"\n"+('{"type":"turn.completed"}\n' if self.auto_mode == "unknown-usage" else '{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":10,"cached_input_tokens":5}}\n')).encode()
     def auto_request(self):
         return {**self.submit(),"criteria":"Two verified tasks","allowedPaths":["main.txt"],"maxTasks":3,"approved":True}
@@ -163,6 +179,21 @@ class HostTest(unittest.TestCase):
             request = self.auto_request() if automatic else self.submit()
             with self.assertRaisesRegex(ValueError, "ignored files present"):
                 self.host.submit(request, automatic=automatic)
+        self.assertEqual(self.invocations, 0)
+
+    def test_readonly_ignored_only_mutation_blocks_before_developer(self):
+        (self.work / ".git" / "info" / "exclude").write_text("unreviewed-output\n")
+        self.auto_mode = "readonly-ignored"
+        self.host.submit(self.auto_request(), automatic=True)
+        self.assertEqual(self.finish()["state"], "UNKNOWN")
+        self.assertEqual(self.auto_develops, 0)
+
+    def test_missing_exact_file_scope_and_symlink_refused_before_dispatch(self):
+        for path in ("missing.txt", "link.txt"):
+            if path.startswith("link"):
+                (self.work / path).symlink_to(self.work / "main.txt")
+            with self.assertRaises((ValueError, OSError)):
+                self.host.submit({**self.submit(), "allowedPaths": [path]})
         self.assertEqual(self.invocations, 0)
 
     def test_ignored_output_blocks_manual_review(self):

@@ -2,13 +2,8 @@ name: Phase 2 protocol fixtures
 
 on:
   pull_request:
-    paths: &check_paths
-      - 'scripts/phase2/**'
-      - '.github/workflows/phase2-protocol.yml'
-      - 'docs/PHASE2_PROTOCOL.md'
   push:
     branches: ['main']
-    paths: *check_paths
   workflow_dispatch:
 
 permissions:

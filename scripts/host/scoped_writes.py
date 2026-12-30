@@ -1,0 +1,189 @@
+"""Linux Landlock write-scope layer, additional to the native Codex sandbox.
+
+It constrains content writes, truncation, creation, removal and rename. It is
+not a read/confidentiality sandbox and does not claim to mediate chmod/xattrs.
+The trusted CLI may write its dedicated runtime directories; its existing
+native sandbox must still constrain agent commands and network access.
+"""
+import argparse
+import ctypes
+import os
+from pathlib import Path
+import platform
+import stat
+import subprocess
+import sys
+import tempfile
+
+# Linux UAPI ABI 3 adds TRUNCATE. Do not run with weaker/unknown support.
+CREATE_RULESET, ADD_RULE, RESTRICT_SELF = 444, 445, 446
+CREATE_VERSION, PATH_BENEATH = 1, 1
+WRITE, REMOVE_DIR, REMOVE_FILE = 1 << 1, 1 << 4, 1 << 5
+MAKE_CHAR, MAKE_DIR, MAKE_REG = 1 << 6, 1 << 7, 1 << 8
+MAKE_SOCK, MAKE_FIFO, MAKE_BLOCK, MAKE_SYM = (1 << n for n in range(9, 13))
+REFER, TRUNCATE = 1 << 13, 1 << 14
+HANDLED = WRITE | REMOVE_DIR | REMOVE_FILE | MAKE_CHAR | MAKE_DIR | MAKE_REG | MAKE_SOCK | MAKE_FIFO | MAKE_BLOCK | MAKE_SYM | REFER | TRUNCATE
+FILE_RIGHTS = WRITE | TRUNCATE
+DIR_RIGHTS = FILE_RIGHTS | REMOVE_DIR | REMOVE_FILE | MAKE_DIR | MAKE_REG | REFER
+RUNTIME_RIGHTS = DIR_RIGHTS | MAKE_SOCK | MAKE_FIFO | MAKE_SYM
+MAX_ENTRIES = 20_000
+
+
+class Ruleset(ctypes.Structure):
+    _fields_ = [("handled_access_fs", ctypes.c_uint64)]
+
+
+class PathRule(ctypes.Structure):
+    _pack_ = 1
+    _fields_ = [("allowed_access", ctypes.c_uint64), ("parent_fd", ctypes.c_int32)]
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def validated_roots(workspace, approved):
+    workspace = Path(workspace)
+    check(workspace.is_absolute() and workspace.resolve(strict=True) == workspace and workspace.is_dir(), "invalid scoped workspace")
+    check(1 <= len(approved) <= 12, "invalid write roots")
+    result = []
+    entries = 0
+    for relative in approved:
+        parts = relative.split("/")
+        check(all(part and part not in (".", "..", ".git", ".github") for part in parts), "invalid write root")
+        path = workspace / relative
+        check(path.resolve(strict=True) == path and path != workspace and path.is_relative_to(workspace),
+              "write roots must be existing ordinary files or directories")
+        mode = path.lstat()
+        if stat.S_ISREG(mode.st_mode):
+            check(mode.st_nlink == 1, "hard-linked write root refused")
+            result.append((path, FILE_RIGHTS))
+            continue
+        check(stat.S_ISDIR(mode.st_mode), "invalid write root type")
+        # A hard link to an outside inode would otherwise let an allowed write
+        # mutate outside contents. Symlinks/special files in writable trees
+        # are also rejected. Check at each dispatch under the dedicated-clone contract.
+        for parent, dirs, names in os.walk(path, followlinks=False, onerror=lambda e: (_ for _ in ()).throw(e)):
+            for name in dirs + names:
+                entries += 1
+                check(entries <= MAX_ENTRIES, "write-root inventory exceeds limit")
+                info = (Path(parent) / name).lstat()
+                check(stat.S_ISDIR(info.st_mode) or
+                      (stat.S_ISREG(info.st_mode) and info.st_nlink == 1), "unsafe entry in write root")
+        result.append((path, DIR_RIGHTS))
+    return result
+
+
+def libc():
+    check(sys.platform == "linux" and platform.machine() in {"x86_64", "aarch64"}, "unsupported scoped write platform")
+    lib = ctypes.CDLL(None, use_errno=True)
+    lib.syscall.restype = ctypes.c_long
+    return lib
+
+
+def syscall(lib, number, *args):
+    result = lib.syscall(ctypes.c_long(number), *args)
+    if result < 0:
+        errno = ctypes.get_errno()
+        raise OSError(errno, os.strerror(errno))
+    return result
+
+
+def abi():
+    return syscall(libc(), CREATE_RULESET, ctypes.c_void_p(), ctypes.c_size_t(0), ctypes.c_uint(CREATE_VERSION))
+
+
+def apply_scope(rules):
+    lib = libc()
+    check(abi() >= 3, "scoped write enforcement requires Landlock ABI 3 or newer")
+    attr = Ruleset(HANDLED)
+    fd = syscall(lib, CREATE_RULESET, ctypes.byref(attr), ctypes.c_size_t(ctypes.sizeof(attr)), ctypes.c_uint(0))
+    try:
+        for path, rights in rules:
+            parent = os.open(path, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+            try:
+                rule = PathRule(rights, parent)
+                syscall(lib, ADD_RULE, ctypes.c_int(fd), ctypes.c_int(PATH_BENEATH), ctypes.byref(rule), ctypes.c_uint(0))
+            finally:
+                os.close(parent)
+        # Mandatory no-new-privileges before restricting this process and descendants.
+        if lib.prctl(38, 1, 0, 0, 0) != 0:
+            errno = ctypes.get_errno()
+            raise OSError(errno, os.strerror(errno))
+        syscall(lib, RESTRICT_SELF, ctypes.c_int(fd), ctypes.c_uint(0))
+    finally:
+        os.close(fd)
+
+
+def wrapped_command(workspace, approved, runtime, command):
+    helper = Path(__file__).resolve()
+    check(not helper.is_relative_to(workspace), "trusted host helper must be installed outside the workspace")
+    args = [sys.executable, "-I", str(helper), "--workspace", str(workspace)]
+    for path in approved:
+        args += ["--allow", path]
+    for path in runtime:
+        args += ["--runtime", str(path)]
+    return args + ["--", *command]
+
+
+def preflight(parent):
+    """Exercise real kernel effects in a disposable process; never fall back."""
+    probe = """
+from pathlib import Path
+from os import rename, truncate
+def denied(change):
+    try: change()
+    except OSError: return
+    raise SystemExit(2)
+Path('allowed.txt').write_text('ok')
+Path('allowed-dir/new').write_text('ok')
+denied(lambda: Path('sibling.txt').write_text('bad'))
+denied(lambda: Path('new-sibling').write_text('bad'))
+denied(lambda: truncate('sibling.txt', 0))
+denied(lambda: rename('allowed-dir/new', 'out'))
+denied(lambda: Path('sibling.txt').unlink())
+denied(lambda: Path('../outside.txt').write_text('bad'))
+print('SCOPED_WRITES_READY')
+"""
+    with tempfile.TemporaryDirectory(prefix="scope-preflight-", dir=parent) as raw:
+        root = Path(raw)
+        work = root / "workspace"
+        work.mkdir()
+        (work / "allowed.txt").write_text("before")
+        (work / "sibling.txt").write_text("before")
+        (work / "allowed-dir").mkdir()
+        (root / "outside.txt").write_text("before")
+        command = wrapped_command(work, ["allowed.txt", "allowed-dir"], [], [sys.executable, "-I", "-c", probe])
+        result = subprocess.run(command, cwd=work, env={"PATH": os.defpath}, capture_output=True, timeout=20)
+        check(result.returncode == 0 and result.stdout == b"SCOPED_WRITES_READY\n", "native scoped write preflight failed")
+        check((work / "allowed.txt").read_text() == "ok" and (work / "allowed-dir/new").read_text() == "ok"
+              and (work / "sibling.txt").read_text() == "before" and (root / "outside.txt").read_text() == "before"
+              and not (work / "new-sibling").exists() and not (work / "out").exists(), "native write scope effects mismatch")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workspace", required=True, type=Path)
+    parser.add_argument("--allow", action="append", required=True)
+    parser.add_argument("--runtime", action="append", default=[], type=Path)
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    try:
+        rules = validated_roots(args.workspace, args.allow)
+        check(len(args.runtime) <= 2, "too many runtime directories")
+        for path in args.runtime:
+            check(path.resolve(strict=True) == path and path.is_dir() and
+                  not path.is_relative_to(args.workspace) and not args.workspace.is_relative_to(path),
+                  "runtime must be separate from the workspace")
+            rules.append((path, RUNTIME_RIGHTS))
+        check(len(args.command) > 1 and args.command[0] == "--" and Path(args.command[1]).is_absolute(), "trusted absolute executable required")
+        apply_scope(rules)
+        os.execv(args.command[1], args.command[1:])
+    except (ValueError, OSError):
+        # No paths, environment, prompts or credentials in the diagnostic.
+        parser.exit(126, "AgentSetu scoped write enforcement unavailable; no CLI dispatched.\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -2,12 +2,8 @@ name: Codex host fixture safety
 
 on:
   pull_request:
-    paths: &check_paths
-      - 'scripts/host/**'
-      - '.github/workflows/host-fixtures.yml'
   push:
     branches: ['main']
-    paths: *check_paths
   workflow_dispatch:
 
 permissions:

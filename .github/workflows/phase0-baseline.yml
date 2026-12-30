@@ -2,12 +2,8 @@ name: Phase 0 pinned upstream verification
 
 on:
   pull_request:
-    paths: &check_paths
-      - '.github/workflows/phase0-baseline.yml'
-      - 'scripts/phase0/**'
   push:
     branches: ['main']
-    paths: *check_paths
   workflow_dispatch:
     inputs:
       build_signed_debug:

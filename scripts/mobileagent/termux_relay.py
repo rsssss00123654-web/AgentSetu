@@ -12,6 +12,9 @@ import time
 import fcntl
 import signal
 import tempfile
+import resource
+import stat
+import uuid
 from itertools import islice
 
 ROOT = Path.home() / ".agentsetu"
@@ -19,18 +22,30 @@ MAX_OUTPUT = 2_000_000
 IO_CHUNK = 16_384
 MAX_INTENTS = 1000
 MAX_REVIEW_PATCH = 800
+MAX_TEST_FILE_BYTES = 16 * 1024 * 1024
+NONCE_TTL_MS = 5 * 60 * 1000
+NONCE_FUTURE_MS = 30 * 1000
+RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 TERMUX_BIN = "/data/data/com.termux/files/usr/bin"
 
 def require(ok):
     if not ok:
         raise ValueError("relay guard")
 
-def run(argv, cwd, timeout, stdin=None, env=None):
+def run(argv, cwd, timeout, stdin=None, env=None, file_limit=None):
+    def limit_test_files():
+        # The relay process is single-threaded. The limit is inherited by test
+        # descendants; it is per-file, not an aggregate filesystem quota.
+        soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+        bound = min(value for value in (file_limit, soft, hard) if value != resource.RLIM_INFINITY)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (bound, bound))
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     deadline = time.monotonic() + timeout
     with selectors.DefaultSelector() as streams, subprocess.Popen(
         argv, cwd=cwd,
         stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, env=env,
+        preexec_fn=limit_test_files if file_limit is not None else None,
     ) as p:
         try:
             output = bytearray()
@@ -90,11 +105,76 @@ def sync_directory(path):
     finally:
         os.close(fd)
 
-def record_intent(ledger, nonce, run_id):
+def nonce_time(nonce):
+    parsed = uuid.UUID(nonce)
+    require(str(parsed) == nonce and parsed.version == 7 and parsed.variant == uuid.RFC_4122)
+    return parsed.int >> 80
+
+def read_clock(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd, "rb") as clock:
+        info = os.fstat(clock.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid()
+                and not info.st_mode & 0o077)
+        raw = clock.read(32)
+        require(re.fullmatch(rb"[0-9]{1,15}\n", raw))
+        return int(raw)
+
+def persist_clock(ledger, now):
+    pending = ledger / ".clock.pending"
+    pending.unlink(missing_ok=True)
+    fd = os.open(pending, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        with os.fdopen(fd, "w") as clock:
+            clock.write(str(now) + "\n")
+            clock.flush()
+            os.fsync(clock.fileno())
+        os.replace(pending, ledger / ".clock")
+        sync_directory(ledger)
+        sync_directory(ledger.parent)
+    finally:
+        pending.unlink(missing_ok=True)
+
+def record_intent(ledger, nonce, run_id, results, now_ms=None):
+    # Version 7 binds an immutable creation timestamp to the nonce identity.
+    # Older v4 requests have no enforceable expiry; the new entrypoint refuses
+    # them. Leave their existing relay-intents/relay-results trees untouched.
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    issued = nonce_time(nonce)
+    require(0 <= now < (1 << 48) and now - NONCE_TTL_MS <= issued <= now + NONCE_FUTURE_MS)
     ledger.mkdir(mode=0o700, exist_ok=True)
-    # Older requests carry no enforceable expiry, so retain their replay receipts.
+    require(ledger.resolve() == ledger and ledger.stat().st_uid == os.getuid() and not ledger.stat().st_mode & 0o077)
+    floor = read_clock(ledger / ".clock")
     with os.scandir(ledger) as entries:
-        require(sum(1 for _ in islice(entries, MAX_INTENTS)) < MAX_INTENTS)
+        names = [entry.name for entry in islice(entries, MAX_INTENTS + 3)]
+    require(len(names) <= MAX_INTENTS + 2)
+    intents = [name for name in names if name not in (".clock", ".clock.pending")]
+    require(all(name.endswith(".intent") for name in intents))
+    require(floor is not None or not intents)
+    require(floor is None or now >= floor)  # Clock rollback cannot resurrect a pruned nonce.
+    # Persist the high-water clock BEFORE pruning anything.
+    persist_clock(ledger, now)
+    for name in intents:
+        prior = name.removesuffix(".intent")
+        created = nonce_time(prior)
+        info = (ledger / name).lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid()
+                and not info.st_mode & 0o077)
+        if created + NONCE_TTL_MS + RETENTION_MS < now:
+            # Preserve result/uncertain intent together through the retention
+            # window. Delete receipt first; a crash can leave an intent, never
+            # allow an expired nonce to dispatch again.
+            if results.exists():
+                require(results.resolve() == results and not results.stat().st_mode & 0o077)
+                (results / (prior + ".json")).unlink(missing_ok=True)
+                sync_directory(results)
+            (ledger / name).unlink()
+            sync_directory(ledger)
+    with os.scandir(ledger) as entries:
+        require(sum(entry.name.endswith(".intent") for entry in entries) < MAX_INTENTS)
     fd = os.open(ledger / (nonce + ".intent"), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(fd, "w") as receipt:
         receipt.write(run_id + "\n")
@@ -105,6 +185,8 @@ def record_intent(ledger, nonce, run_id):
 
 def record_result(directory, nonce, receipt):
     directory.mkdir(mode=0o700, exist_ok=True)
+    require(directory.resolve() == directory and directory.stat().st_uid == os.getuid()
+            and not directory.stat().st_mode & 0o077)
     # The caller holds relay.lock. Reuse one staging path even after an abrupt exit.
     path = directory / ".pending-result"
     path.unlink(missing_ok=True)
@@ -194,6 +276,9 @@ def main(argv):
     require(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo))
     require(re.fullmatch(r"feat/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", branch) and ".." not in branch)
     require(all(re.fullmatch(r"[0-9a-f-]{36}", s) for s in (run_id, nonce)))
+    # The v2 protocol rejects old timestamp-free requests before a dispatch.
+    require(str(uuid.UUID(run_id)) == run_id)
+    nonce_time(nonce)
     require(task in ("1","2") and attempt in ("1","2") and 0 < len(prompt) <= 3500)
     cfg = json.loads((ROOT / "relay-config.json").read_text())
     require(set(cfg) == {"repository","branch","workspace","codex","test_argv","allowed_paths","ack_isolated_workspace"})
@@ -224,7 +309,7 @@ def main(argv):
         version = version.strip()
         require(version_exit == 0 and version in ("codex-cli 0.172.0-alpha.2","codex-cli 0.177.4"))
         # Persist the nonce before dispatch. A failed/unknown request cannot be retried.
-        record_intent(ROOT / "relay-intents", nonce, run_id)
+        record_intent(ROOT / "relay-intents-v2", nonce, run_id, ROOT / "relay-results-v2")
         command = [str(codex),"exec","--json","--ephemeral","--ignore-user-config",
                    "--sandbox","workspace-write","-c",'approval_policy="never"',
                    "-c","sandbox_workspace_write.network_access=false",
@@ -259,7 +344,7 @@ def main(argv):
             with tempfile.TemporaryDirectory(prefix="test-", dir=ROOT) as tmp:
                 clean_env = {"PATH": os.pathsep.join([str(runner.parent), TERMUX_BIN, os.defpath]), "HOME": tmp, "TMPDIR": tmp,
                              "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
-                status,_ = run([str(runner), *tests[1:]],work,40,env=clean_env)
+                status,_ = run([str(runner), *tests[1:]],work,40,env=clean_env,file_limit=MAX_TEST_FILE_BYTES)
             require(scope() == head and workspace_evidence(work, head, allowed) == evidence)
             reply["tests"] = "PASSED" if status == 0 else "FAILED"
             receipt = {"repository": repo, "branch": branch, "base": head, "digest": evidence[1],
@@ -271,7 +356,7 @@ def main(argv):
             if len(json.dumps(reply, ensure_ascii=False, separators=(",", ":")).encode()) > 1950:
                 reply["evidence"]["patch"] = ""
             # Persist identity and test evidence, not the patch or model report.
-            record_result(ROOT / "relay-results", nonce, {"run": run_id, "task": int(task), "attempt": int(attempt), **receipt})
+            record_result(ROOT / "relay-results-v2", nonce, {"run": run_id, "task": int(task), "attempt": int(attempt), **receipt})
         else:
             reply["tests"] = "UNKNOWN"
         print(json.dumps(reply,ensure_ascii=False,separators=(",",":")))

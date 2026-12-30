@@ -2,18 +2,8 @@ name: Experimental mobile AI agent
 
 on:
   pull_request:
-    paths: &check_paths
-      - 'vendor/openphoneuse/**'
-      - 'LICENSE'
-      - 'THIRD_PARTY_NOTICES'
-      - 'phase1/**'
-      - 'scripts/phase1/**'
-      - 'scripts/mobileagent/**'
-      - 'scripts/mobiletest/**'
-      - '.github/workflows/mobileagent-preview.yml'
   push:
     branches: ['main']
-    paths: *check_paths
   workflow_dispatch:
 
 permissions:

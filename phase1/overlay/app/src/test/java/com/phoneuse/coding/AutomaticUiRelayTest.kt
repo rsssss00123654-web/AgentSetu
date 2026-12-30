@@ -5,6 +5,15 @@ import org.junit.Test
 import kotlinx.serialization.json.*
 
 class AutomaticUiRelayTest {
+    @Test fun termuxNonceBindsTimeInVersionSevenIdentity() {
+        val timestamp = 1_700_000_000_123L
+        val nonce = java.util.UUID.fromString(termuxRequestNonce(timestamp))
+        assertEquals(7, nonce.version())
+        assertEquals(2, nonce.variant())
+        assertEquals(timestamp, nonce.mostSignificantBits ushr 16)
+        assertNotEquals(nonce.toString(), termuxRequestNonce(timestamp))
+    }
+
     @Test fun emptyPollsBackOffButCandidateConfirmationStaysPrompt() {
         assertEquals(listOf(1600L, 2400L, 3200L, 4000L, 4800L, 4800L),
             (0..5).map { relayReplyPollMs(it, false) })
