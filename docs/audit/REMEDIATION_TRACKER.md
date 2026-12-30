@@ -10,6 +10,10 @@ Next host-only batch: 767183fd08d6 adds the AS-38 bounded owner-local enrollment
 
 All ten applicable PR workflows also completed successfully on 23f0cc7 (run IDs 52602108409, 52602108405, 52602108414, 52602108355, 52602108534, 52602108420, 52602108677, 52602108369, 52602108471, 52602108365). Relay safety/preview/recovery/privacy batch 5b9d75c3ae9c: all seven Python suites passed locally, 245 tests total (host 72, mobileagent 17, phase1 21, phase2 79, phase4 38, release 9, runner 9). Kotlin tests added but Android SDK/Gradle unavailable in this executor; new CI pending. No live integration, physical device, signing or publication results claimed.
 
+Subsequent PR checks on 157f618: five workflows passed (Phase 0, Phase 2, Phase 4, host and runner); five Android workflows failed. The actual job logs (Phase 1 163032631086, Stable 163032630632, Core 163032630689, Mobile Agent 163032630756, Mobile Test 163032630672) unanimously identified the missing kotlinx.coroutines.launch import in AutomaticRelayScreen.kt. It was corrected in 55a79e405e9e; that commit also adds host native write scoping, Termux replay-safe retention and per-file limits, reviewed plugin-coordinate and APK comparisons, selected artifact hash evidence, and non-path-filtered required CI contexts. All seven Python suites ran locally: 256 passed, 1 native Landlock test skipped (host 77/1, mobileagent 20, phase1 21, phase2 79, phase4 41, release 9, runner 9). Bash syntax and Git whitespace checks passed. On 55a79e4, Phase 2 (52681183982), Phase 4 (52681184040), host (52681183988) and runner (52681184022) passed; other six workflows were still running at this snapshot. New Android, Gradle artifact inventory and real device evidence are pending.
+
+714104675605 adds durable provider-response/owner-entered usage provenance and reusable, size-bounded usage staging with a crash-stale regression. Android tests must run in CI because the local executor has no Android SDK/Gradle. Owner-entered data is clearly not independent billing verification. All twelve earlier remaining-code IDs have now received code changes, but none are automatically closed by these changes: exact CI, independent re-audit, native owner-host, trusted provider, device, signing and repository settings verification remain separate. This tracker does not assert a final clean audit.
+
 Statuses refer to verified evidence. Physical and live claims provided by the owner are recorded as reported until tied to a build and test record.
 
 ## AS-01 — High
@@ -253,6 +257,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining work: Trusted provider-side reconciliation and billing limits remain account-dependent. The local ledger accepts owner-entered usage and cannot establish provider charges.
+- Incremental evidence: 714104675605 records owner-entered versus provider-response usage provenance and displays owner-entered totals and attempts separately; legacy source is unknown. It retains the same conservative budget accounting. New JVM fixture pending CI; independent provider-side billing reconciliation remains open.
 
 ## AS-17 — Medium
 
@@ -268,6 +273,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: CODE_FIXED
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Long-term retention under high volume and physical-device storage measurements remain open.
+- Incremental evidence: 714104675605 changes future writes to one reusable crash-stale staging slot and checks encoded size before publication; stale staging is never replayed. Legacy temporary files are not automatically deleted. JVM regression pending CI; high-volume and device storage behavior still requires acceptance.
 
 ## AS-18 — Medium
 
@@ -343,6 +349,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Native per-path write enforcement and owner-host execution remain open. The host requires a dedicated clean clone.
+- Incremental evidence: 55a79e405e9e requires Linux Landlock ABI 3+ at host startup and applies the same scope to manual and automatic developer dispatches, alongside the existing native Codex sandbox. Existing normal file/directory roots only; hard links, symlinks and unsafe descendants refused. Local host suite 77 passed/1 native skip; host CI 52681183988 passed. Exact file scopes cannot create or atomically replace files. Landlock does not mediate chmod/xattrs, reads or network. Combined real CLI and dedicated owner-host acceptance still pending.
 
 ## AS-23 — Medium
 
@@ -604,6 +611,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Independent Maven artifact checksums, build-plugin locking and full license/asset clearance remain open.
+- Incremental evidence: 55a79e405e9e compares resolved build-plugin coordinates against the exact identical 125-coordinate inventory recovered from two digest-verified prior unsigned CI evidence artifacts. The release audit records SHA-256 of selected external artifact bytes. The coordinate check follows resolution, not cryptographic enforcement before plugin execution. Phase 4 fixture CI 52681184040 passed; new Gradle/Android run pending. Independent publisher checksums, strict build-plugin dependency locking before resolution and full license clearance remain open.
 
 ## AS-40 — Medium
 
@@ -619,6 +627,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Measure reproducible startup/memory/installed size and audit dependency reachability before pruning.
+- Incremental evidence: 55a79e405e9e adds digest-verified Stable/Core unsigned APK baselines (5,405,285 and 5,402,241 bytes; prior merge source 7b070f5), ZIP group deltas and a reviewed static size gate (larger of 1 MiB or 20% growth). Phase 4 fixtures passed, actual candidate measurements pending. Device startup, memory, installed size and dependency attribution/reachability must precede pruning.
 
 ## AS-41 — Medium
 
@@ -709,6 +718,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining blocker: Required consolidated branch rule and actual main-push CI are owner-dependent. This PR has not merged.
+- Incremental evidence: 55a79e405e9e removes path exclusions from the ten applicable PR/main-push workflows, makes Stable/Core unsigned build contexts distinct, and records the twelve proposed required job contexts in docs/audit/evidence/required-ci-checks.json with a regression fixture. Phase 4 CI passed. This intentionally runs all ten even for documentation changes; GitHub ruleset/required reviews and actual main-push verification remain owner-dependent, not changed.
 
 ## AS-47 — Medium
 
@@ -784,6 +794,7 @@ Statuses refer to verified evidence. Physical and live claims provided by the ow
 - Code completion status: IN_PROGRESS
 - Physical/live verification status: NOT_STARTED
 - Remaining work: Replay-safe rotation, disk limits for test writes and physical Termux behavior are open.
+- Incremental evidence: 55a79e405e9e uses UUIDv7 timestamp-bound v2 requests with five-minute expiry, bounded future tolerance, durable monotonic wall-clock high-water and seven-day rotation. Legacy v4 requests refused; legacy records preserved. Tests: Termux 20/20, Android nonce fixture pending. Test subprocess per-file limit 16 MiB, core dumps disabled; no aggregate device disk quota. Real Termux kernel, callback, upgrade and reboot remain unverified.
 
 ## AS-52 — Medium
 
