@@ -1,5 +1,7 @@
 """Offline fake Codex and local disposable git integration fixtures."""
 import json
+import contextlib
+import io
 import os
 from pathlib import Path
 import subprocess
@@ -21,6 +23,24 @@ def nonce_v7(now=None):
     now = int(time.time() * 1000) if now is None else now
     entropy = uuid.uuid4().int
     return str(uuid.UUID(int=(now << 80) | (7 << 76) | (entropy & ((1 << 76) - 1))))
+
+
+class NativeCheckCommandTests(unittest.TestCase):
+    def test_owner_probe_does_not_use_config_or_create_intents(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.object(termux_relay, "ROOT", root), patch.object(termux_relay, "prepare_native") as preflight:
+                with contextlib.redirect_stdout(io.StringIO()) as output:
+                    termux_relay.main(["--check-native"])
+                preflight.assert_called_once()
+                self.assertEqual(preflight.call_args.args[0], root)
+                self.assertIn("local fixture only", output.getvalue())
+                self.assertEqual(list(root.iterdir()), [])
+                preflight.side_effect = ValueError("native unavailable")
+                with self.assertRaises(ValueError), contextlib.redirect_stdout(io.StringIO()) as blocked:
+                    termux_relay.main(["--check-native"])
+                self.assertEqual(blocked.getvalue(), "")
+                self.assertEqual(list(root.iterdir()), [])
 
 
 class TermuxResourceTests(unittest.TestCase):

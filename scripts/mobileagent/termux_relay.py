@@ -338,7 +338,20 @@ def prepare_native(root, work, binary_dir, run_process):
     return native
 
 
+def check_native():
+    """Owner-operated capability probe only; no repo/config, CLI, network request or nonce."""
+    require(ROOT.is_dir() and ROOT.resolve(strict=True) == ROOT and not ROOT.is_symlink())
+    with tempfile.TemporaryDirectory(prefix="owner-native-check-", dir=ROOT) as raw:
+        fixture = Path(raw) / "workspace"
+        fixture.mkdir()
+        prepare_native(ROOT, fixture, TERMUX_BIN, run)
+    print("AgentSetu native isolation preflight passed (local fixture only; CLI and device workflow remain unverified).")
+
+
 def main(argv):
+    if argv == ["--check-native"]:
+        check_native()
+        return
     require(len(argv) == 7)
     repo, branch, run_id, nonce, task, attempt, prompt = argv
     require(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo))

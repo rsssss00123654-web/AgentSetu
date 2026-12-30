@@ -15,7 +15,7 @@
     <string name="agentsetu_relay_preview_blocked">पूर्वावलोकन रुका। चयनकर्ता जाँचें और सक्रिय सत्र रोकें।</string>
     <string name="agentsetu_relay_limit_increase">शुरू करने से पहले प्रदाता कॉल सीमा बढ़ाएँ।</string>
     <string name="agentsetu_relay_destinations">सूचीबद्ध गंतव्यों को सीमित लक्ष्य, कार्य और डेवलपर रिपोर्ट मिलती हैं। निर्धारित डेवलपर रूट निष्पादन से पहले सलाह देता है; खाली रूट सलाह छोड़ देता है। अनिश्चित परिणाम पर काम रुकता है।</string>
-    <string name="agentsetu_relay_termux_setup">पहले Termux में समीक्षित relay.py और स्वामी का अलग वर्कस्पेस सेटअप स्थापित करें। इससे Termux को बाहरी कमांड की अनुमति मिलती है; AgentSetu केवल अपना निश्चित रैपर चलाता है। AgentSetu का STOP चल रही Termux प्रक्रिया रद्द नहीं कर सकता।</string>
+    <string name="agentsetu_relay_termux_setup">पहले Termux में तीनों समीक्षित रैपर और सहायक फ़ाइलें स्थापित करें और अलग वर्कस्पेस सेटअप से पहले स्थानीय --check-native जाँच पास करें। इससे Termux को बाहरी कमांड की अनुमति मिलती है; AgentSetu केवल अपना निश्चित रैपर चलाता है। AgentSetu का STOP चल रही Termux प्रक्रिया रद्द नहीं कर सकता।</string>
     <string name="agentsetu_relay_grant_settings">Android ऐप सेटिंग में Termux कमांड की अनुमति दें।</string>
     <string name="agentsetu_relay_permission_grant">Termux कमांड की अनुमति दें</string>
     <string name="agentsetu_relay_permission_settings">ऐप अनुमति सेटिंग खोलें</string>

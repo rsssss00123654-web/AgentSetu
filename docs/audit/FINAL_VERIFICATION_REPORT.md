@@ -238,3 +238,24 @@ Local follow-up: Phase 1 23/23, Phase 4 52/52, runner 9/9, host 77/78
 clean. New Android JVM tests, lint/builds, the mandatory positive native
 fixture and complete release evidence still require exact-head CI. No live
 provider/account, phone, signing, publication or merge performed.
+
+### Native check follow-up
+
+At `5a5918d541a8abb1b32ba45b803b78b134c66632`, Phase 2
+(52731024762), Phase 4 (52731024843), and the isolated native runner contract
+(52731024837) passed. The ordinary host fixture suite passed with a single
+explicit unprivileged-UID-map skip; the separate mandatory positive probe
+(52731024749, job 163200333130) then failed because its capability-dropped
+Python process could not traverse the runner-owned checkout to read the
+helper. The follow-up stages the byte-identical reviewed helper in a
+root-owned private disposable fixture before launching; it does not change
+checkout permissions, skip the positive check or alter production UID policy.
+All other checks on that head were still running at the time of follow-up.
+
+The Termux wrapper now exposes an explicit local `--check-native` command:
+temporary fixtures only, no provider/CLI/config/repository access or replay
+ledger changes. The three-file installation/upgrade requirement and fail-closed
+native capability checks are documented; unsupported Android kernels should
+use the authorized Linux host route. This does not verify the owner's actual
+device or CLI sandbox. New Termux fixture covers successful return and failing
+preflight without residual files or nonce consumption.

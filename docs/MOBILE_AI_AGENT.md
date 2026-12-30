@@ -109,7 +109,28 @@ authority must be restricted separately.
 Use an owner-installed, sandbox-capable Codex executable or compatible
 owner-controlled launcher in Termux; do not assume native Android or proot
 support. The fixed launcher command is Termux Python with the fixed file
-`~/.agentsetu/relay.py` (copy reviewed `scripts/mobileagent/termux_relay.py`).
+`~/.agentsetu/relay.py`. Install **all three reviewed files from the same
+commit** into private Termux storage (not shared Downloads), from a reviewed
+checkout:
+
+```sh
+mkdir -p -m 700 "$HOME/.agentsetu"
+chmod 700 "$HOME/.agentsetu"
+install -m 600 scripts/mobileagent/termux_relay.py "$HOME/.agentsetu/relay.py"
+install -m 600 scripts/mobileagent/termux_native.py "$HOME/.agentsetu/termux_native.py"
+install -m 600 scripts/host/scoped_writes.py "$HOME/.agentsetu/scoped_writes.py"
+python "$HOME/.agentsetu/relay.py" --check-native
+```
+
+The last command runs disposable native filesystem, namespace, metadata and
+scratch-size probes only. It does not invoke Codex, access provider credentials,
+read a real repository or reserve a relay nonce. A compatible native Bubblewrap
+binary at Termux's fixed bin path and Landlock ABI 3+ are mandatory; Android
+kernels/SELinux may deny these capabilities. If it fails, do not modify Android
+security settings, use root, proot or weaker fallback to bypass the check. Use
+the supported isolated Linux host route instead. A local probe pass does not
+establish real Codex authentication, its own sandbox or callback compatibility.
+
 No arbitrary command path or cwd from model output. Configure
 `~/.agentsetu/relay-config.json` yourself with exactly these fields (example
 paths are illustrative only):
@@ -129,7 +150,14 @@ paths are illustrative only):
 Use an isolated clone with no production data, push capability, signing keys or
 unrelated secrets. Verify the supported Codex workspace-write sandbox and
 existing authorized CLI login yourself; the wrapper never logs in or reads
-credentials. Configure the reviewed test executable by absolute path outside the clone. It runs without a shell with a fresh HOME and minimal environment. Termux still needs owner-verified native filesystem and network isolation for the test process. Existing configurations need an explicit `allowed_paths` list before using the updated wrapper.
+credentials. Configure the reviewed test executable by absolute path outside the clone. It runs without a shell with a fresh HOME and minimal environment. The test process now receives a bounded read-only copy of ordinary candidate
+files, isolated mount/PID/user/network namespaces and bounded private tmpfs
+(128 MiB). Production re-runs native preflight before each dispatch; actual
+device compatibility remains unverified. Existing configurations need one to
+twelve existing ordinary file/directory `allowed_paths` roots; use directories
+for atomic file replacement or new files. The developer CLI's private home and
+dedicated scratch are separate runtime exceptions, and aggregate developer disk
+growth remains sampled rather than an instantaneous kernel quota.
 Termux's documented RUN_COMMAND permission and explicit allow-external-apps
 setting are required; do not enable for untrusted apps. AgentSetu requests
 permission only in this optional branch/build. Android may block background
@@ -161,7 +189,7 @@ intent. The wrapper uses workspace-write, no network and no approval
 escalation settings, with strict config for 0.177.4. Tagged commentary is
 not accepted as the final result, and duplicate or mixed response phases
 block. The local child process group is killed on timeout or completion.
-Update relay.py from the reviewed branch, not from an untrusted URL.
+Update all three reviewed wrapper/helper files together from the same reviewed branch, not from an untrusted URL.
 Android/Termux native sandbox and actual CLI authentication still need
 disposable-device verification; if native enforcement fails, stop.
 STOP in the app cancels waiting, not independent remote provider execution.

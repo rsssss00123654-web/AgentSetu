@@ -29,12 +29,21 @@ jobs:
           # Do not alter runner-wide AppArmor/userns policy or production code.
           sudo -n /usr/bin/python3 -I - <<'PY'
           from pathlib import Path
-          import sys, tempfile
-          sys.path.insert(0, str(Path.cwd() / "scripts/host"))
-          from scoped_writes import abi, preflight
-          if abi() < 3:
-              raise SystemExit("Required Landlock ABI unavailable")
+          import shutil, sys, tempfile
+          source = Path.cwd() / "scripts/host/scoped_writes.py"
           with tempfile.TemporaryDirectory(prefix="agentsetu-ci-native-") as temp:
+              # The inner process has no DAC override and cannot traverse the
+              # runner-owned checkout. Stage the exact reviewed helper in a
+              # root-owned private fixture, without opening checkout access.
+              staged = Path(temp) / source.name
+              shutil.copyfile(source, staged)
+              staged.chmod(0o600)
+              if staged.read_bytes() != source.read_bytes():
+                  raise SystemExit("Native helper copy mismatch")
+              sys.path.insert(0, temp)
+              from scoped_writes import abi, preflight
+              if abi() < 3:
+                  raise SystemExit("Required Landlock ABI unavailable")
               preflight(Path(temp), fixture_diagnostics=True)
           print("Native mount/metadata/content effects passed (CI privileged launcher)")
           PY

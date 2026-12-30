@@ -15,7 +15,7 @@
     <string name="agentsetu_relay_preview_blocked">Preview blocked. Check selectors and stop any active session.</string>
     <string name="agentsetu_relay_limit_increase">Increase the saved provider call limit before starting.</string>
     <string name="agentsetu_relay_destinations">The listed destinations receive bounded goal, task and developer reports. A configured Developer route supplies advice before Codex/Termux executes; an empty Developer route skips advice. Uncertain outcomes stop the loop.</string>
-    <string name="agentsetu_relay_termux_setup">Install the reviewed relay.py and owner-owned isolated workspace configuration in Termux first. This grants Termux external command permission; AgentSetu uses only its fixed wrapper. A STOP in AgentSetu cannot cancel a running Termux process.</string>
+    <string name="agentsetu_relay_termux_setup">Install all three reviewed Termux wrapper/helper files and pass the local --check-native probe before configuring the owner-owned isolated workspace. This grants Termux external command permission; AgentSetu uses only its fixed wrapper. A STOP in AgentSetu cannot cancel a running Termux process.</string>
     <string name="agentsetu_relay_grant_settings">Grant the Termux command permission in Android app settings.</string>
     <string name="agentsetu_relay_permission_grant">Grant Termux command permission</string>
     <string name="agentsetu_relay_permission_settings">Open app permission settings</string>
